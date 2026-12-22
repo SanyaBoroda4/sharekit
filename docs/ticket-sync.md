@@ -4,13 +4,24 @@
 
 The approved [backlog](../backlog/backlog.json) generates nine parent issues and 51 tasks. Of those tasks, 46 are in the MVP, four are deferred and one is unscheduled. The parent totals summarise their children. The 35-hour reserve is held separately in the estimate. Each task includes its source IDs, acceptance checks, estimate and confidence.
 
+[Delivery board](https://github.com/users/SanyaBoroda4/projects/1/views/2) · [Table view](https://github.com/users/SanyaBoroda4/projects/1) · [Sync pull request](https://github.com/SanyaBoroda4/sharekit/pull/61)
+
 ## Trace one business rule
 
 Two members want the same camera. REQ-005 requires exactly one winner. [SK-014](https://github.com/SanyaBoroda4/sharekit/issues/23) covers the schedule and belongs to [EP-04](https://github.com/SanyaBoroda4/sharekit/issues/4). SK-014 is the permanent planning key. The GitHub issue number is 23. Use the real issue number when linking a pull request.
 
 ## Live issue sync · 22 December 2026
 
-The owner authorised a public bootstrap from the approved backlog. The first issues-only run created [60 issues](https://github.com/SanyaBoroda4/sharekit/issues), including nine parents and 51 children. Read-back matched every task to its expected parent. A second apply found the same 60 distinct URLs and performed zero writes. The project is a separate sync target.
+The owner authorised a public bootstrap from the approved backlog. The first issues-only run created [60 issues](https://github.com/SanyaBoroda4/sharekit/issues), including nine parents and 51 children. Read-back matched every task to its expected parent. A second apply found the same 60 distinct URLs and performed zero writes. The separate project run used those same issue IDs.
+
+| Run | New issues | Add-to-project requests | Issues verified after run |
+|---|---:|---:|---:|
+| Issue bootstrap | 60 | 0 | 60 |
+| Issue replay | 0 | 0 | 60 |
+| Project sync | 0 | 60 | 60 |
+| Project replay | 0 | 0 | 60 |
+
+The authenticated board API returned 60 distinct issues. An unauthenticated request to the public board page displayed the ShareKit project, the board view and SK-014. The public repository API returned all 60 issue URLs without a token. The project items API required authentication. These checks do not establish that a reviewer can access future previews or deployments.
 
 ## Inspect without writing
 
@@ -21,20 +32,20 @@ python -B scripts/plan.py --show SK-014
 python -B -m unittest experiments.test_planner experiments.test_github_sync
 ```
 
-For a live preview, use [GitHub CLI](https://cli.github.com/manual/gh_project) authenticated to github.com as the repository owner. The project command needs the project number from its URL. The issues-only command works without Projects access.
+For a live preview, use [GitHub CLI](https://cli.github.com/manual/gh_project) authenticated to github.com as the repository owner. The project number comes from the project URL. The board view number is separate. The issues-only command works without Projects access.
 
 ```powershell
 python -B scripts/sync_github.py --issues-only
-python -B scripts/sync_github.py --project PROJECT_NUMBER
+python -B scripts/sync_github.py --project 1
 ```
 
 ## Apply and verify
 
-An authorised maintainer should review the proposed counts and the diff of the source files first. Use a single writer. Replace PROJECT_NUMBER with the number of the owner’s ShareKit project. Both commands below can write. The second run should report an empty change set. Use new local receipt filenames for each run and keep them out of commits.
+An authorised maintainer should review the proposed counts and the diff of the source files first. Use a single writer. The ShareKit project number is 1. Both commands below can write. The second run should report an empty change set. Use new local receipt filenames for each run and keep them out of commits.
 
 ```powershell
-python -B scripts/sync_github.py --project PROJECT_NUMBER --apply --report first.json
-python -B scripts/sync_github.py --project PROJECT_NUMBER --apply --report second.json
+python -B scripts/sync_github.py --project 1 --apply --report first.json
+python -B scripts/sync_github.py --project 1 --apply --report second.json
 ```
 
 1. The [planner](../scripts/plan.py) checks the approved scope, estimate, stories and acceptance criteria before producing issue bodies.
