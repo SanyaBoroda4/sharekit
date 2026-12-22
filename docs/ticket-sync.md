@@ -48,10 +48,10 @@ python -B scripts/sync_github.py --project 1 --apply --report first.json
 python -B scripts/sync_github.py --project 1 --apply --report second.json
 ```
 
-1. The [planner](../scripts/plan.py) checks the approved scope, estimate, stories and acceptance criteria before producing issue bodies.
+1. The [planner](../scripts/plan.py) checks the approved scope, task references, estimate, stories and acceptance criteria before producing issue bodies. It compares each MVP task with the frozen estimate. A dry run lists each proposed action with its task key and the issue URL when one exists.
 2. The [sync script](../scripts/sync_github.py) reads every page of open and closed issues and, when requested, project cards. It checks the owner, repository and project. It matches stable ShareKit markers and ignores unrelated issues and pull requests.
 3. The script creates parents first and passes their GitHub IDs to new child issues. Existing titles and the body between the managed markers belong to the generator. Put human notes below the end marker or in comments. The script leaves issue state, comments, labels and assignments alone.
-4. If an issue already exists but its card is missing, the script adds the issue by its content ID. It never removes cards or issues. A closed issue stays closed. An existing parent mismatch, ambiguous marker or unexpected author stops the sync before any planned writes.
+4. If an issue already exists but its card is missing, the script adds the issue by its content ID. It never removes cards or issues. A closed issue stays closed. A wrong parent or an ambiguous owner marker stops the sync before the first write. An outside contributor copying an existing key cannot take over the owner's ticket. When the only matching marker belongs to an outside contributor, inspect it before creating a potential duplicate.
 5. After a writing run, the script reads back the state. If a request fails, inspect a new dry run before retrying. Never assume a timeout means that nothing was created. Follow [GitHub’s rate-limit guidance](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api) before retrying.
 
 ## Boundaries
@@ -59,3 +59,18 @@ python -B scripts/sync_github.py --project 1 --apply --report second.json
 The owner initiates this bootstrap from a trusted local checkout. Do not run write commands on unreviewed contributions. Do not put credentials in the repository. The script manages which issues belong to the project. Future workflow checks must show an issue moving into review, returning to active work after an unmerged close, and closing after a merge. Release verification stays separate.
 
 The [sync tests](../experiments/test_github_sync.py) use synthetic responses to exercise an interruption after 17 writes, a rerun, one changed record, missing cards, protected notes, closed issues, pagination and conflicting markers. A simulation alone cannot demonstrate live GitHub access.
+
+## Review of the ticket sync
+
+An independent AI review of [1ebcc1a](https://github.com/SanyaBoroda4/sharekit/commit/1ebcc1a88896af93a1e3ea1b28e90ec6b466eed7) prompted these checks.
+
+| Case | Response |
+|---|---|
+| Someone saves a note while the sync is running | Read the issue again just before updating. Stop on a change and rerun from a fresh preview. Send only the fields that changed. |
+| An unrelated issue copies a task key | Prefer the owner's marked issue. Stop if the only marked match has an unexpected author. |
+| The preview shows a count without the affected issues | Show each proposed change and verify the default command makes no GitHub writes. |
+| A task estimate changes while the overall total stays the same | Compare the parent, hours and confidence of each MVP task with the baseline. |
+| A task has moved to the wrong parent | A test confirms that even an earlier pending edit stays unapplied. |
+| A requirement omits linked work | Corrected 15 lists and checked all 45 product requirements against the backlog. |
+
+Keep a single writer. The final read and update are separate requests. An edit saved between them could still be overwritten. Use issue comments for notes while a sync is running.

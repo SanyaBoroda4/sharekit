@@ -46,6 +46,12 @@ CREATE = """
 mutation($input:CreateIssueInput!) {
   createIssue(input:$input) { issue { id number url } }
 }"""
+READ_ISSUE = """
+query($id:ID!) {
+  node(id:$id) {
+    ... on Issue { id title body author { login } parent { id } repository { id } }
+  }
+}"""
 UPDATE = """
 mutation($input:UpdateIssueInput!) {
   updateIssue(input:$input) { issue { id number url } }
@@ -130,10 +136,14 @@ def prepare(backlog, state):
     require(forecast(backlog) == backlog["stage3"]["approvedHours"], "Unexpected forecast")
     wanted = render(backlog)
     existing = {}
+    external = set()
     for issue in state["issues"]:
         body = issue["body"] or ""
         title = TITLE.match(issue["title"])
         markers = MARKER.findall(body)
+        if (issue.get("author") or {}).get("login") != OWNER:
+            external.update(markers)
+            continue
         if not markers and not title and "<!-- sharekit:" not in body.lower():
             continue
         ref = f"issue #{issue['number']}"
@@ -142,10 +152,13 @@ def prepare(backlog, state):
         key = markers[0]
         require(key in wanted and key not in existing, f"Unknown or duplicate key {key} on {ref}")
         require(not title or title[1].upper() == key, f"Conflicting key on {ref}")
-        require((issue.get("author") or {}).get("login") == OWNER, f"Unexpected author on {ref}")
         require(body.index(MARKER.search(body)[0]) < body.find(BEGIN), f"Misplaced marker on {ref}")
         existing[key] = issue
 
+    # A public lookalike must never displace a known issue. If the only match
+    # is external, require a human check before creating a possible duplicate.
+    uncertain = (external & wanted.keys()) - existing.keys()
+    require(not uncertain, f"Unexpected author on the only match for {sorted(uncertain)}")
     parents = {t["id"]: t["epic"] for t in backlog["tickets"]}
     changes = []
     for key, fields in wanted.items():
@@ -179,7 +192,13 @@ def apply(state, existing, changes, call=graphql, pause=time.sleep):
                 args["projectV2Ids"] = [state["project"]]
             existing[key] = call(CREATE, input=args)["createIssue"]["issue"]
         elif action == "update":
-            call(UPDATE, input=dict(fields, id=existing[key]["id"]))
+            old = existing[key]
+            fresh = call(READ_ISSUE, id=old["id"])["node"]
+            require(fresh and fresh["repository"]["id"] == state["repo"]
+                    and all(fresh[k] == old[k] for k in ("id", "title", "body", "author", "parent")),
+                    f"{key} changed since the snapshot. Inspect a fresh dry run.")
+            edits = {k: value for k, value in fields.items() if value != old[k]}
+            call(UPDATE, input=dict(edits, id=old["id"]))
         elif action == "add":
             call(ADD, input={"projectId": state["project"], "contentId": existing[key]["id"]})
         else:
@@ -204,6 +223,9 @@ def main():
     counts = Counter(action for _, action, _, _ in changes)
     print(REPO, state.get("board", "issues only"), "apply" if args.apply else "dry run",
           dict(counts), flush=True)
+    if not args.apply:
+        for key, action, _, _ in changes:
+            print(action, key, records[key]["url"] if key in records else "(new issue)")
     if args.apply and changes:
         apply(state, records, changes)
         state = snapshot(args.project)

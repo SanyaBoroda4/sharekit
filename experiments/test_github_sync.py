@@ -1,6 +1,10 @@
 """Offline Stage 4 checks. All GitHub records and responses here are synthetic."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+from io import StringIO
 import json
 import unittest
+from unittest.mock import patch
 
 from scripts import sync_github as sync
 
@@ -10,7 +14,12 @@ class SyncTests(unittest.TestCase):
         self.plan = json.loads((sync.ROOT / 'backlog/backlog.json').read_text(encoding='utf-8'))
         self.s = {"repo": "test_repo", "project": "test_project", "issues": [], "members": set()}
 
-    def fake(self, query, *, input):
+    def fake(self, query, **variables):
+        if "input" not in variables:
+            self.assertEqual(sync.READ_ISSUE, query)
+            row = next(r for r in self.s["issues"] if r["id"] == variables["id"])
+            return {"node": dict(deepcopy(row), repository={"id": self.s["repo"]})}
+        input = variables["input"]
         if query == sync.CREATE:
             i = len(self.s["issues"]) + 1
             node = {"id": "id" + str(i), "number": i, "url": f"example.invalid/{i}",
@@ -25,8 +34,11 @@ class SyncTests(unittest.TestCase):
             self.s["issues"].append(node)
             return {"createIssue": {"issue": node}}
         if query == sync.UPDATE:
-            self.assertEqual(set(input), {"id", "title", "body"})
-            next(row for row in self.s["issues"] if row["id"] == input["id"]).update(input)
+            row = next(r for r in self.s["issues"] if r["id"] == input["id"])
+            self.assertTrue(set(input) in ({"id", "title"}, {"id", "body"}, {"id", "title", "body"}))
+            for field in set(input) - {"id"}:
+                self.assertNotEqual(input[field], row[field])
+            row.update(input)
         elif query == sync.ADD:
             self.s["members"].add(input["contentId"])
         else:
@@ -78,6 +90,49 @@ class SyncTests(unittest.TestCase):
             self.s["issues"][-1]["body"] = body
             with self.assertRaises(ValueError):
                 self.run_sync()
+
+    def test_note_saved_after_preview_survives_update(self):
+        self.run_sync()
+        row = self.s["issues"][-1]
+        expected = row["body"]
+        row["body"] = expected.replace("## Evidence", "Old text")
+        existing, changes = sync.prepare(self.plan, deepcopy(self.s))
+        row["body"] += "\r\nDesk note saved during sync"
+        with self.assertRaisesRegex(ValueError, "changed"):
+            sync.apply(self.s, existing, changes, self.fake, lambda _: None)
+        self.assertTrue(row["body"].endswith("Desk note saved during sync"))
+        self.run_sync()
+        self.assertEqual(expected + "\r\nDesk note saved during sync", row["body"])
+
+    def test_wrong_parent_prevents_any_writes(self):
+        self.run_sync()
+        self.s["issues"][0]["title"] = "Old title"
+        self.s["issues"][-1]["parent"] = {"id": "wrong parent"}
+        with self.assertRaisesRegex(ValueError, "Check parent"):
+            self.run_sync()
+        self.assertEqual("Old title", self.s["issues"][0]["title"])
+
+    def test_preview_lists_changes_without_writing(self):
+        self.run_sync()
+        row = self.s["issues"][-1]
+        key = row["title"][1:7]
+        row["title"] = "Edited title"
+        out = StringIO()
+        with patch("sys.argv", ["sync_github.py", "--project", "1"]), \
+                patch.object(sync, "snapshot", return_value=self.s), \
+                patch.object(sync, "apply") as write, redirect_stdout(out):
+            sync.main()
+        write.assert_not_called()
+        self.assertIn(f"update {key} {row['url']}", out.getvalue())
+
+    def test_external_lookalikes_do_not_block_or_receive_updates(self):
+        self.run_sync()
+        external = dict(self.s["issues"][-1], number=901, id="external",
+                        author={"login": "someone-else"}, state="CLOSED")
+        self.s["issues"].append(external)
+        self.assertEqual([], self.run_sync())
+        external["body"] = "A question about this ticket"
+        self.assertEqual([], self.run_sync())
 
     def test_unrelated_issue_ignored_and_untrusted_author_rejected(self):
         self.s["issues"].append({"id": "unrelated", "title": "Question", "body": "Test", "number": 900})

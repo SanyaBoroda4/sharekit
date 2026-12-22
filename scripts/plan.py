@@ -1,5 +1,6 @@
 """Offline planning checks and ticket rendering. Standard library only. Never writes to GitHub."""
 import argparse
+import csv
 import json
 import math
 import re
@@ -15,7 +16,7 @@ def indexed(rows):
     require(len(out) == len(rows), "Duplicate ID")
     return out
 
-def check_stage_one(docs, refs):
+def check_stage_one(docs, refs, tickets):
     """Compare the actual story, test and release section for each product ID."""
     rules = re.findall(r"^\| (A\d+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$", docs, re.M)
     require([row[0] for row in rules] == [f"A{i}" for i in range(1, 9)]
@@ -39,8 +40,28 @@ def check_stage_one(docs, refs):
             row = refs[rid]
             require(row["scope"] == sections[title], f"Release mismatch for {rid}")
             require(row["story"] in entry and row["ac"] in entry, f"Story or criteria drift for {rid}")
+            # The first release has a separate task line. Deferred tasks appear
+            # inline after the bold requirement ID.
+            links = re.findall(r"^(?:Planned work |REQ-\d{3}\*\* · )?(SK-\d{3}(?:, SK-\d{3})*)(?:\.$| · )",
+                               entry, re.M)
+            expected_tasks = sorted(t["id"] for t in tickets.values() if rid in t["refs"])
+            require(links == [", ".join(expected_tasks)], f"Planned work differs for {rid}")
     expected = {r for r in refs if r.startswith("REQ-")}
     require(seen == expected, f"Missing product stories {sorted(expected - seen)}")
+
+def check_baseline(tickets, stage):
+    """The approved total alone cannot catch hours moving between tasks."""
+    require(stage["baseline"] == "backlog/baseline.csv", "Unexpected baseline file")
+    with (ROOT / stage["baseline"]).open(encoding="utf-8", newline="") as source:
+        rows = csv.DictReader(source)
+        require(rows.fieldnames == ["id", "epic", "hours", "confidence"], "Unexpected baseline columns")
+        baseline = indexed(list(rows))
+    mvp = {k: t for k, t in tickets.items() if t["scope"] == "MVP"}
+    require(mvp.keys() == baseline.keys(), "MVP differs from baseline")
+    for key, row in baseline.items():
+        require(row == {field: str(mvp[key][field]) for field in row},
+                f"Frozen baseline differs for {key}")
+
 
 def forecast(data):
     """Calculate the Stage 3 estimate from the same tickets used in Stage 4."""
@@ -96,7 +117,9 @@ def render(data):
         require(work == sorted(approval["ticketIds"]), "MVP tickets differ from Stage 1 sign-off")
     docs = (ROOT/"docs"/"requirements.md").read_text(encoding="utf-8")
     estimates = (ROOT/"docs"/"estimate.md").read_text(encoding="utf-8")
-    check_stage_one(docs, refs)
+    check_stage_one(docs, refs, tickets)
+    if data["stage3"]["status"] == "approved":
+        check_baseline(tickets, data["stage3"])
     require(forecast_markdown(data) in estimates, "Stage 3 totals or estimate assumptions differ")
     coverage, payload = set(), {}
     for ref, row in refs.items():

@@ -3,6 +3,7 @@
 import csv
 import json
 import unittest
+from unittest.mock import patch
 
 from scripts.plan import ROOT, forecast, reconcile, render
 
@@ -77,6 +78,24 @@ class PlannerTests(unittest.TestCase):
         self.plan["stage3"]["deliveryBufferPercent"] += 1
         with self.assertRaisesRegex(ValueError, "Stage 3 totals"):
             render(self.plan)
+
+    def test_check_planned_work_against_tickets(self):
+        docs = (ROOT / "docs/requirements.md").read_text(encoding="utf-8")
+        estimate = (ROOT / "docs/estimate.md").read_text(encoding="utf-8")
+        edited = docs.replace("Planned work SK-009, SK-010.", "Planned work SK-009.")
+        with patch.object(type(ROOT), "read_text", side_effect=[edited, estimate]):
+            with self.assertRaisesRegex(ValueError, "Planned work.*REQ-001"):
+                render(self.plan)
+
+    def test_matching_estimate_cannot_override_frozen_confidence(self):
+        task = next(t for t in self.plan["tickets"] if t["id"] == "SK-001")
+        task["confidence"] = "L"
+        docs = (ROOT / "docs/requirements.md").read_text(encoding="utf-8")
+        estimate = (ROOT / "docs/estimate.md").read_text(encoding="utf-8")
+        edited = estimate.replace("| 2 | H |", "| 2 | L |", 1)
+        with patch.object(type(ROOT), "read_text", side_effect=[docs, edited]):
+            with self.assertRaisesRegex(ValueError, "baseline.*SK-001"):
+                render(self.plan)
 
 
 if __name__ == "__main__":

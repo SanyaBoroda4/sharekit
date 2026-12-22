@@ -93,7 +93,7 @@ As a member, I want to reserve by hour or day so I can understand my pickup and 
 
 **Accept when** An hourly item accepts 10 to 12 on an open date. A regular daily booking covers opening to closing. Only the designated weekend offer in REQ-042 can span dates. Reject past starts, zero length, invalid local times, unstaffed handovers, partial hours and incorrect units. Confirmation states both local times and the zone.
 
-Planned work SK-013, SK-017.
+Planned work SK-013, SK-017, SK-048.
 
 ### REQ-005 · Brief §2, 4, 7
 
@@ -101,7 +101,7 @@ As a member, I want my confirmation to guarantee that nobody else can reserve th
 
 **Accept when** Browsing never reserves a unit or grants priority. When two eligible members race for the same available time, the first valid reservation the database successfully saves wins. Exactly one reservation commits. The other member sees updated availability without personal details. This rule still holds if live notices fail. Adjacent intervals can both commit when no inspection time is required. Check the full protected interval for a weekend van. A maintenance interval competes in the same constraint. Retrying a lost response with the same request key returns its original result.
 
-Planned work SK-002, SK-014, SK-015, SK-017.
+Planned work SK-002, SK-014, SK-015, SK-017, SK-045, SK-048, SK-049.
 
 ### REQ-006 · Brief §4, 8
 
@@ -109,7 +109,7 @@ As a member, I want to see my remaining allowance so I can plan within the rules
 
 **Accept when** Count each confirmed upcoming or current reservation and each open loan once across all dates. Checkout does not add a second booking. At three, reject a fourth even for next week or via a direct API call. An eligible reschedule replaces the original. A recorded return, confirmed cancellation or expired uncollected booking frees a place. An overdue loan still counts. With two active bookings, race two valid requests for different items. Exactly one succeeds.
 
-Planned work SK-002, SK-015, SK-017, SK-018, SK-030, SK-039, SK-040.
+Planned work SK-002, SK-015, SK-017, SK-018, SK-030, SK-039, SK-040, SK-045, SK-048.
 
 ### REQ-007 · Brief §4, 8
 
@@ -133,7 +133,7 @@ As a staff member, I want to verify the van driver before confirming a booking a
 
 **Accept when** Require van training and staff confirmation that the named member’s licence covers this van through the scheduled return. Check at booking, on changes and at pickup. Staff compare the original licence with the driver before releasing keys. A missing, withdrawn or expired check, identity mismatch or lost training blocks release. Record only the member reference, result, staff reference, check time and validity date. Never store a licence scan or number.
 
-Planned work SK-016, SK-020.
+Planned work SK-016, SK-020, SK-048.
 
 ### REQ-010 · Brief §3.1, 4
 
@@ -157,7 +157,7 @@ As a staff member, I want to schedule and release maintenance so I can keep unsa
 
 **Accept when** Blocking a free interval removes it from availability. Overlap returns a conflict list for staff without silently cancelling anything. Staff can release a block. An immediate safety hold stops new bookings and checkouts, flags affected reservations and permits returns.
 
-Planned work SK-014, SK-019.
+Planned work SK-014, SK-019, SK-045, SK-049.
 
 ### REQ-013 · Brief §2, 3.2, 7
 
@@ -165,7 +165,7 @@ As a staff member, I want to hand out an item from its reservation so I can know
 
 **Accept when** Find an active reservation by asset tag or member. Confirm the tag, member and due time. A valid handoff records staff and time exactly once. Refuse wrong time, missing clearance, an open loan, an item on hold and a repeated handoff with a different key.
 
-Planned work SK-020, SK-042.
+Planned work SK-020, SK-042, SK-043.
 
 ### REQ-014 · Brief §2, 3.2, 7
 
@@ -173,7 +173,7 @@ As a staff member, I want to see custody and process a return so I can find what
 
 **Accept when** The desk shows the current borrower, tag and due time for each open loan. Overdue means strictly past due. A return records its actual time and removes it from the open list exactly once. An overdue unit cannot be handed to the next member before return. The next booking is flagged.
 
-Planned work SK-020, SK-021.
+Planned work SK-020, SK-021, SK-049, SK-050.
 
 ### REQ-015 · Brief §4
 
@@ -181,7 +181,7 @@ As a staff member, I want to follow up after a very late return so I can resolve
 
 **Accept when** At exactly 24 hours late, no follow-up is created. Just over 24 elapsed hours creates one persistent staff alert on return, including across a clock change. Replays never duplicate it. Acknowledgment records actor and time. A still-out loan appears separately as overdue.
 
-Planned work SK-021.
+Planned work SK-021, SK-050.
 
 ### REQ-016 · Brief §3.1, 8
 
@@ -189,7 +189,7 @@ As a member, I want to get two reminders so I can remember pickup and return.
 
 **Accept when** Default to 30 minutes before pickup and 30 minutes before return. Let members choose 15, 30 or 60 minutes for each. Keep the website bell available. Suppress pickup after collection, return before checkout or after return, and obsolete notices after edits or cancellation. If a reminder is already due at booking or checkout, show it once in the confirmation. Test with a fixed clock and use the selected times for optional calendar alarms.
 
-Planned work SK-022.
+Planned work SK-022, SK-050.
 
 ### REQ-017 · Brief §3.3, 7
 
@@ -237,7 +237,7 @@ As a member, I want to receive alerts while the site is closed so I can notice c
 
 **Accept when** Offer an explicit opt-in on supported devices. Deliver a test reminder with the website closed and record the observed delay and cost. Keep the bell working without permission or when delivery fails. Recheck the booking before sending, suppress duplicate attempts, disable revoked subscriptions and clear them at demo reset. No paid fallback.
 
-Planned work SK-029.
+Planned work SK-029, SK-046.
 
 ### REQ-024 · Brief §3.2, 4, 8 · A4
 
@@ -253,7 +253,7 @@ As a member, I want to see my borrowing privileges before travelling.
 
 **Accept when** A newly verified borrower may take one low-value item home at a time. Offer supervised use of suitable high-value items where staff allow. Standard borrowing requires a complete on-time return on a later open day or documented prior history verified by staff. A same-day return does not qualify. Enforce training, a maximum of three active bookings and special authorisation for exceptional items.
 
-SK-035 · §2, 4, 8 · A4 · 20 Dec product extension
+SK-035, SK-045 · §2, 4, 8 · A4 · 20 Dec product extension
 
 ### REQ-030 · Check combined replacement value at reservation and handoff
 
@@ -261,7 +261,7 @@ As a desk volunteer, I want simultaneous loans to stay within the workshop’s a
 
 **Accept when** At reservation, edit, replacement and handover, check the combined value of overlapping take-home commitments, including open loans. Count each kit once. For an eligible swap use the replacement in place of the original. With a test limit of $1,500 and $1,400 out, at most one of two simultaneous $100 releases succeeds. Missing values require staff review. A separately authorised van still requires REQ-009.
 
-SK-036 · §2, 4, 8 · A4 · 20 Dec product extension
+SK-036, SK-045 · §2, 4, 8 · A4 · 20 Dec product extension
 
 ### REQ-032 · Recommend available equipment with an AI adviser
 
@@ -309,7 +309,7 @@ As a member, I want to sign or confirm any required consent either through my Sh
 
 **Accept when** Support the initial agreement signature and each booking, replacement and pickup confirmation on both surfaces. Allow one confirmation per action and version. A member can switch devices without repeating a completed step. A change of terms, equipment, condition or due time requires fresh consent. Isolate the tablet from staff functions until staff reauthenticate. For pickup, require verified identity, the actual kit, an active staff-initiated handover, member acceptance and final staff release. An arrival, a cancelled request or a tap alone cannot open a loan. Write the receipt once after completion.
 
-Planned work SK-042.
+Planned work SK-042, SK-043, SK-045.
 
 ### REQ-037 · One pickup queue for both arrival routes
 
@@ -333,7 +333,7 @@ As a volunteer, I need time to inspect the returned weekend van before the next 
 
 **Accept when** Protect the van for the full booking and one further hour for inspection. Reserve both together or neither. With a Monday 10 am due time, 11 am is the earliest possible next pickup. Keep the borrower’s deadline at 10 am. Record the actual return separately. Block release while overdue or awaiting inspection. A failed inspection places the van on a safety hold. The inspection creates no extra booking, fee or loan.
 
-Planned work SK-049.
+Planned work SK-049, SK-050.
 
 ### REQ-044 · Coordinate a delayed van return from the staff dashboard
 
@@ -357,7 +357,7 @@ As an applicant, I want the workshop to reach me about an urgent equipment chang
 
 **Accept when** Require a contact number on a borrowing application. Reject a missing or malformed number on the form and server. Explain its use for pickup disruptions and overdue follow-up. Let the member correct it. Mark it unverified. No SMS code or verification call. Do not use the number to sign in, recover an account or send marketing. Browsing and saving a selection require no number. Hide it from other members, public views, reports and shared tablet screens for other people.
 
-SK-044 · §6, 8 · A1 · project lead decision
+SK-044, SK-047 · §6, 8 · A1 · project lead decision
 
 ### REQ-039 · Hold a suitable replacement and honour the original price
 
