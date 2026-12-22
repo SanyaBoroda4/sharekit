@@ -1,0 +1,25 @@
+# Local project files and review exports
+/local-only/
+/ShareKit.html
+/.idea/
+/.venv/
+__pycache__/
+
+# Environment settings and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies, build output and local logs
+node_modules/
+.next/
+.vercel/
+dist/
+coverage/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
