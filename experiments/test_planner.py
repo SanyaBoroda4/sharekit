@@ -1,0 +1,83 @@
+"""Offline examples for DLV-03. Only in-memory copies are changed."""
+
+import csv
+import json
+import unittest
+
+from scripts.plan import ROOT, forecast, reconcile, render
+
+
+class PlannerTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = json.loads((ROOT / "backlog/backlog.json").read_text(encoding="utf-8"))
+
+    def test_duplicate_ticket_is_rejected(self):
+        ticket = next(t for t in self.plan["tickets"] if t["id"] == "SK-014")
+        self.plan["tickets"].append(ticket.copy())
+        with self.assertRaisesRegex(ValueError, "Duplicate ID"):
+            render(self.plan)
+
+    def test_double_booking_rule_reaches_the_ticket(self):
+        rule = next(r for r in self.plan["items"] if r["id"] == "REQ-005")
+        body = render(self.plan)["SK-014"]["body"]
+        self.assertIn("REQ-005", body)
+        self.assertIn(rule["ac"], body)
+
+    def test_rerunning_the_plan_creates_no_duplicates(self):
+        first = render(self.plan)
+        self.assertTrue(first)
+        second = reconcile(render(self.plan), first)
+        self.assertCountEqual(second, [("unchanged", key) for key in first])
+
+    def test_initial_forecast_matches_frozen_mvp(self):
+        stage = self.plan["stage3"]
+        with (ROOT / stage["baseline"]).open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(stage["status"], "approved")
+        self.assertEqual(stage["approvedHours"], forecast(self.plan))
+        self.assertEqual(len(rows), len(self.plan["stage1"]["ticketIds"]))
+        self.assertEqual({row["id"] for row in rows}, set(self.plan["stage1"]["ticketIds"]))
+        self.assertEqual(sum(float(r["hours"]) for r in rows), 180)
+        self.assertEqual(stage["approvedHours"]["total"], 215)
+        tasks = {t["id"]: t for t in self.plan["tickets"]}
+        for row in rows:
+            self.assertEqual(row, {k: str(tasks[row["id"]][k]) for k in row})
+
+    def test_contingency_is_applied_to_delivery_once(self):
+        stage = self.plan["stage3"]
+        actual = forecast(self.plan)
+        self.assertEqual(actual["active"], actual["delivery"] + actual["planning"])
+        self.assertEqual(actual["total"], actual["deliveryWithBuffer"] + actual["planning"])
+        self.assertEqual(actual["total"], actual["active"] + actual["buffer"])
+        percentage = stage["deliveryBufferPercent"]
+        self.assertGreaterEqual(actual["buffer"], actual["delivery"] * percentage / 100)
+        self.assertLess(actual["buffer"] - 1, actual["delivery"] * percentage / 100)
+        stage["deliveryBufferPercent"] = 0
+        self.assertEqual(forecast(self.plan)["total"], actual["active"])
+
+    def test_estimate_excludes_future_and_unscheduled_tickets(self):
+        before = forecast(self.plan)
+        for ticket in self.plan["tickets"]:
+            if ticket["scope"] != "MVP":
+                ticket["hours"] += 20
+        self.assertEqual(before, forecast(self.plan))
+
+    def test_estimate_basis_reaches_the_adviser_ticket(self):
+        basis = self.plan["stage3"]["changes"]["SK-038"]["basis"]
+        body = render(self.plan)["SK-038"]["body"]
+        self.assertIn(basis, body)
+        self.assertIn("REQ-032", body)
+
+    def test_reject_drift_in_previous_forecast(self):
+        self.plan["stage3"]["changes"]["SK-038"]["previousHours"] += 1
+        with self.assertRaisesRegex(ValueError, "Previous forecast"):
+            forecast(self.plan)
+
+    def test_reject_drift_in_estimate_tables(self):
+        self.plan["stage3"]["deliveryBufferPercent"] += 1
+        with self.assertRaisesRegex(ValueError, "Stage 3 totals"):
+            render(self.plan)
+
+
+if __name__ == "__main__":
+    unittest.main()

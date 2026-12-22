@@ -1,0 +1,50 @@
+# ShareKit · Ticket sync
+
+[SK-004](https://github.com/SanyaBoroda4/sharekit/issues/13) · DLV-03 · [Stage 4](https://modern-engineering-pathway.vercel.app/exercise/stages) · [Requirements](requirements.md) · [Estimate](estimate.md)
+
+The approved [backlog](../backlog/backlog.json) generates nine parent issues and 51 tasks. Of those tasks, 46 are in the MVP, four are deferred and one is unscheduled. The parent totals summarise their children. The 35-hour reserve is held separately in the estimate. Each task includes its source IDs, acceptance checks, estimate and confidence.
+
+## Trace one business rule
+
+Two members want the same camera. REQ-005 requires exactly one winner. [SK-014](https://github.com/SanyaBoroda4/sharekit/issues/23) covers the schedule and belongs to [EP-04](https://github.com/SanyaBoroda4/sharekit/issues/4). SK-014 is the permanent planning key. The GitHub issue number is 23. Use the real issue number when linking a pull request.
+
+## Live issue sync · 22 December 2026
+
+The owner authorised a public bootstrap from the approved backlog. The first issues-only run created [60 issues](https://github.com/SanyaBoroda4/sharekit/issues), including nine parents and 51 children. Read-back matched every task to its expected parent. A second apply found the same 60 distinct URLs and performed zero writes. The project is a separate sync target.
+
+## Inspect without writing
+
+From the repository root, use Python 3.11 or newer. The offline planner and tests need only the standard library.
+
+```powershell
+python -B scripts/plan.py --show SK-014
+python -B -m unittest experiments.test_planner experiments.test_github_sync
+```
+
+For a live preview, use [GitHub CLI](https://cli.github.com/manual/gh_project) authenticated to github.com as the repository owner. The project command needs the project number from its URL. The issues-only command works without Projects access.
+
+```powershell
+python -B scripts/sync_github.py --issues-only
+python -B scripts/sync_github.py --project PROJECT_NUMBER
+```
+
+## Apply and verify
+
+An authorised maintainer should review the proposed counts and the diff of the source files first. Use a single writer. Replace PROJECT_NUMBER with the number of the owner’s ShareKit project. Both commands below can write. The second run should report an empty change set. Use new local receipt filenames for each run and keep them out of commits.
+
+```powershell
+python -B scripts/sync_github.py --project PROJECT_NUMBER --apply --report first.json
+python -B scripts/sync_github.py --project PROJECT_NUMBER --apply --report second.json
+```
+
+1. The [planner](../scripts/plan.py) checks the approved scope, estimate, stories and acceptance criteria before producing issue bodies.
+2. The [sync script](../scripts/sync_github.py) reads every page of open and closed issues and, when requested, project cards. It checks the owner, repository and project. It matches stable ShareKit markers and ignores unrelated issues and pull requests.
+3. The script creates parents first and passes their GitHub IDs to new child issues. Existing titles and the body between the managed markers belong to the generator. Put human notes below the end marker or in comments. The script leaves issue state, comments, labels and assignments alone.
+4. If an issue already exists but its card is missing, the script adds the issue by its content ID. It never removes cards or issues. A closed issue stays closed. An existing parent mismatch, ambiguous marker or unexpected author stops the sync before any planned writes.
+5. After a writing run, the script reads back the state. If a request fails, inspect a new dry run before retrying. Never assume a timeout means that nothing was created. Follow [GitHub’s rate-limit guidance](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api) before retrying.
+
+## Boundaries
+
+The owner initiates this bootstrap from a trusted local checkout. Do not run write commands on unreviewed contributions. Do not put credentials in the repository. The script manages which issues belong to the project. Future workflow checks must show an issue moving into review, returning to active work after an unmerged close, and closing after a merge. Release verification stays separate.
+
+The [sync tests](../experiments/test_github_sync.py) use synthetic responses to exercise an interruption after 17 writes, a rerun, one changed record, missing cards, protected notes, closed issues, pagination and conflicting markers. A simulation alone cannot demonstrate live GitHub access.
