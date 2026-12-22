@@ -1,0 +1,83 @@
+name: ShareKit checks
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharekit-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: ShareKit policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the PR and its linked issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api graphql -f query='
+            query($owner:String!, $name:String!, $number:Int!) {
+              repository(owner:$owner, name:$name) {
+                pullRequest(number:$number) {
+                  title body headRefName baseRefOid headRefOid author { __typename login }
+                  closingIssuesReferences(first:2) {
+                    totalCount nodes { number title body repository { nameWithOwner } }
+                  }
+                }
+              }
+            }' -f owner="$GITHUB_REPOSITORY_OWNER" -f name="${GITHUB_REPOSITORY#*/}" \
+              -F number="$PR_NUMBER" --jq '.data.repository.pullRequest' > "$RUNNER_TEMP/pr.json"
+      - name: Verify the branch, commits and test evidence
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          policy=.github/ci/verify_pr.py
+          # Only the initial setup PR lacks a checker on main.
+          if git cat-file -e "$BASE:$policy" 2>/dev/null; then
+            git show "$BASE:$policy" > "$RUNNER_TEMP/policy.py"
+            policy="$RUNNER_TEMP/policy.py"
+          fi
+          python3 -IB "$policy" "$RUNNER_TEMP/pr.json" "$GITHUB_REPOSITORY" "$PR_HEAD"
+
+  tests:
+    name: ShareKit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the change and repository rules
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --check "$BASE...$PR_HEAD"
+          python3 -B -m unittest discover -v -s .github/ci
+          python3 -IB .github/ci/check_files.py
+      - name: Test the backlog and issue sync when present
+        run: |
+          if [[ -e scripts/plan.py || -e scripts/sync_github.py || -e backlog/backlog.json ]] || git cat-file -e 'HEAD^1:scripts/plan.py' 2>/dev/null; then
+            python3 -B scripts/plan.py
+            python3 -B -m unittest -v experiments.test_planner experiments.test_github_sync
+          else
+            echo "No planner on either side of this change."
+          fi
