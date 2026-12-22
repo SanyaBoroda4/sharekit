@@ -1,6 +1,8 @@
 """Exercise the repository checks with names and text only."""
+from pathlib import Path
 import unittest
 
+import check_files
 from check_files import private_path, validate
 
 
@@ -17,6 +19,10 @@ class FileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Test plan"):
             validate("PR", "Closes #23\n## Test results", ("Closes #", "## Test plan"))
 
-    def test_dependency_schedule_cannot_be_omitted(self):
-        with self.assertRaisesRegex(ValueError, "interval"):
-            validate("Dependabot", "version: 2\n", ("version: 2", "interval:"))
+    def test_only_the_reviewed_update_schedule_is_accepted(self):
+        config = (Path(__file__).resolve().parents[1] / "dependabot.yml").read_text(encoding="utf-8")
+        check_files.check_dependabot(config)
+        for line in ("", '# interval: "weekly"', 'interval: "daily" # interval: "weekly"',
+                     'interval: "weekly"\n      interval: "daily"'):
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, "Dependabot"):
+                check_files.check_dependabot(config.replace('interval: "weekly"', line))

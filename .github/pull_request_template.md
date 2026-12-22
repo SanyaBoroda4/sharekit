@@ -1,5 +1,6 @@
-<!-- Replace this comment with one closing issue and its IDs, e.g. Closes #23 · SK-014 · REQ-005 -->
-<!-- End the title and each commit subject with the same task and issue, e.g. [SK-014] (#23). -->
+<!-- Replace with one line, Closes #NN · SK-NNN · REQ-NNN · REQ-NNN
+     Use only IDs under the issue's Acceptance and context heading. Use DLV-NN for delivery tasks.
+     End the title and each commit subject with [SK-NNN] (#NN). -->
 
 ## What changed
 
@@ -8,6 +9,10 @@
 ## Test plan
 
 <!-- Give a reproducible example, expected and observed results, and any untested cases. -->
+
+## Evidence
+
+<!-- Link results here. Keep any requirement examples from other tasks in this section. -->
 
 ## Risk and rollback
 

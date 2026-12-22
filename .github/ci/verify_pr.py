@@ -11,14 +11,65 @@ CONVENTION = re.compile(
     r"(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)"
     r"(?:\([a-z0-9][a-z0-9._/-]*\))?!?: \S.+"
 )
-BRANCH = re.compile(r"codex/sk-(\d{3})-(?:issue-(\d+)-|(?!issue-))[a-z0-9]+(?:-[a-z0-9]+)*")
-REQUIREMENT = re.compile(r"\b(?:REQ-\d{3}|DLV-\d{2})\b")
-PLAN = re.compile(r"^## (?:Test plan|Tests|Evidence)[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S | re.I)
+BRANCH = re.compile(r"codex/sk-([0-9]{3})-(?:issue-([0-9]+)-)?((?!issue-)[a-z0-9]+(?:-[a-z0-9]+)*)")
+REQUIREMENT = re.compile(r"\b(?:REQ-[0-9]{3}|DLV-[0-9]{2})\b")
+HEADING = re.compile(r" {0,3}(#{1,2})(?:[ \t]+(.*))?")
+COMMENTS = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 
 
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def sections(text):
+    """Group Markdown by top-level and second-level headings, including the preamble."""
+    level, title, lines = 0, "", []
+    for line in COMMENTS.sub("", text).splitlines():
+        heading = HEADING.fullmatch(line)
+        if heading:
+            yield level, title, "\n".join(lines)
+            level = len(heading[1])
+            title = (heading[2] or "").strip().rstrip("#").strip()
+            lines = []
+        else:
+            lines.append(line)
+    yield level, title, "\n".join(lines)
+
+
+def assigned_requirements(issue_body):
+    """Only headings generated from the backlog assign work to an issue."""
+    start, end = "<!-- managed:start -->", "<!-- managed:end -->"
+    require(issue_body.count(start) == issue_body.count(end) == 1,
+            "Restore the synced requirement block on the issue.")
+    managed, separator, _ = issue_body.partition(start)[2].partition(end)
+    require(separator, "Check the order of the managed requirement markers.")
+    acceptance = [text for level, title, text in sections(managed)
+                  if level == 2 and title == "Acceptance and context"]
+    require(len(acceptance) == 1, "Restore the issue's acceptance requirements.")
+    return set(re.findall(rf"^###[ \t]+({REQUIREMENT.pattern})(?=[ \t]|$)", acceptance[0], re.M))
+
+
+def check_description(body, key, number, assigned):
+    parts = list(sections(body))
+    first_line = parts[0][2].strip().partition("\n")[0]
+    fields = re.split(r"[ \t]*[·,][ \t]*", first_line)
+    require(fields[:2] == [f"Closes #{number}", key],
+            f"Start with Closes #{number} · {key} · followed by the requirement IDs.")
+    claimed = set(fields[2:])
+    require(claimed and claimed <= assigned,
+            f"Declare only requirements assigned to {key}. Allowed IDs: {', '.join(sorted(assigned))}.")
+
+    # The tracker PR, for example, cites a booking requirement as sample data.
+    has_plan = False
+    for level, title, text in parts:
+        heading = title.casefold() if level == 2 else ""
+        if heading != "evidence":
+            require(set(REQUIREMENT.findall(title + "\n" + text)) <= claimed,
+                    "Declare each requirement on the first line. Put examples under ## Evidence.")
+        if heading in {"test plan", "tests", "evidence"} and any(c.isalnum() for c in text):
+            has_plan = True
+    require(has_plan, "Write a test plan or evidence under a ## heading.")
 
 
 def check(pr, messages, repo):
@@ -37,22 +88,19 @@ def check(pr, messages, repo):
             "Link exactly one closing issue with Closes #number.")
     issue = linked["nodes"][0]
     require(issue["repository"]["nameWithOwner"] == repo, "Link an issue in this repository.")
-    keys = re.findall(r"<!-- sharekit:(SK-\d{3}) -->", issue["body"])
+    issue_body = issue.get("body") or ""
+    keys = re.findall(r"<!-- sharekit:(SK-[0-9]{3}) -->", issue_body)
     require(len(keys) == 1 and issue["title"].startswith(f"[{keys[0]}] "),
             "Use a task with the matching ShareKit marker and issue title.")
     key, number = keys[0], str(issue["number"])
     match = BRANCH.fullmatch(branch)
-    require(match and match[1] == key[3:] and match[2] in (None, number),
+    require(match and match[1] == key[3:] and match[2] in (None, number)
+            and not re.search(r"(?:^|-)issue-[0-9]+(?:-|$)", match[3]),
             f"Name the branch codex/{key.lower()}-issue-{number}-short-description.")
     suffix = f" [{key}] (#{number})"
     require(pr["title"].endswith(suffix), f"End the PR title with{suffix}.")
     require(all(m.endswith(suffix) for m in messages), f"End every commit subject with{suffix}.")
-    body = re.sub(r"<!--.*?-->", "", pr["body"] or "", flags=re.S).replace("\r\n", "\n")
-    issue_refs = set(REQUIREMENT.findall(issue["body"]))
-    require(re.search(rf"\b{key}\b", body) and issue_refs.intersection(REQUIREMENT.findall(body)),
-            f"Include {key} and a requirement from the linked task in the PR body.")
-    plan = PLAN.search(body)
-    require(plan and re.search(r"[A-Za-z0-9]", plan[1]), "Write a test plan or evidence under a ## heading.")
+    check_description(pr.get("body") or "", key, number, assigned_requirements(issue_body))
 
 
 def main():
@@ -60,9 +108,10 @@ def main():
     parser.add_argument("metadata", type=Path, help="GitHub pull request metadata in JSON format")
     parser.add_argument("repository")
     parser.add_argument("head")
+    parser.add_argument("base", help="Base revision from the same pull request event as the head")
     args = parser.parse_args()
     pr = json.loads(args.metadata.read_text(encoding="utf-8"))
-    base, head = pr["baseRefOid"], pr["headRefOid"]
+    base, head = args.base, pr["headRefOid"]
     require(all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)), "Invalid revision.")
     require(head == args.head, "This check is stale. Use the latest revision.")
     log = subprocess.check_output(["git", "log", "--no-merges", "--format=%s", f"{base}..{head}", "--"])
@@ -74,5 +123,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (KeyError, ValueError, subprocess.CalledProcessError) as error:
+    except (KeyError, OSError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"Policy failed. {error}")

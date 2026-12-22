@@ -4,6 +4,25 @@ import subprocess
 import sys
 
 
+# Match the entire small file, including nesting. A commented-out or duplicate
+# setting must never count as the active schedule. Review edits with this snapshot.
+REVIEWED_DEPENDABOT = """\
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
+"""
+
+
+def check_dependabot(text):
+    if text.splitlines() != REVIEWED_DEPENDABOT.splitlines():
+        raise ValueError("Dependabot configuration changed. Review the update schedule and commit prefix.")
+
+
 def private_path(name):
     path = PurePosixPath(name.lower())
     return (
@@ -24,10 +43,10 @@ def main():
     names = subprocess.check_output(["git", "ls-files", "-z"]).decode("utf-8", "replace").split("\0")
     if any(private_path(name) for name in names if name):
         raise ValueError("Remove tracked private files. Rotate any exposed credentials.")
+    check_dependabot(Path(".github/dependabot.yml").read_text(encoding="utf-8"))
     requirements = {
         ".github/pull_request_template.md": ("Closes #", "## Test plan", "## Risk and rollback"),
         ".github/ISSUE_TEMPLATE/task.md": ("## Ticket link", "## Test plan", "## Acceptance criteria"),
-        ".github/dependabot.yml": ('package-ecosystem: "github-actions"', 'interval: "weekly"', 'prefix: "chore(deps)"'),
         "AGENTS.md": ("unittest", "main", "draft PR"),
     }
     for name, markers in requirements.items():

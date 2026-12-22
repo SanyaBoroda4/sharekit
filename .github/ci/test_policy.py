@@ -9,7 +9,14 @@ class PolicyTests(unittest.TestCase):
         self.issue = {
             "number": 23, "title": "[SK-014] Protect the booking schedule",
             "repository": {"nameWithOwner": "SanyaBoroda4/sharekit"},
-            "body": "<!-- sharekit:SK-014 -->\n### REQ-005 · Double booking\n### REQ-012 · Maintenance",
+            "body": (
+                "<!-- sharekit:SK-014 -->\n<!-- managed:start -->\n"
+                "## Estimate assumptions\nRelated to REQ-020.\n"
+                "## Acceptance and context\n### REQ-005 · Double booking\n"
+                "See also REQ-022.\n### REQ-012 · Maintenance\n"
+                "## Evidence\n### REQ-021 · Background\n<!-- managed:end -->\n"
+                "### REQ-023 · Outside the managed block"
+            ),
         }
         self.subject = "fix(booking): reject an overlapping loan [SK-014] (#23)"
         self.pr = {
@@ -24,6 +31,59 @@ class PolicyTests(unittest.TestCase):
 
     def test_valid_task_and_actual_issue_number_can_differ(self):
         self.run_check()
+
+    def test_reject_mixed_or_incidental_requirements(self):
+        for ids in ("REQ-005 · REQ-222", "REQ-005 · DLV-04", "REQ-005 · REQ-12",
+                    "REQ-020", "REQ-021", "REQ-022", "REQ-023"):
+            self.pr["body"] = f"Closes #23 · SK-014 · {ids}\n## Test plan\nTwo bookings."
+            with self.subTest(ids=ids), self.assertRaisesRegex(ValueError, "requirement"):
+                self.run_check()
+
+    def test_misplaced_claim_must_not_expand_scope(self):
+        self.pr["body"] += "\n## What changed\nAlso implements REQ-222."
+        with self.assertRaisesRegex(ValueError, "requirement"):
+            self.run_check()
+
+    def test_examples_in_evidence_do_not_declare_scope(self):
+        # The issue-sync PR uses a booking requirement as an example.
+        self.pr["body"] = "Closes #23 · SK-014 · REQ-005\r\n## Evidence\r\nCompare REQ-222."
+        self.run_check()
+        self.pr["body"] = "Closes #23 · SK-014\r\n## Evidence\r\nCompare REQ-005."
+        with self.assertRaisesRegex(ValueError, "requirement"):
+            self.run_check()
+
+    def test_legacy_branch_and_delivery_requirement(self):
+        self.pr["headRefName"] = "codex/sk-014-github-sync"
+        self.issue["body"] = self.issue["body"].replace("REQ-005", "DLV-03").replace("\n", "\r\n")
+        self.pr["body"] = "Closes #23 · SK-014 · DLV-03\n## Evidence\nCompare REQ-005."
+        self.run_check()
+
+    def test_missing_or_broken_issue_metadata_fails_cleanly(self):
+        original = self.issue["body"]
+        for body in (None, "", original.replace("<!-- managed:end -->", ""),
+                     original.replace("## Acceptance and context", "## Unrelated")):
+            self.issue["body"] = body
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                self.run_check()
+
+    def test_scope_line_must_match_the_actual_closing_issue_and_task(self):
+        original = self.pr["body"]
+        for line in ("Closes #99 · SK-014 · REQ-005", "Closes #23 · SK-999 · REQ-005",
+                     "Closes #23 · SK-014 · REQ-005 · SK-099"):
+            self.pr["body"] = line + "\n## Evidence\nSK-014 was tested."
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                self.run_check()
+
+    def test_plan_stops_at_peer_or_parent_heading(self):
+        for heading in ("## Risk", "# Risk", "  ##\tRisk"):
+            self.pr["body"] = "Closes #23 · SK-014 · REQ-005\n## Test plan\n<!-- pending -->\n" + heading + "\nNone"
+            with self.subTest(heading=heading), self.assertRaisesRegex(ValueError, "test plan"):
+                self.run_check()
+
+    def test_unicode_plan_or_later_evidence_is_valid(self):
+        for plan in ("## Tests\n请同时预订两次。", "## Test plan\n<!-- empty -->\n## Evidence\nTwo sessions."):
+            self.pr["body"] = "Closes #23 · SK-014 · REQ-005\n" + plan
+            self.run_check()
 
     def test_missing_or_wrong_issue(self):
         self.pr["closingIssuesReferences"]["totalCount"] = 0
@@ -45,7 +105,9 @@ class PolicyTests(unittest.TestCase):
 
     def test_branch_keys_and_numbers_must_match(self):
         for branch in ("main", "codex/sk-015-booking", "codex/sk-014-issue-99-booking",
-                       "codex/sk-014-issue-99", "codex/sk-014-issue-bad-number"):
+                       "codex/sk-014-issue-99", "codex/sk-014-issue-bad-number",
+                       "codex/sk-014-booking-issue-99", "codex/sk-014-booking-issue-99-more",
+                       "codex/sk-014-issue-23-booking-issue-99"):
             self.pr["headRefName"] = branch
             with self.subTest(branch=branch), self.assertRaisesRegex(ValueError, "branch"):
                 self.run_check()

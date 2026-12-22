@@ -35,7 +35,7 @@ jobs:
             query($owner:String!, $name:String!, $number:Int!) {
               repository(owner:$owner, name:$name) {
                 pullRequest(number:$number) {
-                  title body headRefName baseRefOid headRefOid author { __typename login }
+                  title body headRefName headRefOid author { __typename login }
                   closingIssuesReferences(first:2) {
                     totalCount nodes { number title body repository { nameWithOwner } }
                   }
@@ -54,7 +54,7 @@ jobs:
             git show "$BASE:$policy" > "$RUNNER_TEMP/policy.py"
             policy="$RUNNER_TEMP/policy.py"
           fi
-          python3 -IB "$policy" "$RUNNER_TEMP/pr.json" "$GITHUB_REPOSITORY" "$PR_HEAD"
+          python3 -IB "$policy" "$RUNNER_TEMP/pr.json" "$GITHUB_REPOSITORY" "$PR_HEAD" "$BASE"
 
   tests:
     name: ShareKit tests
