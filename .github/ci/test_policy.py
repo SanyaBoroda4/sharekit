@@ -115,6 +115,33 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requirement"):
             self.run_check()
 
+    def test_examples_never_hide_the_following_section(self):
+        for sample in ("```python -m unittest```", "- ~~~sh\n  run\n  ~~~",
+                       "1. ```sh\n   run\n   ```", "```html\n<!--\n```"):
+            with self.subTest(sample=sample):
+                self.pr["body"] = (
+                    f"Closes #23 · SK-014 · REQ-005\n## Evidence\n{sample}\n"
+                    "## What changed\nAlso implements REQ-222."
+                )
+                with self.assertRaisesRegex(ValueError, "requirement"):
+                    self.run_check()
+                self.pr["body"] = self.pr["body"].replace("REQ-222", "REQ-005")
+                self.run_check()
+
+    def test_multiline_template_comments_cannot_fill_an_empty_plan(self):
+        self.pr["body"] = (
+            "Closes #23 · SK-014 · REQ-005\n## Tests\n"
+            "<!-- template\n## Evidence\n```\nhidden example\n```\n-->\n## Risk\nNone"
+        )
+        with self.assertRaisesRegex(ValueError, "test plan"):
+            self.run_check()
+
+    def test_unclosed_markup_requires_correction(self):
+        for sample in ("~~~python\ncode", "<!-- draft"):
+            self.pr["body"] = f"Closes #23 · SK-014 · REQ-005\n## Evidence\n{sample}"
+            with self.subTest(sample=sample), self.assertRaisesRegex(ValueError, "Close the"):
+                self.run_check()
+
     def test_wrong_title_suffix(self):
         self.pr["title"] = self.subject.replace("(#23)", "(#24)")
         with self.assertRaisesRegex(ValueError, "title"):

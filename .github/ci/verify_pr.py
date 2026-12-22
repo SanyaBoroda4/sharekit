@@ -14,8 +14,9 @@ CONVENTION = re.compile(
 BRANCH = re.compile(r"codex/sk-([0-9]{3})-(?:issue-([0-9]+)-)?((?!issue-)[a-z0-9]+(?:-[a-z0-9]+)*)")
 REQUIREMENT = re.compile(r"\b(?:REQ-[0-9]{3}|DLV-[0-9]{2})\b")
 HEADING = re.compile(r" {0,3}(#{1,2})(?:[ \t]+(.*))?")
-FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
-COMMENTS = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+# A backtick in a backtick fence's info string makes the opener invalid.
+FENCE = re.compile(r" {0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)?(`{3,}(?!.*`)|~{3,}).*")
+FENCE_END = re.compile(r"[ \t]*(`{3,}|~{3,})[ \t]*")
 
 
 def require(condition, message):
@@ -23,19 +24,35 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def markdown_lines(text):
+    """Keep code literal and skip template comments only outside code blocks."""
+    lines = iter(text.splitlines())
+    for line in lines:
+        marker = FENCE.fullmatch(line)
+        if marker:
+            yield line, True
+            for sample in lines:
+                yield sample, True
+                closing = FENCE_END.fullmatch(sample)
+                if closing and closing[1].startswith(marker[1]):
+                    break
+            else:
+                raise ValueError("Close the Markdown code block before the next section.")
+            continue
+        while "<!--" in line:
+            prefix, _, comment = line.partition("<!--")
+            while "-->" not in comment:
+                comment = next(lines, None)
+                require(comment is not None, "Close the HTML comment in the description.")
+            line = prefix + comment.partition("-->")[2]
+        yield line, False
+
+
 def sections(text, *, omit_samples=False):
     """Group Markdown by top-level and second-level headings, including the preamble."""
     level, title, lines = 0, "", []
-    fence = ""
-    for line in COMMENTS.sub("", text).splitlines():
-        # A closing fence must use the same character, be at least as long
-        # as the opener and have no trailing code or language designation.
-        marker = FENCE.fullmatch(line)
-        if fence or marker:
-            if not fence:
-                fence = marker[1]
-            elif marker and marker[1].startswith(fence) and not marker[2].strip():
-                fence = ""
+    for line, in_sample in markdown_lines(text):
+        if in_sample:
             if not omit_samples:
                 lines.append(line)
             continue
