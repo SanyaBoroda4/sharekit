@@ -14,6 +14,7 @@ CONVENTION = re.compile(
 BRANCH = re.compile(r"codex/sk-([0-9]{3})-(?:issue-([0-9]+)-)?((?!issue-)[a-z0-9]+(?:-[a-z0-9]+)*)")
 REQUIREMENT = re.compile(r"\b(?:REQ-[0-9]{3}|DLV-[0-9]{2})\b")
 HEADING = re.compile(r" {0,3}(#{1,2})(?:[ \t]+(.*))?")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 COMMENTS = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 
 
@@ -22,10 +23,22 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def sections(text):
+def sections(text, *, omit_samples=False):
     """Group Markdown by top-level and second-level headings, including the preamble."""
     level, title, lines = 0, "", []
+    fence = ""
     for line in COMMENTS.sub("", text).splitlines():
+        # A closing fence must use the same character, be at least as long
+        # as the opener and have no trailing code or language designation.
+        marker = FENCE.fullmatch(line)
+        if fence or marker:
+            if not fence:
+                fence = marker[1]
+            elif marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+            if not omit_samples:
+                lines.append(line)
+            continue
         heading = HEADING.fullmatch(line)
         if heading:
             yield level, title, "\n".join(lines)
@@ -44,7 +57,7 @@ def assigned_requirements(issue_body):
             "Restore the synced requirement block on the issue.")
     managed, separator, _ = issue_body.partition(start)[2].partition(end)
     require(separator, "Check the order of the managed requirement markers.")
-    acceptance = [text for level, title, text in sections(managed)
+    acceptance = [text for level, title, text in sections(managed, omit_samples=True)
                   if level == 2 and title == "Acceptance and context"]
     require(len(acceptance) == 1, "Restore the issue's acceptance requirements.")
     return set(re.findall(rf"^###[ \t]+({REQUIREMENT.pattern})(?=[ \t]|$)", acceptance[0], re.M))

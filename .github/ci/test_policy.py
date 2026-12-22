@@ -1,4 +1,9 @@
 """Synthetic pull requests for SK-005 / DLV-04. No credentials or network."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from verify_pr import check
@@ -84,6 +89,47 @@ class PolicyTests(unittest.TestCase):
         for plan in ("## Tests\n请同时预订两次。", "## Test plan\n<!-- empty -->\n## Evidence\nTwo sessions."):
             self.pr["body"] = "Closes #23 · SK-014 · REQ-005\n" + plan
             self.run_check()
+
+    def test_sample_code_cannot_end_evidence(self):
+        for mark in ("```", "~~~~"):
+            self.pr["body"] = (
+                "Closes #23 · SK-014 · REQ-005\n## Evidence\n"
+                f"{mark}sh\n# sample data\nshow REQ-222\n{mark}\n"
+                "Compare REQ-222 with the sample."
+            )
+            self.run_check()
+
+    def test_sample_heading_cannot_start_evidence(self):
+        for code in ("```md\n## Evidence\n```", "~~~~\n~~~\n## Evidence\n~~~~"):
+            self.pr["body"] = (
+                "Closes #23 · SK-014 · REQ-005\n## Tests\nRun the sample.\n"
+                f"{code}\nAlso implements REQ-222."
+            )
+            with self.subTest(code=code), self.assertRaisesRegex(ValueError, "requirement"):
+                self.run_check()
+
+    def test_sample_requirement_heading_cannot_assign_work(self):
+        self.issue["body"] = self.issue["body"].replace(
+            "## Evidence", "```md\n### REQ-222 · Example\n```\n## Evidence")
+        self.pr["body"] = "Closes #23 · SK-014 · REQ-222\n## Tests\nTry it."
+        with self.assertRaisesRegex(ValueError, "requirement"):
+            self.run_check()
+
+    def test_wrong_title_suffix(self):
+        self.pr["title"] = self.subject.replace("(#23)", "(#24)")
+        with self.assertRaisesRegex(ValueError, "title"):
+            self.run_check()
+
+    def test_stale_revision_stops_before_reading_commit_history(self):
+        verifier = Path(__file__).with_name("verify_pr.py")
+        with tempfile.TemporaryDirectory() as directory:
+            metadata = Path(directory) / "pr.json"
+            metadata.write_text(json.dumps({"headRefOid": "a" * 40}), encoding="utf-8")
+            run = subprocess.run([sys.executable, "-IB", str(verifier.resolve()), str(metadata),
+                                  "SanyaBoroda4/sharekit", "b" * 40, "c" * 40],
+                                 cwd=directory, capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("stale", run.stderr)
 
     def test_missing_or_wrong_issue(self):
         self.pr["closingIssuesReferences"]["totalCount"] = 0
