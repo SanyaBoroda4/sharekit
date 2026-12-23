@@ -234,7 +234,8 @@ const panelNames: Record<Sheet, string> = {
 }
 const storageKey = 'sharekit.saved.v1'
 export default function Catalogue({ initialDays: days }: { initialDays: Day[] }) {
-  const [query, setQuery] = useState('')
+  const [searchText, setQuery] = useState<string | null>(null)
+  const query = searchText ?? ''
   const [group, setGroup] = useState('')
   const [filters, setFilters] = useState<Filters>(defaults)
   const [saved, setSaved] = useState<Code[]>([])
@@ -251,6 +252,10 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   const results = useRef<HTMLElement>(null)
   const catBar = useRef<HTMLDivElement>(null)
   const rearrange = useRef<ReturnType<typeof captureTiles>>(undefined)
+  useLayoutEffect(() => {
+    // Preserve early input and only enable submission once we can prevent a page reload.
+    setQuery(search.current?.value ?? '')
+  }, [])
   function beforeFilter() {
     rearrange.current = captureTiles(results.current)
   }
@@ -425,7 +430,12 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                     <X size={18} />
                   </button>
                 )}
-                <button type="submit" className="submit icon" aria-label="See search results">
+                <button
+                  type="submit"
+                  className="submit icon"
+                  aria-label="See search results"
+                  disabled={searchText === null}
+                >
                   <ArrowRight size={23} />
                 </button>
               </form>

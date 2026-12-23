@@ -38,14 +38,40 @@ let engine: ReturnType<typeof prepare> | undefined
 let busy = false
 const send = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+
+const maxBytes = 4096
+async function readQuestion(req: Request): Promise<string> {
+  const reader = req.body?.getReader()
+  if (!reader) return ''
+  const bytes = new Uint8Array(maxBytes)
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (size + value.byteLength > maxBytes) {
+        void reader.cancel().catch(() => {})
+        return ''
+      }
+      bytes.set(value, size)
+      size += value.byteLength
+    }
+    const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
+    return typeof body?.question === 'string' ? body.question.trim() : ''
+  } catch {
+    return ''
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 export async function POST(req: Request) {
   if (
-    !req.headers.get('content-type')?.startsWith('application/json') ||
-    Number(req.headers.get('content-length') || 0) > 4096
+    req.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json' ||
+    Number(req.headers.get('content-length') || 0) > maxBytes
   )
     return send({ error: 'Send one short question.' }, 400)
-  const body = await req.json().catch(() => null)
-  const q = typeof body?.question === 'string' ? body.question.trim() : ''
+  const q = await readQuestion(req)
   if (!q || q.length > 480) return send({ error: 'Keep your question under 480 characters.' }, 400)
   if (process.env.VERCEL || busy) return send({ ...guide(q, []), mode: 'guided' })
   busy = true

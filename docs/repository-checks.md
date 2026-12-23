@@ -34,19 +34,26 @@ The checks run on draft and ready PRs against main. A PR created before this wor
 
 The [workflow](../.github/workflows/checks.yml) puts the app checks in the existing required **ShareKit tests** job. If the app fails to build or a browser test fails, the job fails. No separate branch rule is needed. The job has 15 minutes for the repository checks, dependency installs, app checks and browser tests together.
 
-To repeat the app checks from a clean checkout with Node 24 and PowerShell, run these commands in a new terminal. Stop on the first failure.
+To repeat the app checks from a clean checkout on Windows with Node 24, run this block in a new PowerShell terminal. It stops at the first failed npm command.
 
 ```powershell
-$env:CI = 'true'
-$env:NEXT_TELEMETRY_DISABLED = '1'
-$env:ONNXRUNTIME_NODE_INSTALL = 'skip'
-npm ci --no-audit --no-fund
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm exec --no -- playwright install --only-shell chromium
-npm run test:browser
+& {
+    $ErrorActionPreference = 'Stop'
+    $env:CI = 'true'
+    $env:NEXT_TELEMETRY_DISABLED = '1'
+    $env:ONNXRUNTIME_NODE_INSTALL = 'skip'
+    function Invoke-ShareKitNpm {
+        & npm.cmd @args
+        if ($LASTEXITCODE -ne 0) { throw "npm $args failed with exit code $LASTEXITCODE" }
+    }
+    Invoke-ShareKitNpm ci --no-audit --no-fund
+    Invoke-ShareKitNpm run typecheck
+    Invoke-ShareKitNpm run lint
+    Invoke-ShareKitNpm test
+    Invoke-ShareKitNpm run build
+    Invoke-ShareKitNpm exec --no '--' playwright install --only-shell chromium
+    Invoke-ShareKitNpm run test:browser
+}
 ```
 
 On Ubuntu the workflow also installs the browser's system dependencies with `--with-deps`. [Playwright](../playwright.config.ts) starts the production build on loopback port 33207 and shuts it down when the tests end. In CI it ignores the developer's preview address and refuses to reuse an occupied port. The normal [local preview](homepage-design.md#repeat-the-check-locally) can stay on port 3217.
@@ -54,6 +61,19 @@ On Ubuntu the workflow also installs the browser's system dependencies with `--w
 **Failure rehearsal for SK-008.** In a disposable copy, a deliberate change cleared the search for CAM-001 only at phone widths. The build and desktop test passed. The [phone test](../tests/home.spec.ts) expected one result, found 12 and exited with status 1. This caught the problem even with a healthy homepage running on the developer's usual port. The test copy was restored and rebuilt.
 
 The clean checkout uses fictional data and guided search without downloading the optional model. A passing run covers the built app in headless Chromium. The hosted preview, physical phone, data isolation and rollback still need separate release evidence.
+
+### Checks added after the first review of [draft #65](https://github.com/SanyaBoroda4/sharekit/pull/65)
+
+The [first GitHub run](https://github.com/SanyaBoroda4/sharekit/actions/runs/51347578374) passed 94 repository tests, 8 app tests and 20 Chromium checks. A separate phone-sized WebKit run caught a real timing problem. Typing CAM-001 before the app scripts loaded left 12 cards on screen. The [regression test](../tests/home.spec.ts) holds the scripts, enters the tag and presses Enter. Once the scripts load, only the camera should remain. This also failed in Chromium before the fix.
+
+| cubic finding | How the fix was checked |
+| --- | --- |
+| [Keyboard navigation](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448393) | Follow the skip link by keyboard. The catalogue receives focus and its heading gains a visible outline. |
+| [Guided search](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448377) and [flooring](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448425) | Both jewelry spellings lead to the camera question. The flooring example returns no equipment. |
+| [Kit timing](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448412) | The six-hour Friday fixture has a tent from 9 am and a stand from noon. Neither can cover the other’s six-hour slot. The [test](../tests/adviser.test.ts) checks each item and the pair. |
+| [Body size](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448404) | Send JSON in two chunks without a length header. The adviser accepts 4,096 bytes and rejects 4,097 before parsing. |
+| [Interrupted setup](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448368) | A simulated write failure after ten bytes left a broken configuration file before the fix. With temporary files and a rename, the retry verified all five files. |
+| [Windows checks](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448323) | A deliberately missing npm script stopped the PowerShell block before the next step. |
 
 ## Automation boundaries
 

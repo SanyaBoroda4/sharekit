@@ -73,8 +73,13 @@ svg {
   outline: 3px solid #186ba9;
   outline-offset: 3px;
 }
-.listing:focus {
+.listing:focus-visible {
   outline: none;
+}
+.listing:focus-visible .resultTitle h2 {
+  outline: 2px solid #c4450b;
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 .sr,
 .skip:not(:focus) {

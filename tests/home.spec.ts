@@ -27,6 +27,37 @@ test('search and Ask AI have one rounded focus ring and keep keyboard focus visi
   }
 })
 
+test('the skip link visibly focuses the catalogue heading', async ({ page }) => {
+  await page.getByRole('link', { name: 'Skip to equipment' }).press('Enter')
+  const catalogue = page.getByRole('region', { name: 'Equipment catalogue' })
+  await expect(catalogue).toBeFocused()
+  await expect(catalogue.getByRole('heading', { level: 2 })).toHaveCSS('outline-style', 'solid')
+})
+
+test('a tag typed before the app scripts load still filters the catalogue', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/_next/**/*.js*', async (route) => {
+    await held
+    await route.continue()
+  })
+  const search = page.getByRole('searchbox')
+  try {
+    await page.reload({ waitUntil: 'commit' })
+    await search.fill('CAM-001')
+    await expect(page.getByRole('article')).toHaveCount(12)
+    await search.press('Enter')
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(search).toHaveValue('CAM-001')
+  await search.press('Enter')
+  await expect(page.getByRole('article')).toContainText('Mirrorless camera kit')
+})
+
 test('search a tag, change time, return to that unit and recover from empty results', async ({
   page,
 }) => {
@@ -180,6 +211,7 @@ test('the detail save button can be found by its visible name in both states', a
 
 test('an adviser reply from a closed session cannot replace the new conversation', async ({
   page,
+  browserName,
 }) => {
   let release!: () => void
   const held = new Promise<void>((resolve) => {
@@ -205,6 +237,7 @@ test('an adviser reply from a closed session cannot replace the new conversation
   await page.getByText('Host a movie night').click()
   await expect(page.getByText('Fresh reply')).toBeVisible()
   release()
-  await expect.poll(() => initial.failure()?.errorText).toContain('ABORTED')
+  const cancelled = browserName === 'webkit' ? 'Load request cancelled' : 'ABORTED'
+  await expect.poll(() => initial.failure()?.errorText).toContain(cancelled)
   await expect(page.getByText('Old reply')).toHaveCount(0)
 })

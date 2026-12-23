@@ -1,6 +1,6 @@
 // Optional, one-time download for the local prototype. Application requests never fetch weights.
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 const id = 'Xenova/all-MiniLM-L6-v2'
 const revision = '751bff37182d3f1213fa05d7196b954e230abad9'
@@ -28,7 +28,13 @@ for (const [file, digest] of Object.entries(files)) {
     throw new Error('Unexpected contents in ' + file)
   if (download) {
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, data, { flag: 'wx' })
+    const temporary = path + '.' + randomUUID() + '.part'
+    try {
+      await writeFile(temporary, data, { flag: 'wx' })
+      await rename(temporary, path)
+    } finally {
+      await rm(temporary, { force: true })
+    }
   }
   console.log('Verified ' + file)
 }

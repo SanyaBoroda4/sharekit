@@ -21,7 +21,7 @@ export function guide(input: string, ranked: Match[]): Advice {
     }
   if (
     /(photo|pictur|glare|shiny|reflection|sell |shoot|camera)/.test(q) &&
-    /(glare|reflect|jewell?ery|\brings?\b|shiny|necklace|earrings)/.test(q)
+    /(glare|reflect|jewelry|jewell?ery|\brings?\b|shiny|necklace|earrings)/.test(q)
   ) {
     if (/\b(phone|iphone|smartphone|android|mobile)\b/.test(q))
       return {
