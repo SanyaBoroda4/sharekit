@@ -75,6 +75,24 @@ The [first GitHub run](https://github.com/SanyaBoroda4/sharekit/actions/runs/513
 | [Interrupted setup](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448368) | A simulated write failure after ten bytes left a broken configuration file before the fix. With temporary files and a rename, the retry verified all five files. |
 | [Windows checks](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5033448323) | A deliberately missing npm script stopped the PowerShell block before the next step. |
 
+### Check the Northfield examples on the hosted preview
+
+The [second round of fixes](https://github.com/SanyaBoroda4/sharekit/commit/60c7e0db24e9d573eed3fbf7476598865ef47340) passed [94 repository tests, 16 app tests and 26 Chromium checks](https://github.com/SanyaBoroda4/sharekit/actions/runs/51374733808). [cubic's follow-up](https://github.com/SanyaBoroda4/sharekit/runs/158728648910) reported no new issues in the three changed files.
+
+| What cubic found | How to reproduce the check |
+| --- | --- |
+| [A schedule could lose or move a booking without failing the test](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5034978288) | [The fixture test](../tests/northfield.test.ts) compares the full list of tags, dates, start times and end times with the catalogue for a fixed workshop morning. A different end time must fail even if the booking count stays the same. |
+| [A repair request](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5034978299) and [a moving request](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5034978316) returned no match | Use guided search without the optional model. “My jeans ripped” should suggest a sewing machine. Start a new question with “moving bulky furniture” and check the van suggestion and its training and licence requirements. [The adviser tests](../tests/adviser.test.ts) cover both phrases. |
+
+For each release check, use the Preview deployment linked to the draft's current commit. Compare its Git revision with the head of the pull request. A successful build alone cannot confirm the right version is on the phone.
+
+1. Open that preview in Safari on an iPhone. Record the device, iOS version, Git revision and date. Use fictional examples only.
+2. Search for CAM-001 on a future open date. Check that 10–11 am is booked and noon–1 pm is available. Try typing while the page is still loading.
+3. Open VAN-001 and choose the next opening. Check that it covers 9 am to 6 pm and both borrowing conditions are readable without sideways scrolling. Check VID-003 shows an outstanding return.
+4. Repeat both guided searches above. Check that tapping in the question field gives one rounded focus indicator. Verify the [other workshop examples](homepage-design.md#northfield-community-makerspace-sample-inventory) as needed.
+
+Keep phone results separate from browser simulations. The visitor preview has no database. A release with persistent data still needs evidence of separate environments, migration and rollback.
+
 ## Automation boundaries
 
 - Follow `codex/sk-NNN-issue-N-topic` for new work. Older names such as `codex/sk-004-github-sync` still include a stable task ID. The optional numeric issue belongs immediately after the task key and must match. Use the same convention for a corrective PR or revert.
