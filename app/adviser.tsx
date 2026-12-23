@@ -1,0 +1,181 @@
+'use client'
+
+import { useState } from 'react'
+import Image from 'next/image'
+import { ArrowRight, ArrowUpRight, Sparkles } from 'lucide-react'
+import {
+  gear,
+  keys,
+  commonSlot,
+  free,
+  hour,
+  type Code,
+  type Slot,
+  type Day,
+} from '../lib/catalogue'
+import { requestedWindow } from '../lib/window'
+import { guide, type Advice } from '../lib/guide'
+export type Reply = Advice & { mode: 'semantic' | 'guided' }
+export type Turn = { question: string; userMessage: string; followUp?: string; answer: Reply }
+type Props = {
+  days: Day[]
+  history: Turn[]
+  update: (h: Turn[]) => void
+  slot: Slot
+  stamp: string
+  open: (id: Code) => void
+  setTime: (s: Slot) => void
+}
+export default function Adviser({ days, history, update, slot, stamp, open, setTime }: Props) {
+  const [text, write] = useState('')
+  const [loading, wait] = useState(false)
+  const turn = history.at(-1)
+  const reply = turn?.answer
+  const next = reply && commonSlot(reply.items, slot)
+  const requested =
+    turn && requestedWindow(turn.question, days, turn.answer.items, slot.end - slot.start)
+  const offer = requested && (requested.day !== slot.day || requested.start !== slot.start)
+  const examples =
+    reply?.ask === 'camera'
+      ? ['My phone', 'A camera']
+      : reply?.ask === 'cut'
+        ? ['Straight cuts', 'Curved shapes']
+        : ['Hang a shelf', 'Take photos of shiny rings', 'Host a movie night']
+  async function ask(value: string) {
+    const question = value.trim()
+    if (!question || loading) return
+    const input = reply?.ask && turn ? (turn.question + ' ' + question).slice(-480) : question
+    wait(true)
+    let result: Reply
+    try {
+      const res = await fetch('/api/adviser', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: input }),
+        signal: AbortSignal.timeout(9500),
+      })
+      if (!res.ok) throw new Error()
+      result = await res.json()
+      if (!Array.isArray(result.items) || !result.items.every((x) => keys.includes(x)))
+        throw new Error()
+    } catch {
+      result = { ...guide(input, []), mode: 'guided' }
+    }
+    wait(false)
+    write('')
+    update([
+      ...history.slice(-3),
+      {
+        question: input,
+        userMessage: question,
+        followUp: reply?.ask ? reply.message : undefined,
+        answer: result,
+      },
+    ])
+  }
+  return (
+    <>
+      <div className="eyeline">
+        <Sparkles size={18} /> ShareKit AI assistant
+      </div>
+      <h2>What’s your project?</h2>
+      <p>Tell me what you want to do. I’ll suggest equipment from Northfield’s catalogue.</p>
+      <div aria-live="polite">
+        {turn && reply && !loading && (
+          <div className="answer">
+            {turn.followUp && <p className="previous">{turn.followUp}</p>}
+            <strong>{turn.userMessage}</strong>
+            <p>{reply.message}</p>
+            {requested === null && (
+              <p className="note">
+                No shared opening for that request. The times below are for your current selection.
+              </p>
+            )}
+            {offer && requested && (
+              <button className="link" onClick={() => setTime(requested)}>
+                Use {days[requested.day].long}, {hour(requested.start)} – {hour(requested.end)} for
+                all items
+              </button>
+            )}
+            {reply.items.map((k) => (
+              <button className="suggest" key={k} onClick={() => open(k)}>
+                <Image src={'/gear/' + k + '.webp'} width={48} height={48} unoptimized alt="" />
+                <span>
+                  {gear[k].name}
+                  <small>
+                    {gear[k].codes.some((u) => free(u, slot)) ? 'Available' : 'Unavailable'} ·{' '}
+                    {stamp}
+                  </small>
+                </span>
+                <ArrowUpRight size={16} />
+              </button>
+            ))}
+            {!!reply.items.length && !offer && requested !== null && (
+              <p className="note">
+                {next?.start === slot.start ? (
+                  'All shown items have a unit available for your time.'
+                ) : next ? (
+                  <button className="link" onClick={() => setTime(next)}>
+                    Change to {hour(next.start)} – {hour(next.end)} for all items
+                  </button>
+                ) : (
+                  'No shared slot left on this date. Try another day.'
+                )}
+              </p>
+            )}
+            <div className="responseFoot">
+              <small>
+                {reply.mode === 'semantic'
+                  ? 'Local AI + catalogue rules'
+                  : 'Guided search · AI unavailable'}
+              </small>
+              <button
+                className="link"
+                onClick={() => {
+                  write('')
+                  update([])
+                }}
+              >
+                Start over
+              </button>
+            </div>
+          </div>
+        )}
+        {loading && <p role="status">Checking the catalogue…</p>}
+      </div>
+      {(!reply || reply.ask) && !loading && (
+        <div className="ideas">
+          {examples.map((x) => (
+            <button className="secondary" key={x} onClick={() => ask(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
+      )}
+      <form
+        className="prompt"
+        onSubmit={(e) => {
+          e.preventDefault()
+          ask(text)
+        }}
+      >
+        <input
+          maxLength={300}
+          autoComplete="off"
+          aria-label="Describe your project"
+          placeholder={reply?.ask ? 'Your answer' : 'I want to…'}
+          value={text}
+          onChange={(e) => write(e.target.value)}
+          disabled={loading}
+        />
+        <button className="submit icon" aria-label="Send" disabled={!text.trim() || loading}>
+          <ArrowRight size={21} />
+        </button>
+      </form>
+      <p className="note">
+        Local preview · Use fictional examples. Suggestions never reserve a tool. Check fees and
+        training with staff.
+      </p>
+    </>
+  )
+}

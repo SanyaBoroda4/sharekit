@@ -1,0 +1,710 @@
+'use client'
+
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import Image from 'next/image'
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Clock3,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+  Plus,
+  LayoutGrid,
+  Drill,
+  Camera,
+  Box,
+  Scissors,
+  AudioLines,
+  Laptop,
+  Hammer,
+  Truck,
+  ArrowLeft,
+  ArrowUpRight,
+  Menu,
+  Heart,
+} from 'lucide-react'
+import {
+  keys,
+  gear,
+  groups,
+  labels,
+  type Code,
+  type Slot,
+  type Day,
+  shortCategory,
+  defaultSlot,
+  findGear,
+  free,
+  hour,
+  matchCodes,
+  slotOptions,
+  maintenance,
+} from '../lib/catalogue'
+import Adviser from './adviser'
+import { nextOpening } from '../lib/window'
+
+const icons = [Drill, Camera, Box, Scissors, AudioLines, Laptop, Hammer, Truck]
+type Sheet = 'help' | 'time' | 'filters' | 'ai' | 'menu' | 'details' | 'hours'
+type Filters = { only: boolean; sort: 'featured' | 'az' | 'available' }
+const defaults: Filters = { only: false, sort: 'featured' }
+
+function Panel({
+  name,
+  close,
+  children,
+}: {
+  name: string
+  close: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    const prior = document.activeElement as HTMLElement
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      prior?.focus({ preventScroll: true })
+    }
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-label={name}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <section className="panel">
+        <button className="close icon" aria-label="Close panel" onClick={close}>
+          <X />
+        </button>
+        {children}
+      </section>
+    </dialog>
+  )
+}
+export function Photo({ id }: { id: Code }) {
+  return (
+    <Image
+      src={'/gear/' + id + '.webp'}
+      unoptimized
+      width={400}
+      height={400}
+      className="product"
+      alt={gear[id].name}
+    />
+  )
+}
+function TimePicker({
+  days,
+  value,
+  onChange,
+}: {
+  days: Day[]
+  value: Slot
+  onChange: (slot: Slot) => void
+}) {
+  const [s, set] = useState(value)
+  return (
+    <>
+      <div className="eyeline">
+        <CalendarDays />
+        Workshop time
+      </div>
+      <h2>When do you need it?</h2>
+      <p>
+        Choose a time to compare equipment. All times are Eastern. The demo workshop closes on
+        Sundays.
+      </p>
+      <label className="formlabel">
+        Pickup date
+        <select
+          value={s.day}
+          onChange={(e) => {
+            const day = +e.target.value,
+              start = Math.max(days[day].earliest, s.start)
+            set({ day, start, end: Math.max(start + 1, s.end) })
+          }}
+        >
+          {days.map((d, i) => (
+            <option key={d.iso} value={i}>
+              {d.long}
+              {d.today ? ' (today)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="twocol">
+        <label className="formlabel">
+          From
+          <select
+            value={s.start}
+            onChange={(e) =>
+              set({ ...s, start: +e.target.value, end: Math.max(+e.target.value + 1, s.end) })
+            }
+          >
+            {slotOptions(days[s.day]).map((h) => (
+              <option value={h} key={h}>
+                {hour(h)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="formlabel">
+          Until
+          <select value={s.end} onChange={(e) => set({ ...s, end: +e.target.value })}>
+            {Array.from({ length: 18 - s.start }, (_, i) => i + s.start + 1).map((h) => (
+              <option value={h} key={h}>
+                {hour(h)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <button className="primary full" onClick={() => onChange(s)}>
+        Check availability <ArrowRight />
+      </button>
+    </>
+  )
+}
+function FilterPanel({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
+  const [f, set] = useState(value)
+  return (
+    <>
+      <h2>Filters</h2>
+      <label className="tick">
+        <input
+          type="checkbox"
+          checked={f.only}
+          onChange={(e) => set({ ...f, only: e.target.checked })}
+        />
+        Available for the whole time
+      </label>
+      <label className="formlabel">
+        Sort by
+        <select
+          value={f.sort}
+          onChange={(e) => set({ ...f, sort: e.target.value as Filters['sort'] })}
+        >
+          <option value="featured">Featured first</option>
+          <option value="az">Name, A to Z</option>
+          <option value="available">Most units available</option>
+        </select>
+      </label>
+      <div className="row">
+        <button className="secondary" onClick={() => onChange(defaults)}>
+          Reset
+        </button>
+        <button className="primary" onClick={() => onChange(f)}>
+          Apply filters <Check />
+        </button>
+      </div>
+    </>
+  )
+}
+const panelNames: Record<Sheet, string> = {
+  time: 'Check availability',
+  filters: 'Filters',
+  help: 'How it works',
+  ai: 'AI equipment assistant',
+  menu: 'Navigation',
+  details: 'Equipment details',
+  hours: 'Workshop hours',
+}
+const storageKey = 'sharekit.saved.v1'
+export default function Catalogue({ initialDays: days }: { initialDays: Day[] }) {
+  const [query, setQuery] = useState('')
+  const [group, setGroup] = useState('')
+  const [filters, setFilters] = useState<Filters>(defaults)
+  const [saved, setSaved] = useState<Code[]>([])
+  const [savedOnly, showSaved] = useState(false)
+  const [slot, setSlot] = useState(() => defaultSlot(days))
+  const [panel, setPanel] = useState<Sheet | null>(null)
+  const [timeOrigin, returnTo] = useState<'details' | null>(null)
+  const [item, setItem] = useState<Code>('DRL')
+  const [back, setBack] = useState<Sheet | null>(null)
+  const [limit, setLimit] = useState(12)
+  const [conversation, setConversation] = useState<import('./adviser').Turn[]>([])
+  const search = useRef<HTMLInputElement>(null)
+  const results = useRef<HTMLElement>(null)
+  const catBar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    try {
+      const prev = JSON.parse(localStorage.getItem(storageKey) || '[]')
+      if (Array.isArray(prev) && prev.length)
+        queueMicrotask(() => setSaved(keys.filter((k) => prev.includes(k))))
+    } catch {}
+  }, [])
+  function toggle(id: Code) {
+    const next = saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id]
+    setSaved(next)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next))
+    } catch {}
+  }
+  function open(id: Code, source: Sheet | null = null) {
+    setItem(id)
+    setBack(source)
+    setPanel('details')
+  }
+  function jump() {
+    requestAnimationFrame(() => {
+      results.current?.scrollIntoView({ block: 'start' })
+      results.current?.focus({ preventScroll: true })
+    })
+  }
+  function reset(only = false) {
+    setQuery('')
+    setGroup('')
+    setFilters(defaults)
+    setLimit(12)
+    showSaved(only)
+    setPanel(null)
+    catBar.current?.scrollTo({ left: 0 })
+  }
+  function dateChange(s: Slot) {
+    setSlot(s)
+    setPanel(timeOrigin)
+  }
+  const tags = (id: Code) => matchCodes(id, query)
+  const shownUnits = !back && tags(item).length ? tags(item) : gear[item].codes
+  const opening = panel === 'details' ? nextOpening(shownUnits, days, slot) : null
+  const count = (id: Code) => tags(id).filter((u) => free(u, slot)).length
+  const matches = findGear(query).filter(
+    (id) =>
+      (!savedOnly || saved.includes(id)) &&
+      (!group || gear[id].category === group) &&
+      (!filters.only || count(id) > 0),
+  )
+  if (filters.sort === 'az') matches.sort((a, b) => gear[a].name.localeCompare(gear[b].name))
+  if (filters.sort === 'available') matches.sort((a, b) => count(b) - count(a))
+  const stamp = days[slot.day].label + ' · ' + hour(slot.start) + ' – ' + hour(slot.end)
+  const title = savedOnly ? 'Saved equipment' : query ? 'Search results' : 'Explore equipment'
+  const nav = (
+    <>
+      <button
+        className={!savedOnly ? 'navActive' : ''}
+        onClick={() => {
+          reset()
+          jump()
+        }}
+      >
+        Equipment
+      </button>
+      <button onClick={() => setPanel('help')}>How it works</button>
+      <button onClick={() => setPanel('hours')}>Workshop info</button>
+    </>
+  )
+  const fave = (id: Code, detail = false) => (
+    <button
+      aria-label={(saved.includes(id) ? 'Unsave ' : 'Save ') + gear[id].name}
+      aria-pressed={saved.includes(id)}
+      className={detail ? 'secondary' : 'icon heart'}
+      onClick={() => toggle(id)}
+    >
+      <Heart size={19} fill={saved.includes(id) ? 'currentColor' : 'none'} />
+      {detail && (saved.includes(id) ? 'Saved' : 'Save item')}
+    </button>
+  )
+  return (
+    <>
+      <a className="skip" href="#equipment">
+        Skip to equipment
+      </a>
+      <header>
+        <div className="wrap header">
+          <a href="#" onClick={() => reset()} aria-label="ShareKit home" className="brand">
+            <svg width="35" height="37" viewBox="0 0 40 40" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M20 0 39 10 20 20 1 10Zm-19 15 19 10 19-10v7L20 32 1 22zm0 11 19 10 19-10v5L20 41 1 31z"
+              />
+            </svg>
+            ShareKit
+          </a>
+          <nav>{nav}</nav>
+          <div className="actions">
+            <button
+              className="saveNav"
+              aria-label={'Saved equipment, ' + saved.length}
+              onClick={() => {
+                reset(!savedOnly)
+                jump()
+              }}
+            >
+              <Heart size={20} fill={savedOnly ? 'currentColor' : 'none'} />
+              <span>Saved</span>
+              {saved.length > 0 && <b>{saved.length}</b>}
+            </button>
+            <button className="aiButton" onClick={() => setPanel('ai')}>
+              <Sparkles size={18} />
+              <span>Ask AI</span>
+            </button>
+            <button className="icon mobile" aria-label="Menu" onClick={() => setPanel('menu')}>
+              <Menu />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main>
+        <section className="hero">
+          <div className="wrap banner">
+            <div className="intro">
+              <button className="place" onClick={() => setPanel('hours')}>
+                <MapPin size={16} /> Northfield Workshop
+              </button>
+              <h1>
+                What will you
+                <br />
+                make today<span>?</span>
+              </h1>
+              <form
+                role="search"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  jump()
+                }}
+              >
+                <Search size={23} aria-hidden="true" />
+                <input
+                  type="search"
+                  ref={search}
+                  aria-label="Search equipment"
+                  placeholder="Search tools, equipment or asset ID"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setLimit(12)
+                    showSaved(false)
+                  }}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQuery('')
+                      search.current?.focus()
+                    }}
+                  >
+                    <X size={18} />
+                  </button>
+                )}
+                <button type="submit" className="submit icon" aria-label="See search results">
+                  <ArrowRight size={23} />
+                </button>
+              </form>
+              <div className="hint">
+                Not sure what you need?{' '}
+                <button onClick={() => setPanel('ai')}>
+                  Describe your project <ArrowUpRight size={15} />
+                </button>
+              </div>
+            </div>
+            <div className="heroArt">
+              <Image
+                src="/workshop.webp"
+                unoptimized
+                alt=""
+                width="1774"
+                height="887"
+                loading="eager"
+                fetchPriority="high"
+              />
+              {(['DRL', 'SEW', 'CAM'] as Code[]).map((k) => (
+                <button
+                  type="button"
+                  className={'spot spot' + k}
+                  key={k}
+                  onClick={() => open(k)}
+                  aria-label={'Explore ' + gear[k].name}
+                >
+                  <Plus size={18} />
+                  <span>{gear[k].name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+        <section
+          className="wrap listing"
+          ref={results}
+          tabIndex={-1}
+          id="equipment"
+          aria-label="Equipment catalogue"
+        >
+          <div className="toolbar">
+            <div className="resultTitle">
+              <h2>{title}</h2>
+              <span aria-live="polite">
+                {matches.length}
+                <span className="sr"> equipment types</span>
+              </span>
+            </div>
+            <div className="controls">
+              <button
+                className="secondary"
+                onClick={() => {
+                  returnTo(null)
+                  setPanel('time')
+                }}
+              >
+                <CalendarDays size={17} />
+                {stamp}
+                <ChevronDown size={15} />
+              </button>
+              <button
+                className={
+                  'secondary ' + (filters.only || filters.sort !== 'featured' ? 'filtered' : '')
+                }
+                onClick={() => setPanel('filters')}
+              >
+                <SlidersHorizontal size={17} />
+                Filters{(filters.only || filters.sort !== 'featured') && ' •'}
+              </button>
+            </div>
+          </div>
+          <div className="categories" role="group" aria-label="Categories" ref={catBar}>
+            {['', ...groups].map((name, i) => {
+              const Symbol = i ? icons[i - 1] : LayoutGrid
+              return (
+                <button
+                  key={name}
+                  aria-pressed={name === group}
+                  onClick={(e) => {
+                    setGroup(name)
+                    setLimit(12)
+                    e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                  }}
+                >
+                  <Symbol size={17} />
+                  {i ? labels[i - 1] : 'All'}
+                </button>
+              )
+            })}
+          </div>
+          {(query || savedOnly || filters.only || filters.sort !== 'featured') && (
+            <div className="summary">
+              {query && (
+                <button onClick={() => setQuery('')}>
+                  “{query}” <X size={15} />
+                </button>
+              )}
+              {filters.only && <span>Available only</span>}
+              {savedOnly && <span>Saved on this device</span>}
+              <button onClick={() => reset()}>Clear all</button>
+            </div>
+          )}
+          <div className="grid">
+            {matches.slice(0, limit).map((id) => {
+              const n = count(id)
+              return (
+                <article className="tile" key={id}>
+                  <div className="stage">
+                    <Photo id={id} />
+                    <span className={'status ' + (!n ? 'busy' : '')}>
+                      <i />
+                      {n ? 'Available' : 'Unavailable'}
+                    </span>
+                    {fave(id)}
+                  </div>
+                  <div className="tileText">
+                    <p>{shortCategory(id)}</p>
+                    <h3>
+                      <button onClick={() => open(id)}>
+                        {gear[id].name}
+                        <ArrowUpRight size={18} />
+                      </button>
+                    </h3>
+                    <span>
+                      {n} of {tags(id).length} available
+                    </span>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+          {matches.length > limit && (
+            <button className="secondary more" onClick={() => setLimit(limit + 12)}>
+              Show more equipment <ChevronDown size={17} />
+            </button>
+          )}
+          {!matches.length && (
+            <div className="empty">
+              <h3>
+                {savedOnly && !saved.length ? 'Your saved list is empty' : 'No matching equipment'}
+              </h3>
+              <p>
+                {savedOnly && !saved.length
+                  ? 'Use the heart on any item to keep it here on this device.'
+                  : 'Try a shorter search, another time or a different category.'}
+              </p>
+              <button className="primary" onClick={() => reset()}>
+                Show all equipment
+              </button>
+            </div>
+          )}
+        </section>
+      </main>
+      <footer>
+        <div className="wrap">
+          <strong>ShareKit</strong>
+          <span>Northfield Workshop · Local demo · Sample availability only</span>
+          <button onClick={() => setPanel('help')}>
+            How it works <ArrowUpRight size={15} />
+          </button>
+        </div>
+      </footer>
+      {panel && (
+        <Panel
+          key={panel}
+          name={panelNames[panel]}
+          close={() => setPanel(panel === 'time' ? timeOrigin : null)}
+        >
+          {panel === 'menu' && (
+            <div className="menu">
+              <h2>ShareKit</h2>
+              {nav}
+            </div>
+          )}
+          {panel === 'filters' && (
+            <FilterPanel
+              value={filters}
+              onChange={(f) => {
+                setFilters(f)
+                setLimit(12)
+                setPanel(null)
+              }}
+            />
+          )}
+          {panel === 'time' && <TimePicker days={days} value={slot} onChange={dateChange} />}
+          {panel === 'ai' && (
+            <Adviser
+              days={days}
+              history={conversation}
+              update={setConversation}
+              slot={slot}
+              stamp={stamp}
+              open={(id) => open(id, 'ai')}
+              setTime={setSlot}
+            />
+          )}
+          {panel === 'details' && (
+            <>
+              {back && (
+                <button className="link" onClick={() => setPanel(back)}>
+                  <ArrowLeft size={17} /> Suggestions
+                </button>
+              )}
+              <div className="showpiece">
+                <Photo id={item} />
+              </div>
+              <div className="eyeline">{shortCategory(item)} · Northfield Workshop</div>
+              <h2>{gear[item].name}</h2>
+              <p>{gear[item].description}</p>
+              <button
+                className="secondary full"
+                onClick={() => {
+                  returnTo('details')
+                  setPanel('time')
+                }}
+              >
+                <CalendarDays size={18} />
+                {stamp}
+                <ChevronDown size={16} />
+              </button>
+              <div className="stock">
+                {shownUnits.map((code) => (
+                  <div key={code}>
+                    <strong>{code}</strong>
+                    <span className={'status ' + (!free(code, slot) ? 'busy' : '')}>
+                      <i />
+                      {maintenance(code, slot.day)
+                        ? 'Maintenance'
+                        : free(code, slot)
+                          ? 'Available'
+                          : 'Booked'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {opening && (
+                <button className="link" onClick={() => setSlot(opening)}>
+                  Next opening — {days[opening.day].label}, {hour(opening.start)} –{' '}
+                  {hour(opening.end)}
+                  <ArrowRight size={16} />
+                </button>
+              )}
+              <p>Fees and training requirements · Check with the desk.</p>
+              <p className="note">
+                This is a local demo with sample times. Saving an item does not reserve it.
+              </p>
+              <div className="row">
+                {fave(item, true)}
+                <button className="primary" onClick={() => setPanel(null)}>
+                  Back to catalogue
+                </button>
+              </div>
+            </>
+          )}
+          {(panel === 'hours' || panel === 'help') && (
+            <>
+              <div className="eyeline">
+                <MapPin size={17} /> Northfield Workshop
+              </div>
+              <h2>{panel === 'hours' ? 'Workshop info' : 'How it works'}</h2>
+              {panel === 'help' && (
+                <>
+                  <h3>1. Find your equipment</h3>
+                  <p>
+                    Browse 120 shared items, search by name or tag, or ask the assistant what fits
+                    your project.
+                  </p>
+                  <h3>2. Check a time</h3>
+                  <p>
+                    Choose a date and time. Available means the equipment is free for that whole
+                    window. Each unit has its own tag.
+                  </p>
+                  <h3>3. Collect at the desk</h3>
+                  <p>
+                    Only active members can borrow. Staff check identity and training before
+                    releasing equipment.
+                  </p>
+                </>
+              )}
+              <div className="info">
+                <Clock3 size={20} /> <strong>Monday to Saturday</strong>
+                <span>9 am – 6 pm Eastern</span>
+                <span>Closed Sundays</span>
+              </div>
+              <p>
+                ShareKit is a fictional community workshop demo. Rates and training requirements
+                need a desk check. Reservations are off during this preview.
+              </p>
+              <button
+                className="primary full"
+                onClick={() => {
+                  setPanel(null)
+                  jump()
+                }}
+              >
+                Browse equipment <ArrowRight size={17} />
+              </button>
+            </>
+          )}
+        </Panel>
+      )}
+    </>
+  )
+}

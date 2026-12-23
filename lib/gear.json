@@ -1,0 +1,395 @@
+{
+  "CAM": {
+    "name": "Mirrorless camera kit",
+    "category": "Photography",
+    "description": "Photograph people and products with a general-purpose zoom lens.",
+    "codes": [
+      "CAM-001",
+      "CAM-002",
+      "CAM-003",
+      "CAM-004",
+      "CAM-005"
+    ]
+  },
+  "VID": {
+    "name": "Compact video camera",
+    "category": "Photography",
+    "description": "Record interviews or classes with continuous video and a flip-out screen.",
+    "codes": [
+      "VID-001",
+      "VID-002",
+      "VID-003"
+    ]
+  },
+  "ACT": {
+    "name": "Action camera kit",
+    "category": "Photography",
+    "description": "Capture hands-free project footage with a small camera and mounting kit.",
+    "codes": [
+      "ACT-001",
+      "ACT-002",
+      "ACT-003"
+    ]
+  },
+  "TRI": {
+    "name": "Camera tripod",
+    "category": "Photography",
+    "description": "Keep a camera steady for long exposures and repeatable framing.",
+    "codes": [
+      "TRI-001",
+      "TRI-002",
+      "TRI-003",
+      "TRI-004"
+    ]
+  },
+  "TNT": {
+    "name": "Tabletop light tent",
+    "category": "Photography",
+    "description": "Soften reflections on jewellery and small glossy products.",
+    "codes": [
+      "TNT-001",
+      "TNT-002",
+      "TNT-003"
+    ]
+  },
+  "PHN": {
+    "name": "Adjustable phone stand",
+    "category": "Photography",
+    "description": "Hold a phone over a workbench or position it beside a light tent.",
+    "codes": [
+      "PHN-001",
+      "PHN-002",
+      "PHN-003"
+    ]
+  },
+  "LED": {
+    "name": "LED panel pair",
+    "category": "Photography",
+    "description": "Adjust the light on both sides of a product or interview subject.",
+    "codes": [
+      "LED-001",
+      "LED-002",
+      "LED-003"
+    ]
+  },
+  "LAP": {
+    "name": "General-purpose laptop",
+    "category": "Computing and electronics",
+    "description": "Prepare documents, present slides or use workshop software.",
+    "codes": [
+      "LAP-001",
+      "LAP-002",
+      "LAP-003",
+      "LAP-004",
+      "LAP-005",
+      "LAP-006"
+    ]
+  },
+  "CAD": {
+    "name": "Design laptop",
+    "category": "Computing and electronics",
+    "description": "Work with larger 3D models, drawings and video projects.",
+    "codes": [
+      "CAD-001",
+      "CAD-002",
+      "CAD-003",
+      "CAD-004"
+    ]
+  },
+  "TAB": {
+    "name": "Graphics tablet",
+    "category": "Computing and electronics",
+    "description": "Draw and retouch images using a stylus and a compatible computer.",
+    "codes": [
+      "TAB-001",
+      "TAB-002",
+      "TAB-003"
+    ]
+  },
+  "MTR": {
+    "name": "Digital multimeter",
+    "category": "Computing and electronics",
+    "description": "Check low-voltage hobby circuits and battery-powered projects.",
+    "codes": [
+      "MTR-001",
+      "MTR-002",
+      "MTR-003"
+    ]
+  },
+  "OSC": {
+    "name": "Bench oscilloscope",
+    "category": "Computing and electronics",
+    "description": "View signals over time while testing a low-voltage electronics project.",
+    "codes": [
+      "OSC-001",
+      "OSC-002"
+    ]
+  },
+  "DRL": {
+    "name": "Cordless drill kit",
+    "category": "Power tools",
+    "description": "Drill small holes or drive screws in everyday assembly projects.",
+    "codes": [
+      "DRL-001",
+      "DRL-002",
+      "DRL-003",
+      "DRL-004",
+      "DRL-005",
+      "DRL-006"
+    ]
+  },
+  "DRV": {
+    "name": "Impact driver kit",
+    "category": "Power tools",
+    "description": "Drive long fasteners into timber with a compact cordless driver.",
+    "codes": [
+      "DRV-001",
+      "DRV-002",
+      "DRV-003",
+      "DRV-004"
+    ]
+  },
+  "JIG": {
+    "name": "Jigsaw",
+    "category": "Power tools",
+    "description": "Cut curves and shaped openings in suitable sheet material.",
+    "codes": [
+      "JIG-001",
+      "JIG-002",
+      "JIG-003"
+    ]
+  },
+  "CIR": {
+    "name": "Circular saw",
+    "category": "Power tools",
+    "description": "Make straight cuts in boards and sheet timber.",
+    "codes": [
+      "CIR-001",
+      "CIR-002",
+      "CIR-003"
+    ]
+  },
+  "SND": {
+    "name": "Random orbital sander",
+    "category": "Power tools",
+    "description": "Smooth flat wooden surfaces before painting or finishing.",
+    "codes": [
+      "SND-001",
+      "SND-002",
+      "SND-003"
+    ]
+  },
+  "RTR": {
+    "name": "Compact router",
+    "category": "Power tools",
+    "description": "Shape edges and trim small woodworking projects.",
+    "codes": [
+      "RTR-001",
+      "RTR-002",
+      "RTR-003"
+    ]
+  },
+  "MLT": {
+    "name": "Oscillating multi-tool",
+    "category": "Power tools",
+    "description": "Trim small sections and reach into tight spaces during repairs.",
+    "codes": [
+      "MLT-001",
+      "MLT-002",
+      "MLT-003"
+    ]
+  },
+  "VAC": {
+    "name": "Portable dust extractor",
+    "category": "Power tools",
+    "description": "Collect workshop dust at compatible tools during a project.",
+    "codes": [
+      "VAC-001",
+      "VAC-002",
+      "VAC-003"
+    ]
+  },
+  "PLN": {
+    "name": "Electric hand planer",
+    "category": "Power tools",
+    "description": "Trim a timber edge or reduce the thickness of a small workpiece.",
+    "codes": [
+      "PLN-001",
+      "PLN-002"
+    ]
+  },
+  "MIT": {
+    "name": "Bench mitre saw",
+    "category": "Power tools",
+    "description": "Cut repeated lengths and angled joints for frames at the workshop.",
+    "codes": [
+      "MIT-001",
+      "MIT-002"
+    ]
+  },
+  "FDM": {
+    "name": "Desktop filament 3D printer",
+    "category": "Digital fabrication",
+    "description": "Print small prototypes, cases and replacement parts in the workshop.",
+    "codes": [
+      "FDM-001",
+      "FDM-002",
+      "FDM-003",
+      "FDM-004"
+    ]
+  },
+  "LRG": {
+    "name": "Large-format filament 3D printer",
+    "category": "Digital fabrication",
+    "description": "Print larger models that exceed the standard printer bed.",
+    "codes": [
+      "LRG-001",
+      "LRG-002"
+    ]
+  },
+  "LSR": {
+    "name": "Enclosed laser cutter",
+    "category": "Digital fabrication",
+    "description": "Cut or engrave approved materials after workshop induction.",
+    "codes": [
+      "LSR-001"
+    ]
+  },
+  "VIN": {
+    "name": "Vinyl cutter",
+    "category": "Digital fabrication",
+    "description": "Create lettering, decals and stencil designs from compatible sheet stock.",
+    "codes": [
+      "VIN-001",
+      "VIN-002"
+    ]
+  },
+  "SEW": {
+    "name": "Portable sewing machine",
+    "category": "Textiles",
+    "description": "Make straightforward seams, alterations and fabric repairs.",
+    "codes": [
+      "SEW-001",
+      "SEW-002",
+      "SEW-003",
+      "SEW-004"
+    ]
+  },
+  "OVR": {
+    "name": "Overlocker",
+    "category": "Textiles",
+    "description": "Finish fabric edges and join stretch fabrics neatly.",
+    "codes": [
+      "OVR-001",
+      "OVR-002"
+    ]
+  },
+  "EMB": {
+    "name": "Embroidery machine",
+    "category": "Textiles",
+    "description": "Add lettering or decorative motifs to a fabric panel.",
+    "codes": [
+      "EMB-001",
+      "EMB-002"
+    ]
+  },
+  "PRJ": {
+    "name": "Portable projector",
+    "category": "Audio and presentations",
+    "description": "Display slides or video for a class or a group demonstration.",
+    "codes": [
+      "PRJ-001",
+      "PRJ-002",
+      "PRJ-003",
+      "PRJ-004"
+    ]
+  },
+  "SCR": {
+    "name": "Folding projection screen",
+    "category": "Audio and presentations",
+    "description": "Set up a projection surface in a room without a clear wall.",
+    "codes": [
+      "SCR-001",
+      "SCR-002",
+      "SCR-003"
+    ]
+  },
+  "REC": {
+    "name": "Portable audio recorder",
+    "category": "Audio and presentations",
+    "description": "Capture interviews or project narration without a computer.",
+    "codes": [
+      "REC-001",
+      "REC-002",
+      "REC-003"
+    ]
+  },
+  "MIC": {
+    "name": "Wireless microphone pair",
+    "category": "Audio and presentations",
+    "description": "Record two speakers through one compatible receiver.",
+    "codes": [
+      "MIC-001",
+      "MIC-002",
+      "MIC-003"
+    ]
+  },
+  "SPK": {
+    "name": "Portable powered speaker",
+    "category": "Audio and presentations",
+    "description": "Make speech and recorded sound audible to a small audience.",
+    "codes": [
+      "SPK-001",
+      "SPK-002",
+      "SPK-003"
+    ]
+  },
+  "KIT": {
+    "name": "Household repair kit",
+    "category": "Hand tools",
+    "description": "Handle basic repairs with screwdrivers, pliers and a hammer.",
+    "codes": [
+      "KIT-001",
+      "KIT-002",
+      "KIT-003",
+      "KIT-004"
+    ]
+  },
+  "CLP": {
+    "name": "Bar clamp set",
+    "category": "Hand tools",
+    "description": "Hold several project parts in place during assembly.",
+    "codes": [
+      "CLP-001",
+      "CLP-002",
+      "CLP-003"
+    ]
+  },
+  "LVL": {
+    "name": "Measuring and levelling kit",
+    "category": "Hand tools",
+    "description": "Measure and align shelving, furniture and wall layouts.",
+    "codes": [
+      "LVL-001",
+      "LVL-002",
+      "LVL-003"
+    ]
+  },
+  "VAN": {
+    "name": "Cargo van",
+    "category": "Vehicles",
+    "description": "Move bulky equipment after van training and a staff driving licence check.",
+    "codes": [
+      "VAN-001"
+    ]
+  },
+  "BIK": {
+    "name": "Cargo bike",
+    "category": "Vehicles",
+    "description": "Move small loads around town using a front cargo box.",
+    "codes": [
+      "BIK-001",
+      "BIK-002"
+    ]
+  }
+}

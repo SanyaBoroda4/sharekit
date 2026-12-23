@@ -1,0 +1,44 @@
+# ShareKit · First visitor test
+
+The first decision belongs to the visitor. Search by tool name or asset tag, explore the pictures, or ask for help with a project. Anyone can browse. The demonstration uses fictional equipment and sample times. Saving a favorite keeps a type of equipment in the current browser. No account, booking, payment, member data or notification is involved.
+
+## Try it without coaching
+
+| Give a tester this goal | What to observe |
+| --- | --- |
+| “I need camera CAM-001 tomorrow morning.” | Can they search by tag, pick an open date and see that 10–11 am is booked? Can they find the noon opening without checking another camera? |
+| “My ring photos have reflections. I already have a phone.” | Try the first sentence alone in **Ask AI**. Does the follow-up make sense? The answer should include the light tent and phone stand, with a shared time checked by ShareKit. |
+| “I tore my pants and need to repair the seam.” | Does the local model surface the sewing machine without needing its name? |
+| “I want to keep a tool for later.” | Can they save it and reload? Ask whether they believe it is now reserved. If they do, improve the wording. |
+| “Show me the tools available for my whole visit.” | Can they set both hours, use **Filters**, clear a failed search and get back to the catalogue? |
+
+Record the first click, time to an answer, mistakes and what the tester thought would happen next. Use a phone as well as a laptop before accepting the final member flow. The first automated checks use Chrome at desktop and phone sizes.
+
+## Why it looks and works this way
+
+I used public book chapters, a publisher overview, agency case studies and research articles. These are design inputs. The workshop brief and approved requirements govern policy.
+
+| Source | Choice to test in ShareKit |
+| --- | --- |
+| [David Siren Eisner, Product Design Engineering, 2026 sample chapter](https://rosenfeldmedia.com/sample-chapter-product-design-engineering/) | Test the working interface with long names, unavailable units and small screens while it is still cheap to change. |
+| [Josh Clark and Veronika Kindred, Sentient Design, 2026 sample chapter](https://rosenfeldmedia.com/sample-chapter-sentient-design/) | Keep search and date controls visible. A conversation can lead straight to usable equipment cards. |
+| [Ben Callahan, Maturing Design Systems, publisher overview](https://www.smashingmagazine.com/2026/12/maturing-design-systems-pre-release/) | Reuse availability labels, buttons and dialogs. Keep shared rules small until another screen needs them. |
+| [Instrument, Oura](https://www.instrument.com/work/oura-smart-ring) | Group navigation by visitor intent. A visitor can find a familiar tool or learn how borrowing works before signing in. |
+| [Work & Co, AI Should Think With You](https://work.co/news/ai-should-think-with-you/) and [VistaPrint](https://work.co/clients/vistaprint/) | Test known tools and vague projects separately. Compare the first useful click on a small screen for each. |
+| [BASIC/DEPT®, Patagonia](https://www.basicagency.com/case-studies/patagonia-ecommerce-website) | Use a working responsive prototype. Test realistic products, spacing, images and controls together. |
+| [Nielsen Norman Group, site AI guidance](https://www.nngroup.com/articles/site-ai-chatbot/) and [Baymard, product lists](https://baymard.com/blog/product-listing-page-plp-ux) | Give the assistant a specific purpose, keep a search fallback and show comparable equipment images. |
+
+## What is real in this preview
+
+- **Catalogue.** There are 39 equipment types and 120 distinct physical tags in the fixture. Images are AI-generated illustrations of fictional items. They cannot establish tool specifications. The availability function checks every hour of the requested interval against synthetic booking and maintenance data. A booking ending at noon permits a noon pickup. The sample schedule is relative to the preview date and can change after a reload on another day.
+- **Optional advice.** The server compares a short question with equipment names, descriptions and example uses using [MiniLM](https://huggingface.co/Xenova/all-MiniLM-L6-v2). Curated rules handle common kits and follow-up questions. The local model can misunderstand a goal. It has no ability to book, set prices or see member records. Fees and training need a desk check. Use the time picker for exact times. Weekdays with morning or afternoon are supported as simple hints.
+- **If AI is unavailable.** The interface labels guided search. A missing model, busy server, timeout or failed request leaves the catalogue usable. The local demonstration runs on one computer. Public around-the-clock access, hosted Gemma evaluation, real availability and full conversational coverage remain separate work.
+- **Traceability.** Local test page for [SK-008 / #17](https://github.com/SanyaBoroda4/sharekit/issues/17). It explores parts of [REQ-002, REQ-003, REQ-020 and REQ-032](requirements.md). A Vercel preview, environment isolation and downstream acceptance still need their own evidence. This page closes no ticket.
+
+## Repeat the check locally
+
+Use Node 22.14 or newer and Chrome. From the folder with package.json run `npm ci`. Optional `npm run setup:adviser` downloads the pinned, verified model files into the ignored .models folder from Hugging Face. They never go into Git. Once installed, the prototype matches questions locally. Use only fictional examples.
+
+Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Start the preview with `npm start -- --port 3217` and run `npm run test:browser` in another terminal. The preview binds to [this computer](http://127.0.0.1:3217). For active development use `npm run dev -- --port 3217` after stopping the preview.
+
+The first tests failed because the catalogue and later time-selection helpers did not yet exist. A trial question about flooring also triggered the ring-photography flow. The revised rule checks the whole word in a photography context. Regression tests exercise these cases along with exact-tag availability, closed days, guided fallback and favorite persistence.
