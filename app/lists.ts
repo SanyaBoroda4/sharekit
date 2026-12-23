@@ -16,6 +16,32 @@ function readList(key: string, limit: number) {
   return [...new Set(valid)].slice(0, limit)
 }
 
+// Keep the original values until the whole kit has been written. A quota
+// failure on the final item must not add the earlier ones on the next visit.
+function writeChoices(touched: Code[], next: Code[]) {
+  const written: { key: string; before: string | null }[] = []
+  try {
+    for (const id of touched) {
+      const key = savedPrefix + id
+      const before = localStorage.getItem(key)
+      const value = next.includes(id) ? '1' : '0'
+      if (before === value) continue
+      localStorage.setItem(key, value)
+      written.push({ key, before })
+    }
+  } catch (error) {
+    for (const { key, before } of written.reverse()) {
+      try {
+        if (before === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, before)
+      } catch {
+        // If access changed mid-save, still try to restore the other items.
+      }
+    }
+    throw error
+  }
+}
+
 // Refresh from storage on every edit. Keep an in-memory list if storage is unavailable.
 function useDeviceList(key: string, limit: number) {
   const [items, show] = useState<Code[]>([])
@@ -57,30 +83,30 @@ function useDeviceList(key: string, limit: number) {
       window.removeEventListener('pageshow', resume)
     }
   }, [key, read])
-  function change(edit: ((current: Code[]) => Code[]) | null, touched?: Code[]) {
+  async function change(edit: ((current: Code[]) => Code[]) | null, touched?: Code[]) {
     function commit() {
       const next = edit ? [...new Set(edit(read()))].slice(0, limit) : []
-      memory.current = next
-      show(next)
       try {
         // A tab can acquire the lock before it sees another tab's storage
         // update. Never replace unrelated bookmarks with a stale snapshot.
-        if (touched) {
-          for (const id of touched)
-            localStorage.setItem(savedPrefix + id, next.includes(id) ? '1' : '0')
-        } else if (next.length) localStorage.setItem(key, JSON.stringify(next))
+        if (touched) writeChoices(touched, next)
+        else if (next.length) localStorage.setItem(key, JSON.stringify(next))
         else localStorage.removeItem(key)
         unavailable.current = false
       } catch {
+        if (touched && touched.length > 1) return false
         unavailable.current = true
       }
+      memory.current = next
+      show(next)
+      return true
     }
     if (!navigator.locks) return commit()
     // A clear needs no read. Delete synchronously so an immediate reload
     // cannot cancel it. Also order the clear after any already queued writers
     // and before the next visit. All read-modify-write edits stay in the lock.
     if (!edit) commit()
-    void navigator.locks.request(key, commit).catch(commit)
+    return navigator.locks.request(key, commit).catch(commit)
   }
   return { items, change }
 }

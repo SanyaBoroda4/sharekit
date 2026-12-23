@@ -179,6 +179,31 @@ test('a stale tab saving a drill cannot replace a camera saved elsewhere', async
   }
 })
 
+test('a full device cannot leave half a kit in Saved after reload', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save Mirrorless camera kit', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Saved equipment, 1' })).toBeVisible()
+  await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).click()
+  const dialog = page.getByRole('dialog')
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'sharekit.saved.v2.LED') throw new DOMException('Full', 'QuotaExceededError')
+      return write.call(this, key, value)
+    }
+  })
+  await dialog.getByRole('button', { name: 'Save kit' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Couldn’t save the full kit')
+  await expect(dialog.getByRole('button', { name: 'Save kit' })).toBeEnabled()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Unsave Mirrorless camera kit' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Saved equipment, 1' })).toBeVisible()
+  await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).click()
+  await dialog.getByRole('button', { name: 'Save kit' }).click()
+  await expect(dialog.getByRole('button', { name: 'Kit saved' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Saved equipment, 3' })).toBeVisible()
+})
+
 test('clearing recent history persists before a reload can cancel a queued write', async ({
   page,
 }) => {

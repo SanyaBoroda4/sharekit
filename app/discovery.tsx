@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { useState } from 'react'
 import { ArrowUpRight, Check, History, Heart, Layers, Clock3 } from 'lucide-react'
 import { gear, hour, type Code, type Slot, type Day } from '../lib/catalogue'
 import { companions, kitFor, timeChoices } from '../lib/kit'
@@ -166,7 +167,8 @@ export function Bundle({
   days,
   saved,
   save,
-}: Visit & { item: Code; saved: Code[]; save: (ids: Code[]) => void }) {
+}: Visit & { item: Code; saved: Code[]; save: (ids: Code[]) => Promise<boolean> }) {
+  const [failed, setFailed] = useState(false)
   const kit = kitFor(item, units, slot, days)
   if (!companions[item]) return null
   if (!kit.length) return <p className="note">No complete kit is free for this time.</p>
@@ -186,10 +188,18 @@ export function Bundle({
           <small>{tag}</small>
         </div>
       ))}
-      <button aria-disabled={complete} onClick={() => !complete && save(kit.map(({ id }) => id))}>
+      <button
+        aria-disabled={complete}
+        onClick={async () => {
+          if (!complete) setFailed(!(await save(kit.map(({ id }) => id))))
+        }}
+      >
         {complete ? <Check size={16} /> : <Heart size={16} />}
         {complete ? 'Kit saved' : 'Save kit'}
       </button>
+      {failed && !complete && (
+        <p role="alert">Couldn’t save the full kit. Check your device storage and try again.</p>
+      )}
     </section>
   )
 }
