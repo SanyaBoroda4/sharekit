@@ -6,6 +6,43 @@ import { requestedWindow, sameDayOpening } from '../lib/window'
 
 const days = forDate(new Date('2026-12-18T13:00Z'))
 
+test('daily and hourly items keep independent durations on a shared day', () => {
+  const slot = { day: 0, start: 12, end: 14 }
+  assert.deepEqual(sameDayOpening('workshop', days, ['LAP', 'LSR'], slot), slot)
+  assert.deepEqual(requestedWindow('Friday afternoon', days, ['LAP', 'LSR'], 2), slot)
+  assert.equal(
+    sameDayOpening('workshop', forDate(new Date('2026-12-18T15:30Z')), ['LAP', 'LSR'], slot),
+    null,
+  )
+})
+
+test('the closest earlier opening wins if the chosen hour is unavailable through closing', () => {
+  assert.deepEqual(sameDayOpening('CAD-001', days, ['CAD'], { day: 0, start: 16, end: 18 }), {
+    day: 0,
+    start: 11,
+    end: 13,
+  })
+})
+
+test('a flat tyre without bike context does not produce a bike recommendation', () => {
+  for (const question of ['a flat tire on my car', 'puncture', 'a new inner tube']) {
+    assert.doesNotMatch(guide(question, []).message, /bike/i)
+  }
+})
+
+test('when many items match, relevant ranked results should survive the three-item limit', () => {
+  assert.equal(guide('charger', [{ id: 'SPK', score: 0.8 }]).items[0], 'SPK')
+  assert.equal(guide('charger', []).items.length, 3)
+})
+
+test('an unknown asset tag never falls back to a semantic substitute', () => {
+  const q = 'need a laptop, XYZ-001'
+  assert.deepEqual(guide(q, [{ id: 'LAP', score: 0.97 }]).items, [])
+  assert.deepEqual(matchCodes('LAP', q), [])
+  assert.deepEqual(findGear('XYZ-001'), [])
+  assert.deepEqual(findGear('the 3D printer'), ['FDM', 'LRG'])
+})
+
 test('a shared opening can be earlier on the same day unless the visitor restricted the time', () => {
   const late = { day: 0, start: 14, end: 17 }
   const kit = ['TNT', 'PHN'] as const

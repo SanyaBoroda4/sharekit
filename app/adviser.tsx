@@ -38,7 +38,8 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
   const previous = loading ? reply?.ask && reply.message : turn?.followUp
   const question = turn?.question ?? ''
   const tag = assetTag(question)
-  const daily = reply?.items.some((id) => gear[id].daily)
+  const hasDaily = reply?.items.some((id) => gear[id].daily)
+  const daily = hasDaily && reply?.items.every((id) => gear[id].daily)
   const requested =
     turn && requestedWindow(turn.question, days, turn.answer.items, slot.end - slot.start)
   const next =
@@ -122,9 +123,9 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
                 No shared opening for that request. The times below are for your current selection.
               </p>
             )}
-            {daily && (
+            {hasDaily && (
               <p className="note">
-                Can you pick up at 9 am? This is a full-day loan until 6 pm. Hourly tools keep your
+                Can you pick up at 9 am? Full-day items are due back at 6 pm. Hourly tools use your
                 selected hours.
               </p>
             )}

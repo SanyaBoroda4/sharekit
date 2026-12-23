@@ -97,14 +97,18 @@ export function guide(input: string, ranked: Match[]): Advice {
         'The recorder captures the conversation. For two speakers, the microphone pair gives each person a mic.',
     }
   if (
-    /\b(flat t[iy]re|puncture|inner tube)\b/.test(q) ||
-    (/\b(bicycle|bike)\b/.test(q) &&
-      /\b(wheels?|t[iy]res?|brakes?|chain|pedals?|gears?|handlebars?)\b/.test(q))
+    /\b(bicycle|bike)\b/.test(q) &&
+    /\b(wheels?|t[iy]res?|brakes?|chain|pedals?|gears?|handlebars?|puncture|inner tube)\b/.test(q)
   )
     return {
       items: [],
       message:
         'The catalogue doesn’t list specialist bike repair tools. Ask staff at the desk about the part you need.',
+    }
+  if (/\b(flat t[iy]re|puncture|inner tube)\b/.test(q))
+    return {
+      items: [],
+      message: 'Ask staff at the desk which tools suit your tyre and vehicle.',
     }
   if (/\b(bicycle|bike)\b/.test(q) && /(fix|repair|broken)/.test(q))
     return {
@@ -143,6 +147,10 @@ export function guide(input: string, ranked: Match[]): Advice {
       message:
         'Start with the mirrorless camera kit for still photos. For video, try “video camera”.',
     }
+  if (direct.length > 3 && ranked.length) {
+    const scores = new Map(ranked.map(({ id, score }) => [id, score]))
+    direct.sort((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0))
+  }
   const top = ranked[0]
   const items = direct.length
     ? direct.slice(0, 3)

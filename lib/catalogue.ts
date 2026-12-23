@@ -198,9 +198,11 @@ function normal(s: string) {
 // Keep partial tags in the search box. Inside a sentence only a complete
 // number is a tag, so "a van 2 hours" can't silently select a unit.
 export function assetTag(q: string) {
-  const match = q.trim().match(/^([a-z]{3})[ -]?(\d+)$/i) ?? q.match(/\b([a-z]{3})[ -]?(\d{3})\b/i)
-  const id = match?.[1].toUpperCase() as Code | undefined
-  return match && id && keys.includes(id) ? id + '-' + match[2] : ''
+  const exact = q.match(/\b([a-z]{3})-?(\d{3})\b/i)
+  if (exact) return exact[1].toUpperCase() + '-' + exact[2]
+  const partial = q.trim().match(/^([a-z]{3})[ -]?(\d+)$/i) ?? q.match(/\b([a-z]{3}) (\d{3})\b/i)
+  const id = partial?.[1].toUpperCase() as Code | undefined
+  return partial && id && keys.includes(id) ? id + '-' + partial[2] : ''
 }
 export function matchCodes(id: Code, q: string) {
   const tag = assetTag(q)

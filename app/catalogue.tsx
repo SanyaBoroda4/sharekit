@@ -348,7 +348,8 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
       (!filters.only || count(id) > 0),
   )
   const tag = assetTag(query)
-  const hiddenTag = !matches.length && found.length === 1 && gear[found[0]].codes.includes(tag)
+  const hiddenTag =
+    Boolean(tag) && !matches.length && found.length === 1 && tags(found[0]).length > 0
   const recovery = hiddenTag ? (
     <>
       {tag} is hidden by {group || 'the availability filter'}.

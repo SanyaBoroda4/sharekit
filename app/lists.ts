@@ -34,16 +34,22 @@ function useDeviceList(key: string, limit: number) {
     }
   }, [key, read])
   function change(edit: (current: Code[]) => Code[]) {
-    const next = [...new Set(edit(read()))].slice(0, limit)
-    memory.current = next
-    show(next)
-    try {
-      if (next.length) localStorage.setItem(key, JSON.stringify(next))
-      else localStorage.removeItem(key)
-      unavailable.current = false
-    } catch {
-      unavailable.current = true
+    function commit() {
+      const next = [...new Set(edit(read()))].slice(0, limit)
+      memory.current = next
+      show(next)
+      try {
+        if (next.length) localStorage.setItem(key, JSON.stringify(next))
+        else localStorage.removeItem(key)
+        unavailable.current = false
+      } catch {
+        unavailable.current = true
+      }
     }
+    // Tabs that start a write at the same time must read inside the same
+    // exclusive lock. Keep local-only browsing usable without Web Locks.
+    if (navigator.locks) void navigator.locks.request(key, commit).catch(commit)
+    else commit()
   }
   return { items, change }
 }

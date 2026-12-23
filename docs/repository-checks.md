@@ -72,6 +72,19 @@ The [navigation checks](../tests/navigation.spec.ts) reproduce the loss of selec
 
 The [search and timing tests](../tests/requests.test.ts) use a fixed workshop clock. They check ordinary names, tag prefixes, kit contents, guided examples, earlier shared openings, a camera booked until noon and full-day pickup. The [browser scenarios](../tests/requests.spec.ts) also cover changes in another tab, a date rolling over while the picker is open, an active filter hiding a tag, a long query, keyboard focus and complete adviser conversations. One test advances the browser clock and sends the same resume event as a returning page. Another opens two tabs in the same browser context and checks that a save and a removal survive reload.
 
+### Follow-up checks for the phone preview
+
+The [review of 7c44c51](https://github.com/SanyaBoroda4/sharekit/runs/158959473876) raised nine comments. These checks group the two reports about mixed loan durations together.
+
+| Report | Reproduction and expected result |
+| --- | --- |
+| [Touch movement](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830344) | WebKit replays a downward pull whose default action cannot be cancelled. The panel still follows the pull. A separate interrupted touch must keep the panel open. |
+| [Concurrent edits](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830321) | Hold a save open in one tab, save a different item in another, then release the first. Both items must remain. The list uses [Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) when available. Older browsers without locks still refresh on edits but cannot guarantee simultaneous writes. |
+| [Partial tags](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830331) and [unknown tags](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830311) | With Photography active, DRL-0 must offer to remove the filter. The proposed blank tag did not reproduce. The old check tested array membership, and the test now also checks ordinary words. An unrecognised tag such as XYZ-001 must never suggest an unrelated available unit. |
+| [Mixed loans](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830277) and [applying an offer](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830352) | Pair a full-day laptop with a laser cutter that is busy in the morning. The 12–2 pm opening applies to the cutter. The laptop still needs 9 am pickup. |
+| [Earlier opening](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830252) | For a two-hour CAD-001 request at 4 pm in the fixture, 11 am is the nearest earlier opening. A 9 am start would also fit but is farther away. |
+| [Tyre repair](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830283) and [ranking](https://github.com/SanyaBoroda4/sharekit/pull/65#discussion_r5038830292) | Ask about a car puncture and check that the response avoids bike advice. Pass a high-scoring fourth or later match to a broad search and check that it appears in the first three. |
+
 ### Short check on a physical iPhone
 
 Record the commit, iOS version, browser, date and outcome. Keep the result separate from automated tests. Use the same signed-in preview throughout.

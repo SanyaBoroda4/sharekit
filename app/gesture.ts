@@ -36,12 +36,9 @@ function track(
       else if (drag.pull && dy > Math.abs(dx) * 1.2) drag.axis = 'down'
       else return cancel()
     }
-    if (event.type === 'touchmove') {
-      // The first move can be reserved to stop kinetic scrolling. A later
-      // move on the fixed grip can still be claimed by the same finger.
-      if (!event.cancelable) return
-      event.preventDefault()
-    }
+    // WebKit can keep delivering movement after scrolling has claimed the
+    // default action. A touchcancel, not a non-cancelable move, aborts a pull.
+    if (event.type === 'touchmove' && event.cancelable) event.preventDefault()
     drag.distance = Math.max(0, drag.axis === 'back' ? dx : dy)
     paint(drag.axis, drag.distance)
   }

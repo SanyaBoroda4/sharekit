@@ -12,7 +12,7 @@ async function swipe(
   target: Locator,
   dx: number,
   dy: number,
-  options: { edge?: number; cancel?: boolean; fromLeft?: boolean } = {},
+  options: { edge?: number; cancel?: boolean; fromLeft?: boolean; uncancelable?: boolean } = {},
 ) {
   await expect(target).toBeVisible()
   await target.evaluate(async (element) => {
@@ -41,18 +41,18 @@ async function swipe(
     }
   } else {
     await page.evaluate(
-      ({ points, cancel }) => {
+      ({ points, cancel, uncancelable }) => {
         const hit = document.elementFromPoint(points[0].x, points[0].y)!
         const send = (name: string, point: { x: number; y: number }, end = false) => {
           const finger = { identifier: 1, clientX: point.x, clientY: point.y, target: hit }
-          const event = new Event(name, { bubbles: true, cancelable: true })
+          const event = new Event(name, { bubbles: true, cancelable: !uncancelable })
           Object.assign(event, { touches: end ? [] : [finger], changedTouches: [finger] })
           hit.dispatchEvent(event)
         }
         points.forEach((p, i) => send(i ? 'touchmove' : 'touchstart', p))
         send(cancel ? 'touchcancel' : 'touchend', points.at(-1)!, true)
       },
-      { points, cancel: options.cancel },
+      { points, cancel: options.cancel, uncancelable: options.uncancelable },
     )
   }
 }
@@ -123,6 +123,11 @@ test('a pull from the item title dismisses, short or cancelled photo pulls do no
   await expect(modal).toBeVisible()
   await swipe(page, modal.locator('.showpiece'), 0, 135, { cancel: true })
   await expect(modal).toBeVisible()
+  if (page.context().browser()?.browserType().name() === 'webkit') {
+    await swipe(page, modal.locator('.showpiece'), 0, 112, { uncancelable: true })
+    await expect(modal).toHaveCount(0)
+    await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).tap()
+  }
   await swipe(page, modal.locator('h2'), 4, 116)
   await expect(modal).toHaveCount(0)
 })

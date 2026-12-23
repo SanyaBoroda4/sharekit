@@ -28,22 +28,31 @@ export function sameDayOpening(question: string, days: Day[], items: Code[], slo
   if (!items.length) return null
   const { day, start, end } = slot
   const earliest = days[day].earliest
-  if (items.some((id) => gear[id].daily)) {
+  const daily = items.filter((id) => gear[id].daily)
+  const hourly = items.filter((id) => !gear[id].daily)
+  if (daily.length) {
     if (earliest > 9) return null
-    return commonSlot(items, { day, start: 9, end: 18 }, days, question)
+    const fullDay = commonSlot(daily, { day, start: 9, end: 18 }, days, question)
+    if (!fullDay || !hourly.length) return fullDay
   }
   const first = Math.max(earliest, /\bafternoon\b/i.test(question) ? 12 : 9)
   const limit = /\bmorning\b/i.test(question) ? 12 : 18
   function from(hour: number) {
     const candidate = commonSlot(
-      items,
+      hourly,
       { day, start: hour, end: hour + end - start },
       days,
       question,
     )
     return candidate && candidate.end <= limit ? candidate : null
   }
-  return from(Math.max(first, start)) ?? (first < start ? from(first) : null)
+  const upcoming = from(Math.max(first, start))
+  if (upcoming) return upcoming
+  for (let hour = start - 1; hour >= first; hour--) {
+    const earlier = from(hour)
+    if (earlier) return earlier
+  }
+  return null
 }
 
 // The preview understands a weekday and an optional part of the day.

@@ -87,6 +87,66 @@ test('an exact tag hidden by a category offers to remove the filter without losi
   await expect(page.getByRole('article')).toContainText('of 1 available')
 })
 
+test('a hidden partial tag has recovery, an ordinary name never displays a blank tag', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Photography', exact: true }).click()
+  const search = page.getByRole('searchbox')
+  await search.fill('drill')
+  await expect(page.locator('.noMatch')).toContainText('No matches')
+  await search.fill('DRL-0')
+  await page
+    .locator('.noMatch')
+    .getByRole('button', { name: /show DRL-0/i })
+    .click({ timeout: 3000 })
+  await expect(page.getByRole('article')).toContainText('of 6 available')
+  await expect(search).toHaveValue('DRL-0')
+})
+
+test('a saved item edit waits for another tab to finish its write', async ({ page, context }) => {
+  const second = await context.newPage()
+  await openPage(second)
+  const key = 'sharekit.saved.v1'
+  await page.evaluate(
+    (key) =>
+      new Promise<void>((ready, fail) => {
+        navigator.locks
+          .request(
+            key,
+            () =>
+              new Promise<void>((release) => {
+                window.addEventListener(
+                  'finish-save',
+                  () => {
+                    localStorage.setItem(key, JSON.stringify(['CAM']))
+                    release()
+                  },
+                  { once: true },
+                )
+                ready()
+              }),
+          )
+          .catch(fail)
+      }),
+    key,
+  )
+  try {
+    await second.getByRole('button', { name: 'Save Cordless drill kit', exact: true }).click()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async (key) => (await navigator.locks.query()).pending?.some((lock) => lock.name === key),
+          key,
+        ),
+      )
+      .toBe(true)
+  } finally {
+    await page.evaluate(() => window.dispatchEvent(new Event('finish-save')))
+  }
+  await expect(page.getByRole('button', { name: 'Saved equipment, 2' })).toBeVisible()
+  await expect(second.getByRole('button', { name: 'Saved equipment, 2' })).toBeVisible()
+})
+
 test('a long unbroken search leaves its clear icon within reach', async ({ page }) => {
   const search = page.getByRole('searchbox')
   await search.fill('ShareKitCameraTripodWithTwoLEDLightsAndWirelessMicrophone'.repeat(2))
@@ -177,6 +237,26 @@ test('when only an earlier opening fits, the adviser can move the entire photo k
   for (const card of await modal.locator('.suggest').all()) {
     await expect(card).toContainText('Available · Today · 12 pm – 3 pm')
   }
+})
+
+test('mixed recommendations move hourly tools while retaining daily pickup', async ({ page }) => {
+  const first = forDate(new Date())[1].iso
+  await page.clock.setFixedTime(first + 'T12:15:00Z')
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+  await expect(page.locator('.controls')).toContainText('Today')
+  await chooseTime(page, 0, 10, 12)
+  await page.route('**/api/adviser', (route) =>
+    route.fulfill({
+      json: { items: ['LAP', 'LSR'], mode: 'guided', message: 'Check the pair.' },
+    }),
+  )
+  await page.getByRole('button', { name: 'Ask AI' }).click()
+  await ask(page, 'Two tools')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: /Use .*12 pm – 2 pm/ }).click({ timeout: 3500 })
+  await expect(dialog.locator('.suggest').first()).toContainText('Available · Today · 9 am – 6 pm')
+  await expect(dialog.locator('.suggest').last()).toContainText('Available · Today · 12 pm – 2 pm')
+  await expect(dialog).not.toContainText('Available for the full workshop day.')
 })
 
 test('the adviser offers a full day for the van and keeps the hourly window for other items', async ({
