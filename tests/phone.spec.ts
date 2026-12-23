@@ -22,6 +22,8 @@ async function swipe(
   const box = (await target.boundingBox())!
   const x = options.edge ?? box.x + (options.fromLeft ? 6 : box.width / 2)
   const y = box.y + box.height / 2
+  expect(y, 'the initial contact must be on screen').toBeGreaterThanOrEqual(0)
+  expect(y, 'the initial contact must be on screen').toBeLessThan(page.viewportSize()!.height)
   const points = Array.from({ length: 9 }, (_, i) => ({ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }))
   if (page.context().browser()?.browserType().name() === 'chromium') {
     const session = await page.context().newCDPSession(page)
@@ -91,7 +93,11 @@ test('swiping right from the left edge returns one panel at a time and preserves
   await expect(modal.getByLabel('Pickup date')).toBeVisible()
   await swipe(page, modal.locator('h2'), 135, 8, { edge: 36 })
   await expect(modal.getByRole('heading', { name: 'Mirrorless camera kit' })).toBeVisible()
-  await swipe(page, modal.locator('h2'), 140, 5, { edge: 36 })
+  // Tapping the date can scroll the item title off screen. Use the sticky
+  // header for the height of the edge gesture even in a scrolled panel.
+  await modal.locator('.panel').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await expect(modal.locator('.panelTop')).toBeInViewport()
+  await swipe(page, modal.locator('.panelTop'), 140, 5, { edge: 36 })
   await expect(modal).toHaveCount(0)
   await expect(card).toBeFocused()
   await expect(search).toHaveValue('Camera')

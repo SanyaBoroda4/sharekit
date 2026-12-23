@@ -33,9 +33,9 @@ function useDeviceList(key: string, limit: number) {
       window.removeEventListener('pageshow', resume)
     }
   }, [key, read])
-  function change(edit: (current: Code[]) => Code[]) {
+  function change(edit: ((current: Code[]) => Code[]) | null) {
     function commit() {
-      const next = [...new Set(edit(read()))].slice(0, limit)
+      const next = edit ? [...new Set(edit(read()))].slice(0, limit) : []
       memory.current = next
       show(next)
       try {
@@ -46,17 +46,19 @@ function useDeviceList(key: string, limit: number) {
         unavailable.current = true
       }
     }
-    // Tabs that start a write at the same time must read inside the same
-    // exclusive lock. Keep local-only browsing usable without Web Locks.
-    if (navigator.locks) void navigator.locks.request(key, commit).catch(commit)
-    else commit()
+    if (!navigator.locks) return commit()
+    // A clear needs no read. Delete synchronously so an immediate reload
+    // cannot cancel it. Also order the clear after any already queued writers
+    // and before the next visit. All read-modify-write edits stay in the lock.
+    if (!edit) commit()
+    void navigator.locks.request(key, commit).catch(commit)
   }
   return { items, change }
 }
 
 export function useRecent() {
   const { items: recent, change } = useDeviceList('sharekit.recent.v1', 6)
-  const remember = (id?: Code) => change((ids) => (id ? [id, ...ids] : []))
+  const remember = (id?: Code) => change(id ? (ids) => [id, ...ids] : null)
   return { recent, remember }
 }
 

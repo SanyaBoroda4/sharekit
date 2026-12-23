@@ -147,6 +147,29 @@ test('a saved item edit waits for another tab to finish its write', async ({ pag
   await expect(second.getByRole('button', { name: 'Saved equipment, 2' })).toBeVisible()
 })
 
+test('clearing recent history persists before a reload can cancel a queued write', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).click()
+  await page.getByRole('button', { name: 'Close panel' }).click()
+  const clear = page.getByRole('button', { name: 'Clear history' })
+  await expect(clear).toBeVisible()
+  const cleared = await clear.evaluate(async (button) => {
+    const key = 'sharekit.recent.v1'
+    // Hold the write queue to make a slow lock handoff deterministic.
+    return navigator.locks.request(key, () => {
+      const before = localStorage.getItem(key)
+      const clearButton = button as HTMLButtonElement
+      clearButton.click()
+      return { before, after: localStorage.getItem(key) }
+    })
+  })
+  expect(cleared.before).toContain('CAM')
+  expect(cleared.after).toBeNull()
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Recently viewed' })).toHaveCount(0)
+})
+
 test('a long unbroken search leaves its clear icon within reach', async ({ page }) => {
   const search = page.getByRole('searchbox')
   await search.fill('ShareKitCameraTripodWithTwoLEDLightsAndWirelessMicrophone'.repeat(2))
