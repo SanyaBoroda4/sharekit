@@ -126,7 +126,7 @@ def ready(state, plan, publishing):
     require(state["issue"]["state"] == "OPEN", "Ticket is closed.")
     main = state["defaultBranchRef"]
     require(main["name"] == "main" and main["target"]["oid"] == plan.base, "Refresh main.")
-    if publishing or state["ref"]:
+    if publishing:
         require(
             state["ref"] and state["ref"]["target"]["oid"] == plan.head,
             "Push the tested revision to the correct branch before publishing.",

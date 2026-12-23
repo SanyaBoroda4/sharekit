@@ -65,7 +65,8 @@ def request(endpoint, payload):
     if "rate limit" in error or "http 429" in error:
         raise RuntimeError("GitHub rate limit. Wait for the reset, then use --recover.")
     if proc.returncode:
-        if any(s in error for s in ("connecting", "timeout", "reset by peer", "http 5", "eof")):
+        resets = ("reset by peer", "forcibly closed by the remote host")
+        if any(s in error for s in (*resets, "connecting", "timeout", "http 5", "eof")):
             raise ConnectionError("Temporary GitHub failure.")
         raise RuntimeError("GitHub request failed. Inspect access and recover before retrying.")
     try:

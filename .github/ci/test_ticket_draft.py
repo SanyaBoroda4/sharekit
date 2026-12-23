@@ -75,6 +75,37 @@ class DraftTests(unittest.TestCase):
         self.api.create.assert_not_called()
         self.assertFalse(self.journal.path.exists())
 
+    def test_preview_with_an_older_remote_still_blocks_publication(self):
+        self.state["ref"]["target"]["oid"] = "f" * 40
+        self.assertIn("PREVIEW ONLY", self.run_flow(False))
+        with self.assertRaisesRegex(ValueError, "Push the tested revision"):
+            self.run_flow()
+        self.check.assert_called_once()
+        self.api.create.assert_not_called()
+
+    def test_windows_reset_is_a_transient_failure(self):
+        error = b"wsarecv: An existing connection was forcibly closed by the remote host."
+        failure = subprocess.CompletedProcess([], 1, stderr=error)
+        with (
+            patch.object(cli.subprocess, "run", return_value=failure) as call,
+            self.assertRaises(ConnectionError),
+        ):
+            cli.request("graphql", {})
+        call.assert_called_once()
+
+    def test_new_main_blocks_replay_even_after_empty_recovery(self):
+        self.api.create.side_effect = TimeoutError("response lost")
+        with self.assertRaisesRegex(RuntimeError, "uncertain"):
+            self.run_flow()
+        with self.assertRaisesRegex(RuntimeError, "uncertain"):
+            flow.recover(15, self.api, self.pauses.append)
+        self.state["defaultBranchRef"]["target"]["oid"] = "c" * 40
+        with self.assertRaisesRegex(ValueError, "Refresh main"):
+            flow.run(
+                self.plan, self.api, self.check, publish=True, retry=True, sleep=self.pauses.append
+            )
+        self.api.create.assert_called_once()
+
     def test_branch_start_is_local_and_uses_the_checked_base(self):
         self.state["ref"] = None
 
@@ -254,16 +285,17 @@ class DraftTests(unittest.TestCase):
         self.api.create.assert_not_called()
 
     def test_conflicts_are_never_published(self):
-        for changes in (
-            {"state": "CLOSED"},
-            {"headRefOid": "e" * 40},
-            {"baseRefName": "other"},
-            {"headRepository": None},
-            {"closingIssuesReferences": connection()},
+        self.issue["closedByPullRequestsReferences"] = connection({"number": 80})
+        for changes, message in (
+            ({"state": "CLOSED"}, "closed without merge"),
+            ({"headRefOid": "e" * 40}, "PR identity"),
+            ({"baseRefName": "other"}, "PR identity"),
+            ({"headRepository": None}, "PR identity"),
+            ({"closingIssuesReferences": connection()}, "closing issue"),
         ):
             with self.subTest(changes=changes):
                 self.state["pullRequests"] = connection(dict(self.pr, **changes))
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, message):
                     self.run_flow()
         self.state["pullRequests"] = connection(self.pr, self.pr)
         with self.assertRaises(ValueError):

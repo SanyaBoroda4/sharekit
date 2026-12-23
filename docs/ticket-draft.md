@@ -49,6 +49,10 @@ The helper shares the ticket sync's operating system lock while publishing. One 
 | The PR closed without merging, another branch claims the ticket, or identities disagree | Stop for a maintainer decision. |
 | No PR appears after a write | Leave the outcome uncertain. Run `--recover` to check again. Inspect the branch and ticket, including closed and merged PRs. If the maintainer confirms that nothing was created and authorises a retry, append `--retry-after-inspection` to the original publish command. A known PR number blocks creation if that PR disappears. |
 
+Preview can check a local commit while the remote branch is behind. Publishing still requires that exact commit on GitHub.
+
+If main moves during an uncertain request, the old plan cannot be replayed. Run `--recover` and inspect the ticket and branch in all PR states. Keep the receipt in place if a number was recorded or the outcome remains unclear. Only after an empty recovery and the maintainer confirms no PR was created may they archive the unconfirmed receipt outside the active journal directory. Refresh main, retest and obtain fresh publication approval for the new plan.
+
 A local file cannot make two independent machines behave as a single writer. The final read and GitHub write are separate network operations. Never run two independent publishing services. If the work is withdrawn, stop the helper and inspect GitHub before closing any draft. Reverting the code leaves existing GitHub records intact.
 
 ## Implementation record
