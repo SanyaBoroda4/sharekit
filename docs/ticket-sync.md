@@ -50,9 +50,10 @@ python -B scripts/sync_github.py --project 1 --apply --report second.json
 
 1. The [planner](../scripts/plan.py) checks the approved scope, task references, estimate, stories and acceptance criteria before producing issue bodies. It compares each MVP task with the frozen estimate. A dry run lists each proposed action with its task key and the issue URL when one exists.
 2. The [sync script](../scripts/sync_github.py) reads every page of open and closed issues and, when requested, project cards. It checks the owner, repository and project. It matches stable ShareKit markers and ignores unrelated issues and pull requests.
-3. The script creates parents first and passes their GitHub IDs to new child issues. Existing titles and the body between the managed markers belong to the generator. Put human notes below the end marker or in comments. The script leaves issue state, comments, labels and assignments alone.
+3. The script creates parents first and passes their GitHub IDs to new child issues. It manages titles and the marked body up to each task's `## Evidence` heading. Put links and actual effort under that heading, below the end marker or in comments. Keep the heading intact. The script leaves issue state, comments, labels and assignments alone.
 4. If an issue already exists but its card is missing, the script adds the issue by its content ID. It never removes cards or issues. A closed issue stays closed. A wrong parent or an ambiguous owner marker stops the sync before the first write. An outside contributor copying an existing key cannot take over the owner's ticket. When only an outside contributor's title or marker matches a key, inspect it before creating a potential duplicate.
-5. After a writing run, the script reads back the state. If a request fails, inspect a new dry run before retrying. Never assume a timeout means that nothing was created. Follow [GitHub’s rate-limit guidance](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api) before retrying.
+5. A preview names the fields that would change. Compare them with the issue before writing. Keep the approved backlog and baseline in sync. Record revised forecasts and actual hours separately in the review manifest.
+6. Create the receipt directory first. Only a successful run produces a complete receipt. Keep the terminal output for interrupted runs. If a request fails, inspect a new dry run before retrying. Never assume a timeout means that nothing was created. Follow [GitHub’s rate-limit guidance](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api) before retrying.
 
 ## Boundaries
 
@@ -87,3 +88,7 @@ Keep a single writer. The final read and update are separate requests. An edit s
 | [An unknown key produced a traceback](https://github.com/SanyaBoroda4/sharekit/pull/61#discussion_r5023785077) | An unknown key such as `SK-999` now returns a short usage error with exit code 2. |
 
 Only run `--apply` from the designated maintainer account on one machine. The lock covers checkouts sharing that user's home directory. A second machine or an independent CI writer would need shared coordination before enabling writes. Previews do not acquire the writer lock.
+
+### Protecting the review record
+
+A separate review found that the original template asked for evidence inside the generated section. The regression test entered a result and 45 minutes on a fictional copy of SK-004. A repeat sync tried to replace that entry. Task updates now stop at the Evidence heading. Tests verify that the text survives a replay and an unrelated update. A missing or duplicate heading stops the sync for inspection. The existing 51 tasks need no migration.

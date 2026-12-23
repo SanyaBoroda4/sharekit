@@ -1,5 +1,5 @@
 """Offline Stage 4 checks. All GitHub records and responses here are synthetic."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from io import StringIO
 import json
@@ -68,6 +68,20 @@ class SyncTests(unittest.TestCase):
         self.assertEqual("CLOSED", row["state"])
         self.assertEqual([], self.run_sync())
 
+    def test_response_lost_after_creation_does_not_duplicate_on_retry(self):
+        existing, changes = sync.prepare(self.plan, self.s)
+
+        def timeout(query, **variables):
+            self.fake(query, **variables)
+            raise TimeoutError("created but response lost")
+
+        with self.assertRaises(TimeoutError):
+            sync.apply(self.s, existing, changes, timeout, lambda _: None)
+        self.assertEqual(1, len(self.s["issues"]))
+        self.assertEqual(59, len(self.run_sync()))
+        self.assertEqual(60, len(self.s["issues"]))
+        self.assertEqual([], self.run_sync())
+
     def test_keep_human_notes_and_change_only_one_issue(self):
         self.run_sync()
         row = next(r for r in self.s["issues"] if r["title"].startswith("[SK-014]"))
@@ -97,7 +111,7 @@ class SyncTests(unittest.TestCase):
         self.run_sync()
         row = self.s["issues"][-1]
         expected = row["body"]
-        row["body"] = expected.replace("## Evidence", "Old text")
+        row["body"] = expected.replace("## Acceptance and context", "Old text")
         existing, changes = sync.prepare(self.plan, deepcopy(self.s))
         row["body"] += "\r\nDesk note saved during sync"
         with self.assertRaisesRegex(ValueError, "changed"):
@@ -105,6 +119,27 @@ class SyncTests(unittest.TestCase):
         self.assertTrue(row["body"].endswith("Desk note saved during sync"))
         self.run_sync()
         self.assertEqual(expected + "\r\nDesk note saved during sync", row["body"])
+
+    def test_evidence_is_human_owned_even_when_the_task_changes(self):
+        self.run_sync()
+        row = next(r for r in self.s["issues"] if r["title"].startswith("[SK-004]"))
+        before = row["body"].split("## Evidence\n", 1)[0]
+        evidence = "## Evidence\r\nTests passed. Actual 45 minutes.\r\n" + sync.END + "\nNote"
+        row["body"] = before + evidence
+        self.assertEqual([], self.run_sync())
+        row["body"] = before.replace("## Acceptance and context", "old") + evidence
+        self.assertEqual(1, len(self.run_sync()))
+        self.assertEqual(before + evidence, row["body"])
+        self.assertEqual([], self.run_sync())
+
+    def test_missing_or_duplicate_evidence_heading_stops_sync(self):
+        self.run_sync()
+        row = self.s["issues"][-1]
+        original = row["body"]
+        for replacement in ("Old text", "## Evidence\n## Evidence"):
+            row["body"] = original.replace("## Evidence", replacement)
+            with self.assertRaisesRegex(ValueError, "Evidence"):
+                self.run_sync()
 
     def test_wrong_parent_prevents_any_writes(self):
         self.run_sync()
@@ -125,7 +160,17 @@ class SyncTests(unittest.TestCase):
                 patch.object(sync, "apply") as write, redirect_stdout(out):
             sync.main()
         write.assert_not_called()
-        self.assertIn(f"update {key} {row['url']}", out.getvalue())
+        self.assertIn(f"update {key} {row['url']} [title]", out.getvalue())
+
+    def test_invalid_report_location_fails_before_sync(self):
+        with TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)), \
+                patch("sys.argv", ["sync_github.py", "--issues-only", "--apply",
+                                   "--report", str(Path(tmp) / "missing" / "run.json")]), \
+                patch.object(sync, "snapshot", side_effect=AssertionError("unexpected read")), \
+                redirect_stderr(StringIO()):
+            with self.assertRaises(SystemExit) as stopped:
+                sync.main()
+            self.assertEqual(2, stopped.exception.code)
 
     def test_external_lookalikes_do_not_block_or_receive_updates(self):
         self.run_sync()

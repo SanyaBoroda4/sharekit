@@ -21,6 +21,7 @@ MARKER = re.compile(r"<!-- sharekit:(EP-\d{2}|SK-\d{3}) -->")
 EXTERNAL_MARKER = re.compile(r"<!--\s*sharekit:\s*(EP-\d{2}|SK-\d{3})\s*-->", re.IGNORECASE)
 TITLE = re.compile(r"^\[(EP-\d{2}|SK-\d{3})\]", re.IGNORECASE)
 BEGIN, END = "<!-- managed:start -->", "<!-- managed:end -->"
+EVIDENCE = re.compile(r"^## Evidence[ \t]*\r?$", re.MULTILINE)
 ISSUES = """
 query($owner:String!, $name:String!, $after:String) {
   viewer { login }
@@ -120,12 +121,20 @@ def snapshot(number, call=graphql):
 
 
 def merge_body(current, desired):
-    """Only the marked region belongs to the script. Leave other text byte for byte."""
+    """Update generated text only. The Evidence section belongs to the maintainer."""
     for text in (current, desired):
         require(text.count(BEGIN) == text.count(END) == 1 and text.index(BEGIN) < text.index(END),
                 "Damaged managed section. Restore the markers before syncing.")
     left, right = current.index(BEGIN), current.index(END) + len(END)
     section = desired[desired.index(BEGIN):desired.index(END) + len(END)]
+    # The original tasks put Evidence inside the managed markers. Keep those
+    # tickets intact and protect their entire evidence tail, including newlines.
+    boundary = EVIDENCE.search(section)
+    if boundary:
+        matches = list(EVIDENCE.finditer(current, left, right))
+        require(len(matches) == 1, "Restore the unique Evidence heading before syncing.")
+        section = section[:boundary.start()]
+        right = matches[0].start()
     if current[left:right].replace("\r\n", "\n") == section:
         return current
     return current[:left] + section + current[right:]
@@ -241,6 +250,8 @@ def main():
     with writer_lock() if args.apply else nullcontext():
         if args.report and args.report.exists():
             parser.error("Use a new filename for each receipt")
+        if args.report and not args.report.parent.is_dir():
+            parser.error("The receipt directory must exist before sync")
         run(args)
 
 
@@ -252,8 +263,12 @@ def run(args):
     print(REPO, state.get("board", "issues only"), "apply" if args.apply else "dry run",
           dict(counts), flush=True)
     if not args.apply:
-        for key, action, _, _ in changes:
-            print(action, key, records[key]["url"] if key in records else "(new issue)")
+        for key, action, fields, _ in changes:
+            target = records[key]["url"] if key in records else "(new issue)"
+            if action == "update":
+                changed = [k for k, v in fields.items() if records[key][k] != v]
+                target += " [" + ", ".join(changed) + "]"
+            print(action, key, target)
     if args.apply and changes:
         apply(state, records, changes)
         state = snapshot(args.project)

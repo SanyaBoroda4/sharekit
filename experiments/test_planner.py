@@ -81,6 +81,15 @@ class PlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Stage 3 totals"):
             render(self.plan)
 
+    def test_estimate_markdown_is_checked_even_when_totals_agree(self):
+        docs = (ROOT / "docs/requirements.md").read_text(encoding="utf-8")
+        estimate = (ROOT / "docs/estimate.md").read_text(encoding="utf-8")
+        edited = estimate.replace("| **Total including reserve**", "| **Wrong total**", 1)
+        self.assertNotEqual(estimate, edited)
+        with patch.object(type(ROOT), "read_text", side_effect=[docs, edited]):
+            with self.assertRaisesRegex(ValueError, "estimate assumptions differ"):
+                render(self.plan)
+
     def test_check_planned_work_against_tickets(self):
         docs = (ROOT / "docs/requirements.md").read_text(encoding="utf-8")
         estimate = (ROOT / "docs/estimate.md").read_text(encoding="utf-8")
