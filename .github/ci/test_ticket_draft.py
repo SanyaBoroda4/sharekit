@@ -145,6 +145,32 @@ class DraftTests(unittest.TestCase):
         self.assertIn("sending", [e["event"] for e in events])
         self.assertEqual("open", events[-1]["event"])
 
+    def test_accepted_draft_waits_for_ticket_links_without_another_post(self):
+        def read(*_):
+            state = deepcopy(self.state)
+            if self.api.read.call_count == 3:
+                state["pullRequests"]["nodes"][0]["closingIssuesReferences"] = connection()
+            elif self.api.read.call_count == 4:
+                state["issue"]["closedByPullRequestsReferences"] = connection()
+            return state
+
+        self.api.read.side_effect = read
+        self.assertIn("/pull/80", self.run_flow())
+        self.assertEqual([1, 2], self.pauses)
+        self.api.create.assert_called_once()
+
+    def test_missing_receipt_never_triggers_a_write(self):
+        with self.assertRaisesRegex(ValueError, "No saved request"):
+            flow.recover(15, self.api)
+        self.api.create.assert_not_called()
+
+    def test_wrong_ticket_after_acceptance_is_not_treated_as_a_pending_link(self):
+        self.pr["closingIssuesReferences"]["nodes"][0]["number"] = 31
+        with self.assertRaisesRegex(ValueError, "closing issue"):
+            self.run_flow()
+        self.assertEqual([], self.pauses)
+        self.api.create.assert_called_once()
+
     def test_crash_after_server_accepts_then_recover_from_disk(self):
         def crash(*args):
             self.create(*args)
@@ -164,8 +190,47 @@ class DraftTests(unittest.TestCase):
         self.assertEqual([1, 2], self.pauses)
         self.api.create.assert_called_once()
         self.api.create.side_effect = self.create
-        self.assertIn("/pull/80", self.run_flow())
+        with self.assertRaisesRegex(ValueError, "recover"):
+            self.run_flow()
+        with self.assertRaisesRegex(ValueError, "recover"):
+            flow.run(
+                self.plan, self.api, self.check, publish=True, retry=True, sleep=self.pauses.append
+            )
+        self.api.create.assert_called_once()
+        with self.assertRaisesRegex(RuntimeError, "uncertain"):
+            flow.recover(15, self.api, self.pauses.append)
+        with self.assertRaisesRegex(ValueError, "recover"):
+            self.run_flow()
+        self.api.create.assert_called_once()
+        result = flow.run(
+            self.plan, self.api, self.check, publish=True, retry=True, sleep=self.pauses.append
+        )
+        self.assertIn("/pull/80", result)
         self.assertEqual(2, self.api.create.call_count)
+
+    def test_missing_links_stop_after_three_reads_then_recover(self):
+        original = self.pr["closingIssuesReferences"]
+        self.pr["closingIssuesReferences"] = connection()
+        with self.assertRaisesRegex(ValueError, "recover"):
+            self.run_flow()
+        self.assertEqual([1, 2], self.pauses)
+        self.pr["closingIssuesReferences"] = original
+        self.assertIn("/pull/80", flow.recover(15, self.api))
+        self.api.create.assert_called_once()
+
+    def test_unapproved_backlog_stops_before_rendering(self):
+        for stage in ("stage1", "stage3"):
+            data = {k: {"status": "approved"} for k in ("stage1", "stage3")}
+            data[stage]["status"] = "proposed"
+            with (
+                patch.object(Path, "read_text", return_value=json.dumps(data)),
+                patch.object(cli.sync, "render", side_effect=AssertionError("unapproved backlog")),
+                self.assertRaisesRegex(ValueError, "approval"),
+            ):
+                cli.approved(self.issue, 15)
+
+    def test_request_includes_all_states(self):
+        self.assertIn("states:[OPEN,CLOSED,MERGED]", cli.QUERY)
 
     def test_read_outage_has_bounded_exponential_backoff(self):
         self.api.read.side_effect = TimeoutError()

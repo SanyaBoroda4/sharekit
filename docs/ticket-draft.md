@@ -47,7 +47,7 @@ The helper shares the ticket sync's operating system lock while publishing. One 
 | A request was accepted but its response was lost | Search the exact branch, including closed and merged PRs. Confirm the tested commit and the closing ticket. |
 | The same open or merged PR exists | Return its URL and status. Never open a replacement. |
 | The PR closed without merging, another branch claims the ticket, or identities disagree | Stop for a maintainer decision. |
-| No PR appears after a write | Leave the outcome uncertain. Recovery only reads GitHub. Inspect the branch and ticket before repeating an authorised publish. A known PR number blocks creation if that PR disappears. |
+| No PR appears after a write | Leave the outcome uncertain. Run `--recover` to check again. Inspect the branch and ticket, including closed and merged PRs. If the maintainer confirms that nothing was created and authorises a retry, append `--retry-after-inspection` to the original publish command. A known PR number blocks creation if that PR disappears. |
 
 A local file cannot make two independent machines behave as a single writer. The final read and GitHub write are separate network operations. Never run two independent publishing services. If the work is withdrawn, stop the helper and inspect GitHub before closing any draft. Reverting the code leaves existing GitHub records intact.
 
@@ -55,4 +55,16 @@ A local file cannot make two independent machines behave as a single writer. The
 
 The agreed plan was to preview first, keep a durable record before sending, verify the remote result and stop on ambiguity. A failing test run first confirmed that no helper existed. Offline tests then used a simulated GitHub service that could accept a PR and drop the response. Another test ended the process after acceptance and recovered from the saved ticket number. The first local lookup of the real issue verified its owner, key and acceptance criteria. The branch for #15 was prepared directly with Git because the new helper did not exist on main yet.
 
-The recovery test exposed a distinction between receiving a response and knowing whether a request succeeded. The implementation records the intent before sending and verifies the result independently. See [the offline checks](../.github/ci/test_ticket_draft.py) and the draft linked from the issue for live results. These tests do not inject failures into GitHub.
+## What happened in the first run
+
+The helper opened [draft #63](https://github.com/SanyaBoroda4/sharekit/pull/63) at `d6b9e06`. GitHub returned the PR number before its closing issue appeared. The first check stopped. Running `--recover` in a fresh process found the same draft and confirmed issue #15. The receipt contained one send. No live outage was injected.
+
+| Review finding | Response |
+|---|---|
+| Independent review and live observation | Simulate the PR appearing before its links. Wait briefly for missing links, reject a wrong link and direct the maintainer to recovery if the delay persists. |
+| [Uncertain write](https://github.com/SanyaBoroda4/sharekit/pull/63#discussion_r5026671158) | A normal retry cannot send another request. Require a separate empty recovery, manual inspection and explicit retry for the exact same plan. |
+| [Closed and merged PRs](https://github.com/SanyaBoroda4/sharekit/pull/63#discussion_r5026671164) | The original query did find merged PR #61 during a read-only check. Request all three states explicitly to remove any ambiguity. |
+| [Publication authority](https://github.com/SanyaBoroda4/sharekit/pull/63#discussion_r5026671173) | The agent instructions check permission to push and to open a draft separately. |
+| [Approval checks](https://github.com/SanyaBoroda4/sharekit/pull/63#discussion_r5026671191) | Reject unapproved scope or estimates before rendering the backlog. |
+
+The receipt refers to the tested revision that opened the draft. Later pushes can move that branch. A mismatched revision requires a fresh inspection of the live PR. Never replace a known draft to clear a warning. See the [offline checks](../.github/ci/test_ticket_draft.py).

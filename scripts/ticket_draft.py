@@ -31,7 +31,7 @@ query($number:Int!, $branch:String!, $ref:String!){
         totalCount nodes { number }
       }
     }
-    pullRequests(headRefName:$branch,first:2) {
+    pullRequests(headRefName:$branch,states:[OPEN,CLOSED,MERGED],first:2) {
       totalCount
       nodes {
         number state url isDraft headRefName headRefOid baseRefName headRepository { nameWithOwner }
@@ -100,6 +100,10 @@ def clean():
 def approved(issue, ticket):
     key = flow.ticket_key(issue, ticket)
     backlog = json.loads((ROOT / "backlog/backlog.json").read_text(encoding="utf-8"))
+    flow.require(
+        backlog["stage1"]["status"] == backlog["stage3"]["status"] == "approved",
+        "Missing scope or estimate approval.",
+    )
     desired = sync.render(backlog)[key]
     flow.require(
         issue["title"] == desired["title"]
@@ -209,7 +213,14 @@ def main():
         "--publish", action="store_true", help="Create one draft for a tested, pushed revision"
     )
     parser.add_argument("--notes", type=Path, help="Reviewed JSON for the preview or draft body")
+    parser.add_argument(
+        "--retry-after-inspection",
+        action="store_true",
+        help="Retry only after --recover and an explicit check of GitHub",
+    )
     args = parser.parse_args()
+    if args.retry_after_inspection and not args.publish:
+        parser.error("--retry-after-inspection requires --publish")
     api = GitHub()
     flow.require(args.ticket > 0, "Use a positive GitHub issue number.")
     if args.recover:
@@ -229,7 +240,13 @@ def main():
         git("rev-parse", "HEAD"),
         git("rev-parse", "origin/main"),
     )
-    return flow.run(plan, api, lambda p, i: check(p, i, notes), publish=args.publish)
+    return flow.run(
+        plan,
+        api,
+        lambda p, i: check(p, i, notes),
+        publish=args.publish,
+        retry=args.retry_after_inspection,
+    )
 
 
 if __name__ == "__main__":

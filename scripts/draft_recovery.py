@@ -41,7 +41,7 @@ class Journal:
             os.fsync(log.fileno())
 
     def previous(self):
-        plan, number = None, None
+        plan, number, recovered = None, None, False
         if self.path.exists():
             with self.path.open(encoding="utf-8") as log:
                 for line in log:
@@ -52,7 +52,10 @@ class Journal:
                     )
                     if row["event"] in ("sending", "accepted", "open", "merged"):
                         plan, number = Plan(**row["plan"]), row.get("number")
-        return plan, number
+                        recovered = False
+                    elif row["event"] == "recovery-empty":
+                        recovered = plan == Plan(**row["plan"])
+        return plan, number, recovered
 
     def load(self):
         return self.previous()[0]
@@ -72,6 +75,10 @@ def ticket_key(issue, number):
         "Expected one matching ShareKit task key.",
     )
     return keys[0]
+
+
+class PendingLink(ValueError):
+    """A matching PR exists but GitHub has not returned both issue links."""
 
 
 def inspect(state, plan, expected=None):
@@ -97,12 +104,16 @@ def inspect(state, plan, expected=None):
     )
     require(pr["state"] in ("OPEN", "MERGED"), "PR closed without merge. Ask the maintainer.")
     closing = pr["closingIssuesReferences"]
+    if closing == {"totalCount": 0, "nodes": []}:
+        raise PendingLink("Check the PR's closing issue.")
     require(
         closing["totalCount"] == len(closing["nodes"]) == 1
         and closing["nodes"][0]["number"] == plan.ticket
         and closing["nodes"][0]["repository"]["nameWithOwner"] == REPO,
         "Check the PR's closing issue.",
     )
+    if linked == {"totalCount": 0, "nodes": []}:
+        raise PendingLink("Check the ticket's PR link.")
     require(
         linked["totalCount"] == 1 and linked["nodes"] == [{"number": pr["number"]}],
         "Conflicting or missing PR link on the ticket.",
@@ -137,7 +148,15 @@ def lookup(plan, api, record, sleep, *, wait=False, expected=None):
                     "GitHub unavailable. Recover later without creating a PR."
                 ) from exc
             continue
-        pr = inspect(state, plan, expected)
+        try:
+            pr = inspect(state, plan, expected)
+        except PendingLink:
+            record("link-pending", attempt=attempt)
+            if attempt == 3:
+                raise PendingLink("Ticket link still missing. Inspect GitHub and run --recover.")
+            if not wait:
+                raise
+            continue
         if pr or not wait:
             return state, pr
     return state, None
@@ -152,7 +171,7 @@ def recover(ticket, api, sleep=time.sleep):
     """A new process can recover using just the issue number. Never send a write."""
     with writer_lock():
         journal = Journal(ticket)
-        plan, number = journal.previous()
+        plan, number, _ = journal.previous()
         require(plan, "No saved request for this ticket.")
 
         def record(event, **kw):
@@ -161,11 +180,11 @@ def recover(ticket, api, sleep=time.sleep):
         _, pr = lookup(plan, api, record, sleep, wait=True, expected=number)
         if pr:
             return result(pr, record)
-        record("uncertain")
+        record("recovery-empty")
         raise RuntimeError("Outcome uncertain. Check GitHub before another publish attempt.")
 
 
-def run(plan, api, check, *, publish=False, sleep=time.sleep):
+def run(plan, api, check, *, publish=False, retry=False, sleep=time.sleep):
     with writer_lock() if publish else nullcontext():
         journal = Journal(plan.ticket)
 
@@ -173,7 +192,7 @@ def run(plan, api, check, *, publish=False, sleep=time.sleep):
             if publish:
                 journal.append(plan, event, **extra)
 
-        previous, number = journal.previous()
+        previous, number, recovered = journal.previous()
         if previous:
             require(
                 (previous.branch, previous.head) == (plan.branch, plan.head),
@@ -184,6 +203,14 @@ def run(plan, api, check, *, publish=False, sleep=time.sleep):
             if pr:
                 return result(pr, record)
             require(number is None, "Previously confirmed PR missing. Inspect it manually.")
+            if publish and previous:
+                require(
+                    retry and recovered and plan == previous,
+                    "Run --recover, inspect GitHub and approve --retry-after-inspection.",
+                )
+                record("retry-authorised")
+            else:
+                require(not retry, "No prior uncertain request to retry.")
             ready(state, plan, publish)
             issue = state["issue"]
             record("checking")
