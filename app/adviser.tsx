@@ -35,7 +35,7 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
   const turn = history.at(-1)
   const reply = turn?.answer
   const previous = loading ? reply?.ask && reply.message : turn?.followUp
-  const next = reply && commonSlot(reply.items, slot)
+  const next = reply && commonSlot(reply.items, slot, days)
   const requested =
     turn && requestedWindow(turn.question, days, turn.answer.items, slot.end - slot.start)
   const offer = requested && (requested.day !== slot.day || requested.start !== slot.start)
@@ -120,8 +120,14 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
                 <span>
                   {gear[k].name}
                   <small>
-                    {gear[k].codes.some((u) => free(u, slot)) ? 'Available' : 'Unavailable'} ·{' '}
-                    {stamp}
+                    {gear[k].codes.some((u) => free(u, slot, days)) ? 'Available' : 'Unavailable'} ·{' '}
+                    {gear[k].daily ? days[slot.day].label + ' · 9 am – 6 pm' : stamp}
+                  </small>
+                  <small>
+                    {gear[k].area}
+                    {k === 'VAN'
+                      ? ' · Training and licence required'
+                      : gear[k].training && ' · Training required'}
                   </small>
                 </span>
                 <ArrowUpRight size={16} />
@@ -199,8 +205,8 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
         </button>
       </form>
       <p className="note">
-        Local preview · Use fictional examples. Suggestions never reserve a tool. Check fees and
-        training with staff.
+        Demo · Use fictional examples. Suggestions never reserve a tool. Check fees and training
+        with staff.
       </p>
     </>
   )

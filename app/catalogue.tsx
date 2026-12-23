@@ -43,7 +43,7 @@ import {
   hour,
   matchCodes,
   slotOptions,
-  maintenance,
+  unitStatus,
 } from '../lib/catalogue'
 import Adviser from './adviser'
 import { captureTiles, panelMotion, pulse } from './motion'
@@ -119,13 +119,17 @@ export function Photo({ id }: { id: Code }) {
 function TimePicker({
   days,
   value,
+  daily,
   onChange,
 }: {
   days: Day[]
   value: Slot
+  daily: boolean
   onChange: (slot: Slot) => void
 }) {
-  const [s, set] = useState(value)
+  const [s, set] = useState(() =>
+    daily && days[value.day].earliest > 9 ? { ...value, day: value.day + 1 } : value,
+  )
   return (
     <>
       <div className="eyeline">
@@ -134,8 +138,10 @@ function TimePicker({
       </div>
       <h2>When do you need it?</h2>
       <p>
-        Choose a time to compare equipment. All times are Eastern. The demo workshop closes on
-        Sundays.
+        {daily
+          ? 'Full day only. Pick up at 9 am and return by 6 pm Eastern.'
+          : 'Choose a time within the next 14 days. All times are Eastern. Daily items use the full workshop day.'}{' '}
+        Closed Sundays.
       </p>
       <label className="formlabel">
         Pickup date
@@ -148,40 +154,42 @@ function TimePicker({
           }}
         >
           {days.map((d, i) => (
-            <option key={d.iso} value={i}>
+            <option key={d.iso} value={i} disabled={daily && d.earliest > 9}>
               {d.long}
-              {d.today ? ' (today)' : ''}
+              {daily && d.earliest > 9 ? ' (pickup passed)' : d.today ? ' (today)' : ''}
             </option>
           ))}
         </select>
       </label>
-      <div className="twocol">
-        <label className="formlabel">
-          From
-          <select
-            value={s.start}
-            onChange={(e) =>
-              set({ ...s, start: +e.target.value, end: Math.max(+e.target.value + 1, s.end) })
-            }
-          >
-            {slotOptions(days[s.day]).map((h) => (
-              <option value={h} key={h}>
-                {hour(h)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="formlabel">
-          Until
-          <select value={s.end} onChange={(e) => set({ ...s, end: +e.target.value })}>
-            {Array.from({ length: 18 - s.start }, (_, i) => i + s.start + 1).map((h) => (
-              <option value={h} key={h}>
-                {hour(h)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {!daily && (
+        <div className="twocol">
+          <label className="formlabel">
+            From
+            <select
+              value={s.start}
+              onChange={(e) =>
+                set({ ...s, start: +e.target.value, end: Math.max(+e.target.value + 1, s.end) })
+              }
+            >
+              {slotOptions(days[s.day]).map((h) => (
+                <option value={h} key={h}>
+                  {hour(h)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="formlabel">
+            Until
+            <select value={s.end} onChange={(e) => set({ ...s, end: +e.target.value })}>
+              {Array.from({ length: 18 - s.start }, (_, i) => i + s.start + 1).map((h) => (
+                <option value={h} key={h}>
+                  {hour(h)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <button className="primary full" onClick={() => onChange(s)}>
         Check availability <ArrowRight />
       </button>
@@ -305,7 +313,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   const tags = (id: Code) => matchCodes(id, query)
   const shownUnits = !back && tags(item).length ? tags(item) : gear[item].codes
   const opening = panel === 'details' ? nextOpening(shownUnits, days, slot) : null
-  const count = (id: Code) => tags(id).filter((u) => free(u, slot)).length
+  const count = (id: Code) => tags(id).filter((u) => free(u, slot, days)).length
   const matches = findGear(query).filter(
     (id) =>
       (!savedOnly || saved.includes(id)) &&
@@ -315,6 +323,8 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   if (filters.sort === 'az') matches.sort((a, b) => gear[a].name.localeCompare(gear[b].name))
   if (filters.sort === 'available') matches.sort((a, b) => count(b) - count(a))
   const stamp = days[slot.day].label + ' · ' + hour(slot.start) + ' – ' + hour(slot.end)
+  const selected = gear[item]
+  const detailStamp = selected.daily ? days[slot.day].label + ' · 9 am – 6 pm' : stamp
   const title = savedOnly ? 'Saved equipment' : query ? 'Search results' : 'Explore equipment'
   const nav = (
     <>
@@ -555,7 +565,10 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                     {fave(id)}
                   </div>
                   <div className="tileText">
-                    <p>{shortCategory(id)}</p>
+                    <p>
+                      {shortCategory(id)}
+                      {gear[id].daily && ' · Full day'}
+                    </p>
                     <h3>
                       <button onClick={(e) => open(id, e.currentTarget)}>
                         {gear[id].name}
@@ -601,7 +614,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
       <footer>
         <div className="wrap">
           <strong>ShareKit</strong>
-          <span>Northfield Workshop · Local demo · Sample availability only</span>
+          <span>Northfield Community Makerspace · Demo catalogue · Sample availability</span>
           <button onClick={() => setPanel('help')}>
             How it works <ArrowUpRight size={15} />
           </button>
@@ -631,7 +644,14 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               }}
             />
           )}
-          {panel === 'time' && <TimePicker days={days} value={slot} onChange={dateChange} />}
+          {panel === 'time' && (
+            <TimePicker
+              days={days}
+              value={slot}
+              daily={timeOrigin === 'details' && selected.daily}
+              onChange={dateChange}
+            />
+          )}
           {panel === 'ai' && (
             <Adviser
               days={days}
@@ -653,9 +673,21 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               <div className="showpiece">
                 <Photo id={item} />
               </div>
-              <div className="eyeline">{shortCategory(item)} · Northfield Workshop</div>
-              <h2>{gear[item].name}</h2>
-              <p>{gear[item].description}</p>
+              <div className="eyeline">
+                {shortCategory(item)} · {selected.daily ? 'Full day' : 'Hourly'}
+                {selected.onsite && ' · On site only'}
+              </div>
+              <h2>{selected.name}</h2>
+              <p>
+                {selected.description} {selected.contents}
+              </p>
+              <div className="pickup">
+                <MapPin size={17} aria-hidden="true" />
+                <span>
+                  {selected.area} · {selected.storage}
+                </span>
+              </div>
+              {selected.training && <p className="training">{selected.training}</p>}
               <button
                 className="secondary full"
                 onClick={() => {
@@ -665,8 +697,8 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 }}
               >
                 <CalendarDays size={18} />
-                <span key={stamp} className="timeStamp">
-                  {stamp}
+                <span key={detailStamp} className="timeStamp">
+                  {detailStamp}
                 </span>
                 <ChevronDown size={16} />
               </button>
@@ -674,27 +706,25 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 {shownUnits.map((code) => (
                   <div key={code}>
                     <strong>{code}</strong>
-                    <span className={'status ' + (!free(code, slot) ? 'busy' : '')}>
+                    <span className={'status ' + (!free(code, slot, days) ? 'busy' : '')}>
                       <i />
-                      {maintenance(code, slot.day)
-                        ? 'Maintenance'
-                        : free(code, slot)
-                          ? 'Available'
-                          : 'Booked'}
+                      {unitStatus(code, slot, days)}
                     </span>
                   </div>
                 ))}
               </div>
               {opening && (
-                <button className="link" onClick={() => setSlot(opening)}>
+                <button
+                  className="link"
+                  onClick={() => setSlot(selected.daily ? { ...slot, day: opening.day } : opening)}
+                >
                   Next opening — {days[opening.day].label}, {hour(opening.start)} –{' '}
                   {hour(opening.end)}
                   <ArrowRight size={16} />
                 </button>
               )}
-              <p>Fees and training requirements · Check with the desk.</p>
               <p className="note">
-                This is a local demo with sample times. Saving an item does not reserve it.
+                Sample times only. Saving an item does not reserve it. Check any fees at the desk.
               </p>
               <div className="row">
                 {fave(item, true)}
@@ -735,8 +765,9 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 <span>Closed Sundays</span>
               </div>
               <p>
-                ShareKit is a fictional community workshop demo. Rates and training requirements
-                need a desk check. Reservations are off during this preview.
+                Northfield Community Makerspace is a fictional nonprofit workshop for 180 members,
+                with six part-time staff and volunteers. Members can have up to three active
+                bookings and plan up to 14 days ahead. Reservations are off during this preview.
               </p>
               <button
                 className="primary full"

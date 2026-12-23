@@ -30,6 +30,23 @@ I used public book chapters, a publisher overview, agency case studies and resea
 
 ## What is real in this preview
 
+### Northfield Community Makerspace sample inventory
+
+The [business brief](https://modern-engineering-pathway.vercel.app/exercise/brief) calls for about 120 items, 180 members, six staff and volunteers, a van and two cargo bikes. The [inventory](../lib/gear.json) has 120 physical tags across 39 types, including a single laser cutter. Rooms, shelf names, kit contents and schedules are fictional. Try searching for “photo studio”, “fabrication lab” or an exact tag.
+
+| Try this | What to check |
+| --- | --- |
+| CAM-001 and CAM-005 | The first camera has a 10 am to noon conflict. The fifth is in maintenance on the second open date. Both live in the photo studio. |
+| VAN-001 and BIK-002 | The van needs training and a staff-verified licence. The next full day runs from 9 am to 6 pm. The cargo bike uses hourly slots and has a maintenance day. |
+| LSR-001 and CIR-002 | The laser stays in the fabrication lab. Both items need induction. Availability alone cannot establish eligibility. |
+| VID-003 and SND-003 | An outstanding return and maintenance both prevent a suggestion of a new opening. No borrower identity appears. |
+
+The preview assumes full days for the van and general-purpose laptops. Other items are hourly. Storage, operating details and which power tools require induction are sample data for review. No booking, payment, training approval or licence verification is performed here.
+
+The [desk fixture](../tests/fixtures/northfield.ts) assigns the same anonymous schedule to 180 synthetic member IDs for a fixed Monday morning. Six fictional staff and volunteers, an open loan, a return over 24 hours late and a November reporting example cover desk scenarios. The [checks](../tests/northfield.test.ts) verify membership limits and induction records. These fixtures stay outside the web app. They do not create accounts, send messages or connect to a database. Staff screens, reports and real booking enforcement have their own tickets.
+
+### Preview limits
+
 - **Catalogue.** There are 39 equipment types and 120 distinct physical tags in the fixture. Images are AI-generated illustrations of fictional items. They cannot establish tool specifications. The availability function checks every hour of the requested interval against synthetic booking and maintenance data. A booking ending at noon permits a noon pickup. The sample schedule is relative to the preview date and can change after a reload on another day.
 - **Optional advice.** The server compares a short question with equipment names, descriptions and example uses using [MiniLM](https://huggingface.co/Xenova/all-MiniLM-L6-v2). Curated rules handle common kits and follow-up questions. The local model can misunderstand a goal. It has no ability to book, set prices or see member records. Fees and training need a desk check. Use the time picker for exact times. Weekdays with morning or afternoon are supported as simple hints.
 - **If AI is unavailable.** The interface labels guided search. A missing model, busy server, timeout or failed request leaves the catalogue usable. The local demonstration runs on one computer. Public around-the-clock access, hosted Gemma evaluation, real availability and full conversational coverage remain separate work.

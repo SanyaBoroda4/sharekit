@@ -88,41 +88,62 @@ export function defaultSlot(days: Day[]): Slot {
   return { day: 0, start, end: start + 1 }
 }
 
-// Synthetic workshop hours. Participants in the demo never see another borrower's data.
-export function blocks(unit: string, day: number) {
+// Days count open workshop dates from the preview. No personal records enter the catalogue.
+export function maintenance(unit: string, day: number) {
+  return (
+    unit === 'SND-003' ||
+    (unit === 'CAM-005' && day === 1) ||
+    (unit === 'LSR-001' && day === 3) ||
+    (unit === 'BIK-002' && day === 2)
+  )
+}
+export function blocks(unit: string, day: number): [number, number][] {
+  if (maintenance(unit, day) || unit === 'VID-003') return []
   const id = unit.slice(0, 3) as Code
   const i = Number(unit.slice(-3))
   if (id === 'CAM' && i === 1) return [[10, 12]]
-  if (['PHN', 'TNT'].includes(id) && i === 1) return [[14, 16]]
+  // A product photography class takes the stands and tents at different times.
+  if (day === 0 && id === 'TNT') return i === 1 ? [[15, 17]] : [[12, 16]]
+  if (day === 0 && id === 'PHN') return i === 1 ? [[11, 12]] : [[9, 12]]
   if (id === 'FDM' && day === 0) return [[9, 13]]
   if (id === 'VAN') return day % 4 === 0 ? [[9, 18]] : []
-  const seed = (keys.indexOf(id) * 11 + day * 7 + i * 3) % 13
-  if (seed < 3) return [[9, 12]]
-  if (seed === 3)
+  if (id === 'LSR' && day === 0)
     return [
-      [10, 14],
-      [16, 18],
+      [10, 12],
+      [14, 16],
     ]
-  if (seed === 4) return [[9, 18]]
-  return [[12 + (seed % 4), 14 + (seed % 4)]]
+  // Leave quiet days between bookings. The same tag always gives the same demonstration.
+  const pattern = (id.charCodeAt(0) + id.charCodeAt(2) * 7 + day * 5 + i * 3) % 17
+  if (pattern > 3) return []
+  if (gear[id].daily) return [[9, 18]]
+  const sessions: [number, number][] = [
+    [9, 11],
+    [11, 14],
+    [13, 17],
+    [16, 18],
+  ]
+  return [sessions[pattern]]
 }
-export function maintenance(unit: string, day: number) {
-  return unit === 'SND-003' || (unit === 'CAM-005' && day === 1)
+export function isDaily(unit: string) {
+  return gear[unit.slice(0, 3) as Code].daily
 }
-export function free(unit: string, s: Slot) {
-  return (
-    s.start >= 9 &&
-    s.start < s.end &&
-    s.end <= 18 &&
-    !maintenance(unit, s.day) &&
-    !blocks(unit, s.day).some(([a, b]) => a < s.end && s.start < b)
-  )
+export function unitStatus(unit: string, s: Slot, days?: Day[]) {
+  if (maintenance(unit, s.day)) return 'Maintenance'
+  if (unit === 'VID-003') return 'Awaiting return'
+  if (s.start < 9 || s.start >= s.end || s.end > 18) return 'Unavailable'
+  const daily = isDaily(unit)
+  if (blocks(unit, s.day).some(([a, b]) => daily || (a < s.end && s.start < b))) return 'Booked'
+  if (days && daily && days[s.day].earliest > 9) return 'Pickup passed'
+  return 'Available'
 }
-export function commonSlot(ids: Code[], s: Slot) {
+export function free(unit: string, s: Slot, days?: Day[]) {
+  return unitStatus(unit, s, days) === 'Available'
+}
+export function commonSlot(ids: Code[], s: Slot, days?: Day[]) {
   if (!ids.length) return null
   for (let h = s.start; h + s.end - s.start <= 18; h++) {
     const test = { ...s, start: h, end: h + s.end - s.start }
-    if (ids.every((id) => gear[id].codes.some((c) => free(c, test)))) return test
+    if (ids.every((id) => gear[id].codes.some((c) => free(c, test, days)))) return test
   }
   return null
 }
@@ -212,7 +233,16 @@ export function findGear(q: string): Code[] {
     .filter((id) => {
       const g = gear[id]
       const text = normal(
-        [id, g.name, g.description, g.category, shortCategory(id), jobs[id]].join(' '),
+        [
+          id,
+          g.name,
+          g.description,
+          g.category,
+          g.area,
+          g.storage,
+          shortCategory(id),
+          jobs[id],
+        ].join(' '),
       )
       return words.every((w) => text.includes(w))
     })

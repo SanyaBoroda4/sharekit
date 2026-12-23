@@ -710,6 +710,26 @@ dialog::backdrop {
 .showpiece .product {
   height: 94%;
 }
+.pickup {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 650;
+  margin: -4px 0 16px;
+}
+.pickup svg {
+  color: #b54011;
+}
+.panel p.training {
+  border-left: 3px solid #e3612a;
+  background: #fff5eb;
+  border-radius: 0 10px 10px 0;
+  color: #6b340f;
+  padding: 9px 12px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
 .stock {
   padding-top: 12px;
 }

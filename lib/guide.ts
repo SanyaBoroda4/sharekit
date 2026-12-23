@@ -55,6 +55,21 @@ export function guide(input: string, ranked: Match[]): Advice {
       items: ['PRJ', 'SCR'],
       message: 'A projector and screen give you a surface to show the film wherever you set up.',
     }
+  if (
+    /\b(seam|hem|zipper|jeans|pants|trousers)\b/.test(q) &&
+    /tear|torn|sew|repair|mend|shorten|fix/.test(q)
+  )
+    return {
+      items: ['SEW'],
+      message:
+        'The portable machine can mend a seam or turn up a hem. Bring matching thread and a scrap of the fabric to test.',
+    }
+  if (/\b(move|haul|transport)\b/.test(q) && /furniture|sofa|bookcase|bulky/.test(q))
+    return {
+      items: ['VAN'],
+      message:
+        'The van is a full-day loan. Staff check van training and a valid driver’s licence before you can borrow it.',
+    }
   if (/podcast|record .*interview/.test(q))
     return {
       items: ['REC', 'MIC'],

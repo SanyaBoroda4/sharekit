@@ -86,6 +86,34 @@ test('search a tag, change time, return to that unit and recover from empty resu
   await page.getByText('Show all equipment').click()
   await expect(page.getByRole('article')).toHaveCount(12)
 })
+test('a visitor can locate a restricted item and compare a full-day van with an hourly tool', async ({
+  page,
+}) => {
+  const search = page.getByRole('searchbox')
+  const panel = page.getByRole('dialog')
+  for (const [tag, name, location, requirement] of [
+    ['VAN-001', 'Cargo van', 'Vehicle bay', /van training.*licence/i],
+    ['LSR-001', 'Enclosed laser cutter', 'Fabrication lab', /laser induction/i],
+    ['CIR-002', 'Circular saw', 'Tool room', /saw induction/i],
+  ] as const) {
+    await search.fill(tag)
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(panel.getByText(location, { exact: false })).toBeVisible()
+    await expect(panel.getByText(requirement)).toBeVisible()
+    await expect(panel.getByText(tag, { exact: true })).toBeVisible()
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+    if (tag === 'VAN-001') {
+      await panel.getByRole('button', { name: /Next opening.*9 am.*6 pm/ }).click()
+      await expect(panel.getByText('Available', { exact: true })).toBeVisible()
+      await panel.getByRole('button', { name: /9 am.*6 pm/ }).click()
+      await expect(panel.getByLabel('Pickup date')).toBeVisible()
+      await expect(panel.getByLabel('From')).toHaveCount(0)
+      await panel.getByRole('button', { name: 'Check availability' }).click()
+    }
+    await page.keyboard.press('Escape')
+  }
+})
+
 test('categories, filters, favorites on reload and no horizontal page overflow', async ({
   page,
 }) => {
