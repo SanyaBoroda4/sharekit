@@ -124,7 +124,7 @@ function Panel({
       <section className={'panel' + (draggable ? ' detailPanel' : '')}>
         <div className="panelTop">
           {draggable && <div className="grip" aria-hidden="true" />}
-          <button className="close icon" aria-label="Close panel" onClick={() => dismiss()}>
+          <button className="close icon" aria-label="Close panel" onClick={() => dismiss(true)}>
             <X />
           </button>
         </div>
@@ -543,11 +543,18 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
               <span>Saved</span>
               {saved.length > 0 && <b>{saved.length}</b>}
             </button>
-            <button className="aiButton" onClick={() => navStack.open('ai')}>
+            <button
+              className="aiButton"
+              onClick={(e) => navStack.open('ai', undefined, e.currentTarget)}
+            >
               <Sparkles size={18} />
               <span>Ask AI</span>
             </button>
-            <button className="icon mobile" aria-label="Menu" onClick={() => navStack.open('menu')}>
+            <button
+              className="icon mobile"
+              aria-label="Menu"
+              onClick={(e) => navStack.open('menu', undefined, e.currentTarget)}
+            >
               <Menu />
             </button>
           </div>
@@ -675,7 +682,7 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
               )}
               <div className="hint">
                 Not sure what you need?{' '}
-                <button onClick={() => navStack.open('ai')}>
+                <button onClick={(e) => navStack.open('ai', undefined, e.currentTarget)}>
                   Describe your project <ArrowUpRight size={15} />
                 </button>
               </div>

@@ -122,6 +122,27 @@ test('a swipe in the left margin of results also goes back to the field', async 
   await expect(search).toHaveValue('Camera')
 })
 
+test('A swipe steps back to Menu while Close returns directly to Saved', async ({ page }) => {
+  const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  const dialog = page.getByRole('dialog')
+  await saved.tap()
+  await expect(page.getByRole('heading', { name: 'Saved equipment' })).toBeInViewport()
+  await menu.tap()
+  const info = dialog.getByRole('button', { name: 'Workshop info' })
+  await info.tap()
+  await swipe(page, dialog.getByRole('heading', { name: 'Workshop info' }), 155, 3, { edge: 36 })
+  await expect(info).toBeVisible()
+  await info.tap()
+  await dialog.getByRole('button', { name: 'Close panel' }).tap()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Saved equipment' })).toBeVisible()
+  await expect(menu).toBeFocused()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Explore equipment' })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+})
+
 test('Saved opened from home accepts an edge swipe even with an empty list', async ({ page }) => {
   const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
   await saved.tap()

@@ -93,6 +93,11 @@ Record the commit, iOS version, browser, date and outcome. Keep the result separ
 2. Type Camera with the keyboard open. Tap the arrow, open the mirrorless kit, then open the time picker. Swipe right from near the left edge once for details and once more for results. The selected camera, search and scroll position should remain. Repeat using the visible buttons.
 3. Reopen the camera. A short pull should settle back. Pull down on the photo or title at the top to close. Scroll the panel and try the grip. Verify ordinary scrolling, the slider and a cancelled swipe independently. Repeat from the Home Screen icon.
 4. Tap the heart in the header to open **Saved equipment**. Swipe right from the left edge over the list, even if it is empty. Check that you return to the same search, filters and scroll position. Repeat with a saved item open. The first swipe should return to Saved and the second to the catalogue. Try the Back arrow beside the heading as well.
+5. From the homepage open **Menu → Workshop info** and tap **×** once. The homepage should reappear immediately. Repeat from Saved with **How it works** and **Add to Home Screen**. Swipe right from the left edge to return to Menu, reopen the information and use **×** to get straight back to Saved.
+
+### Navigation and catalogue coverage
+
+The [browser checks](../tests/paths.spec.ts) open each header, menu, workshop and footer destination, all three featured images and every card in each category. They compare the displayed tags with the fixture, check focus on return, exercise all assistant shortcuts and follow-ups, and test cancelling, applying and resetting filters. They also delay browser history while a new panel opens. The [phone tests](../tests/phone.spec.ts) distinguish a one-step swipe from closing the entire group of panels. Run these checks with the regular browser suite.
 
 ### Checks added after the first review of [draft #65](https://github.com/SanyaBoroda4/sharekit/pull/65)
 
