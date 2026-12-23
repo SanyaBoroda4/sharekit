@@ -51,7 +51,7 @@ python -B scripts/sync_github.py --project 1 --apply --report second.json
 1. The [planner](../scripts/plan.py) checks the approved scope, task references, estimate, stories and acceptance criteria before producing issue bodies. It compares each MVP task with the frozen estimate. A dry run lists each proposed action with its task key and the issue URL when one exists.
 2. The [sync script](../scripts/sync_github.py) reads every page of open and closed issues and, when requested, project cards. It checks the owner, repository and project. It matches stable ShareKit markers and ignores unrelated issues and pull requests.
 3. The script creates parents first and passes their GitHub IDs to new child issues. Existing titles and the body between the managed markers belong to the generator. Put human notes below the end marker or in comments. The script leaves issue state, comments, labels and assignments alone.
-4. If an issue already exists but its card is missing, the script adds the issue by its content ID. It never removes cards or issues. A closed issue stays closed. A wrong parent or an ambiguous owner marker stops the sync before the first write. An outside contributor copying an existing key cannot take over the owner's ticket. When the only matching marker belongs to an outside contributor, inspect it before creating a potential duplicate.
+4. If an issue already exists but its card is missing, the script adds the issue by its content ID. It never removes cards or issues. A closed issue stays closed. A wrong parent or an ambiguous owner marker stops the sync before the first write. An outside contributor copying an existing key cannot take over the owner's ticket. When only an outside contributor's title or marker matches a key, inspect it before creating a potential duplicate.
 5. After a writing run, the script reads back the state. If a request fails, inspect a new dry run before retrying. Never assume a timeout means that nothing was created. Follow [GitHub’s rate-limit guidance](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api) before retrying.
 
 ## Boundaries
@@ -67,10 +67,23 @@ An independent AI review of [1ebcc1a](https://github.com/SanyaBoroda4/sharekit/c
 | Case | Response |
 |---|---|
 | Someone saves a note while the sync is running | Read the issue again just before updating. Stop on a change and rerun from a fresh preview. Send only the fields that changed. |
-| An unrelated issue copies a task key | Prefer the owner's marked issue. Stop if the only marked match has an unexpected author. |
+| An unrelated issue copies a task key | Prefer the owner's marked issue. Stop if the only matches have unexpected authors. |
 | The preview shows a count without the affected issues | Show each proposed change and verify the default command makes no GitHub writes. |
 | A task estimate changes while the overall total stays the same | Compare the parent, hours and confidence of each MVP task with the baseline. |
 | A task has moved to the wrong parent | A test confirms that even an earlier pending edit stays unapplied. |
 | A requirement omits linked work | Corrected 15 lists and checked all 45 product requirements against the backlog. |
 
 Keep a single writer. The final read and update are separate requests. An edit saved between them could still be overwritten. Use issue comments for notes while a sync is running.
+
+### Automated review on the draft
+
+[cubic reviewed all nine files](https://github.com/SanyaBoroda4/sharekit/pull/61#pullrequestreview-6468286392) at `d51beba`. Four regression tests reproduced its findings before the fixes.
+
+| Finding | Response and evidence |
+|---|---|
+| [A similar issue could be duplicated](https://github.com/SanyaBoroda4/sharekit/pull/61#discussion_r5023785020) | Compare outside contributors' title keys and body markers without regard to case. Tests cover a title alone and a mixed-case marker. |
+| [Two simultaneous syncs could create the same issue](https://github.com/SanyaBoroda4/sharekit/pull/61#discussion_r5023785030) | Hold an operating system lock from before the first read through verification. A second writer stops before reading. A simulated outage releases the lock. Two separate Windows processes confirmed exclusion and recovery. |
+| [Stale approved totals could pass planning](https://github.com/SanyaBoroda4/sharekit/pull/61#discussion_r5023785039) | Check calculated totals against the approved figures when rendering the estimate. A one-hour discrepancy now stops the planner. |
+| [An unknown key produced a traceback](https://github.com/SanyaBoroda4/sharekit/pull/61#discussion_r5023785077) | An unknown key such as `SK-999` now returns a short usage error with exit code 2. |
+
+Only run `--apply` from the designated maintainer account on one machine. The lock covers checkouts sharing that user's home directory. A second machine or an independent CI writer would need shared coordination before enabling writes. Previews do not acquire the writer lock.

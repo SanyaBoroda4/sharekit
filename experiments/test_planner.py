@@ -1,11 +1,13 @@
 """Offline examples for DLV-03. Only in-memory copies are changed."""
 
 import csv
+from contextlib import redirect_stderr
+from io import StringIO
 import json
 import unittest
 from unittest.mock import patch
 
-from scripts.plan import ROOT, forecast, reconcile, render
+from scripts.plan import ROOT, forecast, main, reconcile, render
 
 
 class PlannerTests(unittest.TestCase):
@@ -86,6 +88,19 @@ class PlannerTests(unittest.TestCase):
         with patch.object(type(ROOT), "read_text", side_effect=[edited, estimate]):
             with self.assertRaisesRegex(ValueError, "Planned work.*REQ-001"):
                 render(self.plan)
+
+    def test_stale_approved_total_stops_planning(self):
+        self.plan["stage3"]["approvedHours"]["total"] += 1
+        with self.assertRaisesRegex(ValueError, "approved totals"):
+            render(self.plan)
+
+    def test_invalid_show_key_uses_cli_error(self):
+        errors = StringIO()
+        with patch("sys.argv", ["plan.py", "--show", "SK-999"]), redirect_stderr(errors):
+            with self.assertRaises(SystemExit) as stopped:
+                main()
+        self.assertEqual(2, stopped.exception.code)
+        self.assertIn("Unknown ticket or epic: SK-999", errors.getvalue())
 
     def test_matching_estimate_cannot_override_frozen_confidence(self):
         task = next(t for t in self.plan["tickets"] if t["id"] == "SK-001")

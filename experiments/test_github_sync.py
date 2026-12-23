@@ -3,6 +3,8 @@ from contextlib import redirect_stdout
 from copy import deepcopy
 from io import StringIO
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -133,6 +135,32 @@ class SyncTests(unittest.TestCase):
         self.assertEqual([], self.run_sync())
         external["body"] = "A question about this ticket"
         self.assertEqual([], self.run_sync())
+
+    def test_only_external_match_stops_before_creation(self):
+        for title, body in (("[ep-01] Question", ""), ("Question", "<!-- ShareKit:sk-001 -->")):
+            with self.subTest(title=title):
+                self.s["issues"] = [{"number": 902, "title": title, "body": body,
+                                     "author": {"login": "other"}}]
+                with self.assertRaisesRegex(ValueError, "author"):
+                    sync.prepare(self.plan, self.s)
+
+    def test_second_apply_stops_before_snapshot_and_failure_releases_lock(self):
+        calls = []
+
+        def first_snapshot(_):
+            calls.append("snapshot")
+            if len(calls) == 1:
+                with self.assertRaisesRegex(RuntimeError, "already running"):
+                    sync.main()
+            raise RuntimeError("simulated outage")
+
+        with TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)), \
+                patch("sys.argv", ["sync_github.py", "--issues-only", "--apply"]), \
+                patch.object(sync, "snapshot", side_effect=first_snapshot):
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "simulated outage"):
+                    sync.main()
+        self.assertEqual(["snapshot", "snapshot"], calls)
 
     def test_unrelated_issue_ignored_and_untrusted_author_rejected(self):
         self.s["issues"].append({"id": "unrelated", "title": "Question", "body": "Test", "number": 900})

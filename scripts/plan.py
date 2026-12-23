@@ -87,6 +87,8 @@ def forecast(data):
 def forecast_markdown(data):
     stage = data["stage3"]
     result = forecast(data)
+    if stage["status"] == "approved":
+        require(result == stage["approvedHours"], "Stage 3 totals differ from approved totals")
     lines = ["| Work | Tasks | Active hours |", "|---|---:|---:|"]
     for epic in data["epics"]:
         if epic["scope"] == "MVP":
@@ -176,7 +178,9 @@ def main():
         print(forecast_markdown(data))
         return
     records=render(data)
-    if args.show:
+    if args.show is not None:
+        if args.show not in records:
+            p.error(f"Unknown ticket or epic: {args.show}")
         print(records[args.show]["title"],records[args.show]["body"],sep="\n\n")
     elif args.json:
         print(json.dumps(records,ensure_ascii=True,indent=2))

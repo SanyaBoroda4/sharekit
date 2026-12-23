@@ -1,6 +1,7 @@
 """Sync the approved ShareKit backlog using gh. Read-only unless --apply is present."""
 import argparse
 from collections import Counter
+from contextlib import contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -10,13 +11,14 @@ import sys
 import time
 
 if __package__:
-    from .plan import ROOT, forecast, render, require
+    from .plan import ROOT, render, require
 else:
-    from plan import ROOT, forecast, render, require
+    from plan import ROOT, render, require
 
 OWNER, NAME = "SanyaBoroda4", "sharekit"
 REPO = f"{OWNER}/{NAME}"
 MARKER = re.compile(r"<!-- sharekit:(EP-\d{2}|SK-\d{3}) -->")
+EXTERNAL_MARKER = re.compile(r"<!--\s*sharekit:\s*(EP-\d{2}|SK-\d{3})\s*-->", re.IGNORECASE)
 TITLE = re.compile(r"^\[(EP-\d{2}|SK-\d{3})\]", re.IGNORECASE)
 BEGIN, END = "<!-- managed:start -->", "<!-- managed:end -->"
 ISSUES = """
@@ -133,17 +135,18 @@ def prepare(backlog, state):
     """Check the complete plan before the first write. Ignore unrelated issues."""
     require(backlog["stage1"]["status"] == backlog["stage3"]["status"] == "approved",
             "Approval missing")
-    require(forecast(backlog) == backlog["stage3"]["approvedHours"], "Unexpected forecast")
     wanted = render(backlog)
     existing = {}
     external = set()
     for issue in state["issues"]:
         body = issue["body"] or ""
         title = TITLE.match(issue["title"])
-        markers = MARKER.findall(body)
         if (issue.get("author") or {}).get("login") != OWNER:
-            external.update(markers)
+            if title:
+                external.add(title[1].upper())
+            external.update(key.upper() for key in EXTERNAL_MARKER.findall(body))
             continue
+        markers = MARKER.findall(body)
         if not markers and not title and "<!-- sharekit:" not in body.lower():
             continue
         ref = f"issue #{issue['number']}"
@@ -158,7 +161,7 @@ def prepare(backlog, state):
     # A public lookalike must never displace a known issue. If the only match
     # is external, require a human check before creating a possible duplicate.
     uncertain = (external & wanted.keys()) - existing.keys()
-    require(not uncertain, f"Unexpected author on the only match for {sorted(uncertain)}")
+    require(not uncertain, f"Unexpected author and no owner match for {sorted(uncertain)}")
     parents = {t["id"]: t["epic"] for t in backlog["tickets"]}
     changes = []
     for key, fields in wanted.items():
@@ -207,6 +210,26 @@ def apply(state, existing, changes, call=graphql, pause=time.sleep):
             print(action, key, existing[key]["url"], flush=True)
 
 
+@contextmanager
+def writer_lock():
+    """One local maintainer, across all checkouts. The OS releases the lock on exit."""
+    folder = Path.home() / ".cache" / "sharekit"
+    folder.mkdir(parents=True, exist_ok=True)
+    # Leave the file in place so every process locks the same file.
+    with (folder / "github-sync.lock").open("a+b") as handle:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError("Cannot lock the sync. Check whether another apply is already running.") from exc
+        yield
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     board = parser.add_mutually_exclusive_group(required=True)
@@ -215,8 +238,13 @@ def main():
     parser.add_argument("--apply", action="store_true", help=f"Write the listed changes to {REPO}")
     parser.add_argument("--report", type=Path, help="Write a new JSON receipt without issue text")
     args = parser.parse_args()
-    if args.report and args.report.exists():
-        parser.error("Use a new filename for each receipt")
+    with writer_lock() if args.apply else nullcontext():
+        if args.report and args.report.exists():
+            parser.error("Use a new filename for each receipt")
+        run(args)
+
+
+def run(args):
     data = json.loads((ROOT / "backlog/backlog.json").read_text(encoding="utf-8"))
     state = snapshot(args.project)
     records, changes = prepare(data, state)
