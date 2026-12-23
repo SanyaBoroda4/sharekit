@@ -49,7 +49,7 @@ import {
 import Adviser from './adviser'
 import { captureTiles, panelMotion, pulse } from './motion'
 import { nextOpening } from '../lib/window'
-import { useNavigation, type Sheet } from './navigation'
+import { useNavigation, type PanelTrigger, type Sheet } from './navigation'
 import { panelGestures } from './gesture'
 import { Matches, Recent, useRecent, Timeline, Bundle } from './discovery'
 import { useInstallation, Install } from './install'
@@ -67,7 +67,7 @@ function Panel({
   children,
 }: {
   name: string
-  trigger: HTMLButtonElement | null
+  trigger: PanelTrigger
   close: (all?: boolean) => void
   scroll: number
   draggable: boolean
@@ -80,7 +80,7 @@ function Panel({
     const prior = trigger ?? (document.activeElement as HTMLElement)
     dialog.showModal()
     dialog.querySelector<HTMLElement>('.panel')!.scrollTop = scroll
-    const transition = panelMotion(dialog, trigger)
+    const transition = panelMotion(dialog, trigger instanceof HTMLButtonElement ? trigger : null)
     const cleanup = panelGestures(dialog, close, transition.stop)
     motion.current = transition
     return () => {
@@ -309,7 +309,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   function toggle(id: Code) {
     save(saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id])
   }
-  function open(id: Code, trigger: HTMLButtonElement | null) {
+  function open(id: Code, trigger: PanelTrigger) {
     suggest(false)
     search.current?.blur()
     remember(id)
@@ -497,7 +497,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                     }
                     if (e.key === 'Enter' && showMatches && quick[highlight]) {
                       e.preventDefault()
-                      open(quick[highlight], null)
+                      open(quick[highlight], e.currentTarget)
                     }
                   }}
                   onChange={(e) => {

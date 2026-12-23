@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Code } from '../lib/catalogue'
 
 export type Sheet = 'help' | 'time' | 'filters' | 'ai' | 'menu' | 'details' | 'hours' | 'install'
+export type PanelTrigger = HTMLButtonElement | HTMLInputElement | null
 type Frame = {
   name: Sheet
   item?: Code
-  trigger: HTMLButtonElement | null
+  trigger: PanelTrigger
   scroll: number
 }
 
@@ -20,10 +21,13 @@ export function useNavigation() {
   // dismissals to the lowest requested depth before pushing any new panels.
   const returningTo = useRef<number | null>(null)
   function push(level: number) {
-    history.pushState({ sharekit: { session: session.current, depth: level } }, '')
+    // The first interaction can happen before effects run during hydration.
+    session.current ||= crypto.randomUUID?.() ?? String(performance.now())
+    // Keep the router's page state even before its history wrapper is installed.
+    // Otherwise Forward can reload the whole page and discard the panel stack.
+    history.pushState({ ...history.state, sharekit: { session: session.current, depth: level } }, '')
   }
   useEffect(() => {
-    session.current = crypto.randomUUID?.() ?? String(performance.now())
     function restore(event: PopStateEvent) {
       const entry = event.state?.sharekit
       const next = entry?.session === session.current ? entry.depth : 0
@@ -56,7 +60,7 @@ export function useNavigation() {
     return () => window.removeEventListener('popstate', restore)
   }, [])
 
-  function open(name: Sheet, item?: Code, trigger: HTMLButtonElement | null = null) {
+  function open(name: Sheet, item?: Code, trigger: PanelTrigger = null) {
     const depthBefore = depth.current
     const frames = stack.current.slice(0, depthBefore)
     const parent = frames.at(-1)

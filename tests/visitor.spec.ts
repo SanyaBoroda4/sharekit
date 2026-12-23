@@ -29,10 +29,45 @@ test('live matches have photos, reflect the query and open by touch or keyboard'
   await expect(dialog.getByText('CAM-002')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('CAM-001')
   await input.fill('tripod')
   if (isMobile) await options.first().tap()
   else await options.first().click()
   await expect(dialog.getByRole('heading', { name: 'Camera tripod' })).toBeVisible()
+})
+
+test('a panel opened during startup still works with Back and Forward', async ({ page }) => {
+  // Click as the catalogue reads the initial search value, before passive effects.
+  // A click before React attaches the controls has no effect, so retry on the next read.
+  await page.addInitScript(() => {
+    const input = HTMLInputElement.prototype
+    const value = Object.getOwnPropertyDescriptor(input, 'value')!
+    Object.defineProperty(input, 'value', {
+      ...value,
+      get() {
+        const initial = value.get!.call(this)
+        if (this.type === 'search' && this.isConnected && !sessionStorage.earlyPanelOpened) {
+          const button = document.querySelector<HTMLButtonElement>(
+            'button[aria-label="Explore Mirrorless camera kit"]',
+          )
+          button?.click()
+          if (history.state?.sharekit) {
+            sessionStorage.earlyPanelOpened = 'yes'
+            Object.defineProperty(input, 'value', value)
+          }
+        }
+        return initial
+      },
+    })
+  })
+  await page.reload()
+  const camera = page.getByRole('dialog').getByRole('heading', { name: 'Mirrorless camera kit' })
+  await expect(camera).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goForward()
+  await expect(camera).toBeVisible()
 })
 
 test('Back walks through the picker and item, then restores the same results and scroll', async ({
