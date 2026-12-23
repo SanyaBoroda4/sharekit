@@ -42,17 +42,19 @@ async function swipe(
       await session.detach()
     }
   } else {
-    await page.evaluate(
+    return page.evaluate(
       ({ points, cancel, uncancelable }) => {
         const hit = document.elementFromPoint(points[0].x, points[0].y)!
+        let prevented = false
         const send = (name: string, point: { x: number; y: number }, end = false) => {
           const finger = { identifier: 1, clientX: point.x, clientY: point.y, target: hit }
           const event = new Event(name, { bubbles: true, cancelable: !uncancelable })
           Object.assign(event, { touches: end ? [] : [finger], changedTouches: [finger] })
-          hit.dispatchEvent(event)
+          if (!hit.dispatchEvent(event)) prevented = true
         }
         points.forEach((p, i) => send(i ? 'touchmove' : 'touchstart', p))
         send(cancel ? 'touchcancel' : 'touchend', points.at(-1)!, true)
+        return { prevented }
       },
       { points, cancel: options.cancel, uncancelable: options.uncancelable },
     )
@@ -137,12 +139,25 @@ test('Saved opened from home accepts an edge swipe even with an empty list', asy
 
 test('Saved leaves category scrolling alone and accepts a swipe at the footer', async ({
   page,
+  browserName,
 }) => {
   const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
   await saved.tap()
   const heading = page.getByRole('heading', { name: 'Saved equipment' })
   await expect(heading).toBeInViewport()
-  await swipe(page, page.getByRole('group', { name: 'Categories' }), 145, 2, { edge: 36 })
+  const categories = page.getByRole('group', { name: 'Categories' })
+  const start = await categories.evaluate((row) => {
+    row.scrollLeft = 240
+    return row.scrollLeft
+  })
+  expect(start).toBeGreaterThan(0)
+  const replay = await swipe(page, categories, 145, 2, { edge: 36 })
+  if (browserName === 'chromium') {
+    await expect.poll(() => categories.evaluate((row) => row.scrollLeft)).toBeLessThan(start)
+  } else {
+    // Synthetic WebKit events cannot scroll, but ShareKit must let them through.
+    expect(replay?.prevented).toBe(false)
+  }
   await expect(heading).toBeVisible()
   const footer = page.getByRole('contentinfo')
   await footer.scrollIntoViewIfNeeded()

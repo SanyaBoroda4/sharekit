@@ -1,8 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { keys, type Code } from '../lib/catalogue'
 
-// Read through storage on every edit so a background tab never applies an
-// action to an old render. Keep an in-memory list if storage is unavailable.
+const savedKey = 'sharekit.saved.v1'
+const savedPrefix = 'sharekit.saved.v2.'
+
+function readList(key: string, limit: number) {
+  const raw = localStorage.getItem(key)
+  let ids: unknown
+  try {
+    ids = JSON.parse(raw ?? '[]')
+  } catch {
+    ids = []
+  }
+  const valid = Array.isArray(ids) ? ids.filter((id): id is Code => keys.includes(id)) : []
+  return [...new Set(valid)].slice(0, limit)
+}
+
+// Refresh from storage on every edit. Keep an in-memory list if storage is unavailable.
 function useDeviceList(key: string, limit: number) {
   const [items, show] = useState<Code[]>([])
   const memory = useRef<Code[]>([])
@@ -11,16 +25,26 @@ function useDeviceList(key: string, limit: number) {
   const read = useCallback(() => {
     if (unavailable.current) return memory.current
     try {
-      const ids: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-      if (!Array.isArray(ids)) return []
-      return [...new Set(ids.filter((id): id is Code => keys.includes(id)))].slice(0, limit)
+      const ids = readList(key, limit)
+      if (key !== savedKey) return ids
+      // Existing bookmarks remain readable. Each new choice overrides just
+      // one entry, including an explicit removal from the original list.
+      return keys.filter((id) => {
+        const choice = localStorage.getItem(savedPrefix + id)
+        return choice === null ? ids.includes(id) : choice === '1'
+      })
     } catch {
       return memory.current
     }
   }, [key, limit])
   useEffect(() => {
     function sync(event?: StorageEvent) {
-      if (event?.key && event.key !== key) return
+      if (
+        event?.key &&
+        event.key !== key &&
+        !(key === savedKey && event.key.startsWith(savedPrefix))
+      )
+        return
       memory.current = read()
       show(memory.current)
     }
@@ -33,13 +57,18 @@ function useDeviceList(key: string, limit: number) {
       window.removeEventListener('pageshow', resume)
     }
   }, [key, read])
-  function change(edit: ((current: Code[]) => Code[]) | null) {
+  function change(edit: ((current: Code[]) => Code[]) | null, touched?: Code[]) {
     function commit() {
       const next = edit ? [...new Set(edit(read()))].slice(0, limit) : []
       memory.current = next
       show(next)
       try {
-        if (next.length) localStorage.setItem(key, JSON.stringify(next))
+        // A tab can acquire the lock before it sees another tab's storage
+        // update. Never replace unrelated bookmarks with a stale snapshot.
+        if (touched) {
+          for (const id of touched)
+            localStorage.setItem(savedPrefix + id, next.includes(id) ? '1' : '0')
+        } else if (next.length) localStorage.setItem(key, JSON.stringify(next))
         else localStorage.removeItem(key)
         unavailable.current = false
       } catch {
@@ -63,9 +92,9 @@ export function useRecent() {
 }
 
 export function useSaved() {
-  const { items: saved, change } = useDeviceList('sharekit.saved.v1', keys.length)
-  const save = (items: Code[]) => change((ids) => [...ids, ...items])
+  const { items: saved, change } = useDeviceList(savedKey, keys.length)
+  const save = (items: Code[]) => change((ids) => [...ids, ...items], items)
   const toggle = (id: Code) =>
-    change((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+    saved.includes(id) ? change((ids) => ids.filter((x) => x !== id), [id]) : save([id])
   return { saved, save, toggle }
 }

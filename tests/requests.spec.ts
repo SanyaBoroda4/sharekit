@@ -145,6 +145,38 @@ test('a saved item edit waits for another tab to finish its write', async ({ pag
   }
   await expect(page.getByRole('button', { name: 'Saved equipment, 2' })).toBeVisible()
   await expect(second.getByRole('button', { name: 'Saved equipment, 2' })).toBeVisible()
+  await second.getByRole('button', { name: 'Unsave Mirrorless camera kit' }).click()
+  await expect(page.getByRole('button', { name: 'Saved equipment, 1' })).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole('button', { name: 'Save Mirrorless camera kit', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unsave Cordless drill kit' })).toBeVisible()
+})
+
+test('a stale tab saving a drill cannot replace a camera saved elsewhere', async ({
+  page,
+  context,
+}) => {
+  const second = await context.newPage()
+  await openPage(second)
+  // WebKit can grant the write lock before it delivers the other tab's
+  // storage update. Hold the second tab at its original empty view until reload.
+  await second.evaluate(() => {
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      return key.startsWith('sharekit.saved.') ? null : read.call(this, key)
+    }
+  })
+  await page.getByRole('button', { name: 'Save Mirrorless camera kit', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Unsave Mirrorless camera kit' })).toBeVisible()
+  await second.getByRole('button', { name: 'Save Cordless drill kit', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Unsave Cordless drill kit' })).toBeVisible()
+  await second.reload()
+  for (const tab of [page, second]) {
+    await expect(tab.getByRole('button', { name: 'Unsave Cordless drill kit' })).toBeVisible()
+    await expect(tab.getByRole('button', { name: 'Unsave Mirrorless camera kit' })).toBeVisible()
+  }
 })
 
 test('clearing recent history persists before a reload can cancel a queued write', async ({
