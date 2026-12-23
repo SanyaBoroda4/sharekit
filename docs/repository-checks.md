@@ -87,9 +87,11 @@ The [second round of fixes](https://github.com/SanyaBoroda4/sharekit/commit/60c7
 For each release check, use the Preview deployment linked to the draft's current commit. Compare its Git revision with the head of the pull request. A successful build alone cannot confirm the right version is on the phone.
 
 1. Open that preview in Safari on an iPhone. Record the device, iOS version, Git revision and date. Use fictional examples only.
-2. Search for CAM-001 on a future open date. Check that 10–11 am is booked and noon–1 pm is available. Try typing while the page is still loading.
+2. With the phone keyboard open, type “Camera”. Check that the orange arrow is clear of any floating menu. Tap it once. The keyboard should close and the four results should come into view. Repeat using the keyboard's search key. Then search for CAM-001 on a future open date. Check that 10–11 am is booked and noon–1 pm is available. Try typing while the page is still loading.
 3. Open VAN-001 and choose the next opening. Check that it covers 9 am to 6 pm and both borrowing conditions are readable without sideways scrolling. Check VID-003 shows an outstanding return.
 4. Repeat both guided searches above. Check that tapping in the question field gives one rounded focus indicator. Verify the [other workshop examples](homepage-design.md#northfield-community-makerspace-sample-inventory) as needed.
+
+An iPhone test showed a floating menu next to the arrow. This draft uses [Vercel's branch setting](https://vercel.com/docs/vercel-toolbar/managing-toolbar) to turn off the review toolbar for new previews. Earlier deployment URLs retain their original settings. The [browser test](../tests/home.spec.ts) checks both ways to submit, the size of the phone buttons and focus on the results. It cannot reproduce the real iOS keyboard or a hosted toolbar.
 
 Keep phone results separate from browser simulations. The visitor preview has no database. A release with persistent data still needs evidence of separate environments, migration and rollback.
 

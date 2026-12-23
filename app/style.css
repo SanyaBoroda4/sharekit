@@ -1098,7 +1098,6 @@ dialog::backdrop {
   }
   .intro input {
     font-size: 16px;
-    height: 40px;
   }
   .intro input::placeholder {
     font-size: 14px;
@@ -1106,9 +1105,9 @@ dialog::backdrop {
   .intro form > svg {
     width: 19px;
   }
-  .intro button.submit {
-    width: 41px;
-    height: 41px;
+  .intro form .icon {
+    width: 44px;
+    height: 44px;
   }
   .hint {
     font-size: 13px;

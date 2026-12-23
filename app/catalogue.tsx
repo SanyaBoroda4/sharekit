@@ -411,12 +411,16 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 role="search"
                 onSubmit={(e) => {
                   e.preventDefault()
+                  // Let the phone dismiss its keyboard before scrolling to the results.
+                  search.current?.blur()
                   jump()
                 }}
               >
                 <Search size={23} aria-hidden="true" />
                 <input
                   type="search"
+                  enterKeyHint="search"
+                  autoComplete="off"
                   ref={search}
                   aria-label="Search equipment"
                   placeholder="Search tools, equipment or asset ID"

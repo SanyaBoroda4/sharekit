@@ -27,6 +27,45 @@ test('search and Ask AI have one rounded focus ring and keep keyboard focus visi
   }
 })
 
+test('Camera search works by tapping the arrow or using the keyboard search key', async ({
+  page,
+  isMobile,
+}) => {
+  const input = page.getByRole('searchbox')
+  const arrow = page.getByRole('button', { name: 'See search results' })
+  const clear = page.getByRole('button', { name: 'Clear search' })
+  const catalogue = page.getByRole('region', { name: 'Equipment catalogue' })
+  await expect(arrow).toBeEnabled()
+  await input.fill('Camera')
+  if (isMobile) {
+    for (const button of [arrow, clear]) {
+      const box = await button.boundingBox()
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    }
+    await arrow.tap()
+  } else {
+    await arrow.click()
+  }
+  await expect(catalogue).toBeFocused()
+  await expect(catalogue.getByRole('heading', { name: 'Search results' })).toBeInViewport()
+  await expect(
+    catalogue.getByRole('button', { name: 'Mirrorless camera kit', exact: true }),
+  ).toBeVisible()
+  await expect(input).toHaveValue('Camera')
+
+  if (isMobile) await clear.tap()
+  else await clear.click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('')
+  await expect(input).toHaveAttribute('enterkeyhint', 'search')
+  await input.fill('CAM-001')
+  await input.press('Enter')
+  await expect(catalogue).toBeFocused()
+  await expect(catalogue.getByRole('heading', { name: 'Search results' })).toBeInViewport()
+  await expect(catalogue.getByRole('article')).toHaveCount(1)
+})
+
 test('the skip link visibly focuses the catalogue heading', async ({ page }) => {
   await page.getByRole('link', { name: 'Skip to equipment' }).press('Enter')
   const catalogue = page.getByRole('region', { name: 'Equipment catalogue' })
