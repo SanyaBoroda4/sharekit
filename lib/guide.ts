@@ -57,14 +57,14 @@ export function guide(input: string, ranked: Match[]): Advice {
     }
   if (
     /\b(seam|hem|zipper|jeans|pants|trousers)\b/.test(q) &&
-    /tear|torn|sew|repair|mend|shorten|fix/.test(q)
+    /tear|torn|\brip(?:s|ped|ping)?\b|sew|repair|mend|shorten|fix/.test(q)
   )
     return {
       items: ['SEW'],
       message:
         'The portable machine can mend a seam or turn up a hem. Bring matching thread and a scrap of the fabric to test.',
     }
-  if (/\b(move|haul|transport)\b/.test(q) && /furniture|sofa|bookcase|bulky/.test(q))
+  if (/\b(mov(?:e|ing)|(?:haul|transport)(?:ing)?)\b/.test(q) && /furniture|sofa|bookcase|bulky/.test(q))
     return {
       items: ['VAN'],
       message:

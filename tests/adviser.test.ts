@@ -23,6 +23,13 @@ test('guided search asks about the camera for US and UK jewelry spellings', () =
 test('the hosted guide handles everyday projects without a model', () => {
   assert.deepEqual(guide('I need to fix a torn seam in my pants', []).items, ['SEW'])
   assert.deepEqual(guide('Can I move a bookcase?', []).items, ['VAN'])
+  assert.deepEqual(guide('My jeans ripped', []).items, ['SEW'])
+  assert.deepEqual(guide('A rip in my pants', []).items, ['SEW'])
+  for (const goal of ['moving bulky furniture', 'hauling a sofa', 'transporting a bookcase']) {
+    const answer = guide(goal, [])
+    assert.deepEqual(answer.items, ['VAN'])
+    assert.match(answer.message, /training.*licence/i)
+  }
 })
 
 test('a light tent and phone stand available at different times are not a kit', () => {
