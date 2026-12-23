@@ -52,6 +52,18 @@ The [desk fixture](../tests/fixtures/northfield.ts) assigns the same anonymous s
 - **If AI is unavailable.** The interface labels guided search. A missing model, busy server, timeout or failed request leaves the catalogue usable. The local demonstration runs on one computer. Public around-the-clock access, hosted Gemma evaluation, real availability and full conversational coverage remain separate work.
 - **Traceability.** Local test page for [SK-008 / #17](https://github.com/SanyaBoroda4/sharekit/issues/17). It explores parts of [REQ-002, REQ-003, REQ-020 and REQ-032](requirements.md). A Vercel preview, environment isolation and downstream acceptance still need their own evidence. This page closes no ticket.
 
+## Try the visitor features · REQ-003, REQ-020 and REQ-032
+
+Use fictional examples. The following are visitor design choices for the preview. The [browser checks](../tests/visitor.spec.ts) cover the controls and [kit checks](../tests/kit.test.ts) cover the shared time.
+
+1. Type Camera. Up to three photo suggestions show availability for the selected time. Use the arrow keys and Enter to open a suggestion, or submit without highlighting one to see all results. Escape dismisses suggestions and keeps the text.
+2. From results, open an item and its date picker. Go back one step at a time using the browser or a left-edge swipe. Check the search, filters, time, scroll position and focus. Try Forward. The page keeps panel details in memory for this visit. It does not add typed searches to the address.
+3. Pull the handle down on a phone to dismiss equipment details. A short pull should settle back. Slide the categories horizontally and scroll long descriptions normally. Close and Escape remain available. Repeat with reduced motion enabled.
+4. Look up CAM-001 for a future open day from 10 am to noon. Slide the start time to 11 am, then noon. The two-hour duration stays fixed. Only the noon start clears that camera's booking. Daily loans keep the full-day selector.
+5. With CAM-001 available, look for a tripod and LED panels. [Curated kits](../lib/kit.ts) use one available physical tag per type for the whole interval. Save kit adds the equipment types to favorites. It creates no reservation and cannot establish eligibility.
+6. Reopen the empty search field to see up to three recently viewed types. The full row below the catalogue keeps up to six unique equipment types in this browser. Clear history leaves favorites intact.
+7. Open the menu or footer to find Add to Home Screen. In [Safari on iPhone](https://support.apple.com/guide/iphone/iphea86e5236/ios), use Share, Add to Home Screen and Open as Web App if available. Test the installed icon on a real device. The preview may require Vercel sign-in. The app uses the network and does not cache an offline copy of availability.
+
 ## Try the transitions · REQ-020
 
 Open the mirrorless camera from its picture in the grid. The picture moves into the detail panel in 280 ms. Close it to see the 155 ms return. Try pressing Escape during the opening and type a new search immediately. The close action should restore focus without waiting for the animation. Switch categories quickly, save an item and try Ask AI. Then repeat with reduced motion enabled on the device. Search should always respond as you type.

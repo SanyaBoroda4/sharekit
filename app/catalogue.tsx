@@ -27,6 +27,7 @@ import {
   ArrowUpRight,
   Menu,
   Heart,
+  SquarePlus,
 } from 'lucide-react'
 import {
   keys,
@@ -48,21 +49,28 @@ import {
 import Adviser from './adviser'
 import { captureTiles, panelMotion, pulse } from './motion'
 import { nextOpening } from '../lib/window'
+import { useNavigation, type Sheet } from './navigation'
+import { panelGestures } from './gesture'
+import { Matches, Recent, useRecent, Timeline, Bundle } from './discovery'
+import { useInstallation, Install } from './install'
 
 const icons = [Drill, Camera, Box, Scissors, AudioLines, Laptop, Hammer, Truck]
-type Sheet = 'help' | 'time' | 'filters' | 'ai' | 'menu' | 'details' | 'hours'
 type Filters = { only: boolean; sort: 'featured' | 'az' | 'available' }
 const defaults: Filters = { only: false, sort: 'featured' }
 
 function Panel({
   name,
   trigger,
+  scroll,
+  draggable,
   close,
   children,
 }: {
   name: string
   trigger: HTMLButtonElement | null
-  close: () => void
+  close: (all?: boolean) => void
+  scroll: number
+  draggable: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -71,16 +79,19 @@ function Panel({
     const dialog = ref.current!
     const prior = trigger ?? (document.activeElement as HTMLElement)
     dialog.showModal()
+    dialog.querySelector<HTMLElement>('.panel')!.scrollTop = scroll
     const transition = panelMotion(dialog, trigger)
+    const cleanup = panelGestures(dialog, close, transition.stop)
     motion.current = transition
     return () => {
+      cleanup()
       transition.stop()
       dialog.close()
       prior?.focus({ preventScroll: true })
     }
-  }, [trigger])
-  function dismiss() {
-    motion.current?.dismiss(close)
+  }, [trigger, scroll, close])
+  function dismiss(all = false) {
+    motion.current?.dismiss(() => close(all))
   }
   return (
     <dialog
@@ -91,16 +102,21 @@ function Panel({
         dismiss()
       }}
       onClick={(e) => {
-        if (e.target === ref.current || (e.target as Element).closest('[data-dismiss]')) dismiss()
+        if (e.target === ref.current) dismiss()
+        else if ((e.target as Element).closest('[data-dismiss]')) dismiss(true)
       }}
     >
       <div className="shade" aria-hidden="true" />
-      <section className="panel">
-        <button className="close icon" aria-label="Close panel" onClick={dismiss}>
-          <X />
-        </button>
+      <section className={'panel' + (draggable ? ' detailPanel' : '')}>
+        <div className="panelTop">
+          {draggable && <div className="grip" aria-hidden="true" />}
+          <button className="close icon" aria-label="Close panel" onClick={() => dismiss()}>
+            <X />
+          </button>
+        </div>
         {children}
       </section>
+      <div className="backEdge" aria-hidden="true" />
     </dialog>
   )
 }
@@ -232,6 +248,7 @@ function FilterPanel({ value, onChange }: { value: Filters; onChange: (f: Filter
   )
 }
 const panelNames: Record<Sheet, string> = {
+  install: 'Add to Home Screen',
   time: 'Check availability',
   filters: 'Filters',
   help: 'How it works',
@@ -249,15 +266,20 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   const [saved, setSaved] = useState<Code[]>([])
   const [savedOnly, showSaved] = useState(false)
   const [slot, setSlot] = useState(() => defaultSlot(days))
-  const [panel, setPanel] = useState<Sheet | null>(null)
-  const [timeOrigin, returnTo] = useState<'details' | null>(null)
-  const [item, setItem] = useState<Code>('DRL')
-  const [origin, setOrigin] = useState<HTMLButtonElement | null>(null)
-  const [back, setBack] = useState<Sheet | null>(null)
+  const navStack = useNavigation()
+  const { current, previous, close } = navStack
+  const panel = current?.name
+  const item = current?.item ?? previous?.item ?? 'DRL'
+  const fromAdviser = previous?.name === 'ai'
+  const { recent, remember } = useRecent()
+  const installation = useInstallation()
+  const [suggesting, suggest] = useState(false)
+  const [highlight, highlightMatch] = useState(-1)
   const [limit, setLimit] = useState(12)
   const [conversation, setConversation] = useState<import('./adviser').Turn[]>([])
   const search = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLElement>(null)
+  const jumpAfterClose = useRef(false)
   const catBar = useRef<HTMLDivElement>(null)
   const rearrange = useRef<ReturnType<typeof captureTiles>>(undefined)
   useLayoutEffect(() => {
@@ -278,40 +300,53 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
         queueMicrotask(() => setSaved(keys.filter((k) => prev.includes(k))))
     } catch {}
   }, [])
-  function toggle(id: Code) {
-    const next = saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id]
+  function save(next: Code[]) {
     setSaved(next)
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
     } catch {}
   }
-  function open(id: Code, trigger: HTMLButtonElement | null) {
-    setItem(id)
-    setOrigin(trigger)
-    setBack(trigger ? null : 'ai')
-    setPanel('details')
+  function toggle(id: Code) {
+    save(saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id])
   }
-  function jump() {
+  function open(id: Code, trigger: HTMLButtonElement | null) {
+    suggest(false)
+    search.current?.blur()
+    remember(id)
+    navStack.open('details', id, trigger)
+  }
+  function showResults() {
     requestAnimationFrame(() => {
       results.current?.scrollIntoView({ block: 'start' })
       results.current?.focus({ preventScroll: true })
     })
   }
+  function jump() {
+    if (panel) jumpAfterClose.current = true
+    else showResults()
+  }
+  useLayoutEffect(() => {
+    if (!panel && jumpAfterClose.current) {
+      jumpAfterClose.current = false
+      showResults()
+    }
+  }, [panel])
   function reset(only = false) {
     setQuery('')
     setGroup('')
     setFilters(defaults)
     setLimit(12)
     showSaved(only)
-    setPanel(null)
+    suggest(false)
+    close(true)
     catBar.current?.scrollTo({ left: 0 })
   }
   function dateChange(s: Slot) {
     setSlot(s)
-    setPanel(timeOrigin)
+    close()
   }
   const tags = (id: Code) => matchCodes(id, query)
-  const shownUnits = !back && tags(item).length ? tags(item) : gear[item].codes
+  const shownUnits = !fromAdviser && tags(item).length ? tags(item) : gear[item].codes
   const opening = panel === 'details' ? nextOpening(shownUnits, days, slot) : null
   const count = (id: Code) => tags(id).filter((u) => free(u, slot, days)).length
   const matches = findGear(query).filter(
@@ -322,6 +357,9 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   )
   if (filters.sort === 'az') matches.sort((a, b) => gear[a].name.localeCompare(gear[b].name))
   if (filters.sort === 'available') matches.sort((a, b) => count(b) - count(a))
+  const showRecent = !query.trim()
+  const quick = (showRecent ? recent : matches).slice(0, 3)
+  const showMatches = suggesting && (!showRecent || quick.length > 0) && !panel
   const stamp = days[slot.day].label + ' · ' + hour(slot.start) + ' – ' + hour(slot.end)
   const selected = gear[item]
   const detailStamp = selected.daily ? days[slot.day].label + ' · 9 am – 6 pm' : stamp
@@ -337,8 +375,8 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
       >
         Equipment
       </button>
-      <button onClick={() => setPanel('help')}>How it works</button>
-      <button onClick={() => setPanel('hours')}>Workshop info</button>
+      <button onClick={() => navStack.open('help')}>How it works</button>
+      <button onClick={() => navStack.open('hours')}>Workshop info</button>
     </>
   )
   const fave = (id: Code, detail = false) => (
@@ -385,11 +423,11 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               <span>Saved</span>
               {saved.length > 0 && <b>{saved.length}</b>}
             </button>
-            <button className="aiButton" onClick={() => setPanel('ai')}>
+            <button className="aiButton" onClick={() => navStack.open('ai')}>
               <Sparkles size={18} />
               <span>Ask AI</span>
             </button>
-            <button className="icon mobile" aria-label="Menu" onClick={() => setPanel('menu')}>
+            <button className="icon mobile" aria-label="Menu" onClick={() => navStack.open('menu')}>
               <Menu />
             </button>
           </div>
@@ -399,7 +437,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
         <section className="hero">
           <div className="wrap banner">
             <div className="intro">
-              <button className="place" onClick={() => setPanel('hours')}>
+              <button className="place" onClick={() => navStack.open('hours')}>
                 <MapPin size={16} /> Northfield Workshop
               </button>
               <h1>
@@ -411,8 +449,12 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 role="search"
                 onSubmit={(e) => {
                   e.preventDefault()
+                  suggest(false)
                   // Let the phone dismiss its keyboard before scrolling to the results.
                   search.current?.blur()
+                  // Back returns to the field, without recording any typed text in the URL.
+                  if (!history.state?.sharekitResults)
+                    history.pushState({ sharekitResults: true }, '')
                   jump()
                 }}
               >
@@ -423,10 +465,45 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                   autoComplete="off"
                   ref={search}
                   aria-label="Search equipment"
+                  aria-autocomplete="list"
+                  aria-controls={showMatches ? 'quick-matches' : undefined}
+                  aria-activedescendant={
+                    showMatches && quick[highlight] ? 'match-' + quick[highlight] : undefined
+                  }
                   placeholder="Search tools, equipment or asset ID"
                   value={query}
+                  onFocus={() => {
+                    highlightMatch(-1)
+                    suggest(true)
+                  }}
+                  onBlur={() => suggest(false)}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return
+                    if (e.key === 'Escape' && showMatches) {
+                      e.preventDefault()
+                      suggest(false)
+                      highlightMatch(-1)
+                    }
+                    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && quick.length) {
+                      e.preventDefault()
+                      suggest(true)
+                      const next =
+                        e.key === 'ArrowDown'
+                          ? highlight + 1
+                          : highlight < 0
+                            ? quick.length - 1
+                            : highlight - 1
+                      highlightMatch((next + quick.length) % quick.length)
+                    }
+                    if (e.key === 'Enter' && showMatches && quick[highlight]) {
+                      e.preventDefault()
+                      open(quick[highlight], null)
+                    }
+                  }}
                   onChange={(e) => {
                     setQuery(e.target.value)
+                    suggest(true)
+                    highlightMatch(-1)
                     setLimit(12)
                     showSaved(false)
                   }}
@@ -438,6 +515,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                     aria-label="Clear search"
                     onClick={() => {
                       setQuery('')
+                      suggest(false)
                       search.current?.focus()
                     }}
                   >
@@ -453,9 +531,19 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                   <ArrowRight size={23} />
                 </button>
               </form>
+              {showMatches && (
+                <Matches
+                  items={quick}
+                  recent={showRecent}
+                  count={count}
+                  stamp={stamp}
+                  active={highlight}
+                  choose={(id) => open(id, null)}
+                />
+              )}
               <div className="hint">
                 Not sure what you need?{' '}
-                <button onClick={() => setPanel('ai')}>
+                <button onClick={() => navStack.open('ai')}>
                   Describe your project <ArrowUpRight size={15} />
                 </button>
               </div>
@@ -501,13 +589,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               </span>
             </div>
             <div className="controls">
-              <button
-                className="secondary"
-                onClick={() => {
-                  returnTo(null)
-                  setPanel('time')
-                }}
-              >
+              <button className="secondary" onClick={() => navStack.open('time')}>
                 <CalendarDays size={17} />
                 {stamp}
                 <ChevronDown size={15} />
@@ -516,7 +598,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 className={
                   'secondary ' + (filters.only || filters.sort !== 'featured' ? 'filtered' : '')
                 }
-                onClick={() => setPanel('filters')}
+                onClick={() => navStack.open('filters')}
               >
                 <SlidersHorizontal size={17} />
                 Filters{(filters.only || filters.sort !== 'featured') && ' •'}
@@ -614,27 +696,41 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
             </div>
           )}
         </section>
+        <Recent items={recent} clear={() => remember()} open={open} />
       </main>
       <footer>
         <div className="wrap">
           <strong>ShareKit</strong>
           <span>Northfield Community Makerspace · Demo catalogue · Sample availability</span>
-          <button onClick={() => setPanel('help')}>
+          {!installation.standalone && (
+            <button onClick={() => navStack.open('install')}>
+              <SquarePlus size={16} /> Add to Home Screen
+            </button>
+          )}
+          <button onClick={() => navStack.open('help')}>
             How it works <ArrowUpRight size={15} />
           </button>
         </div>
       </footer>
-      {panel && (
+      {panel && current && (
         <Panel
           key={panel}
           name={panelNames[panel]}
-          trigger={panel === 'details' ? origin : null}
-          close={() => setPanel(panel === 'time' ? timeOrigin : null)}
+          trigger={current.trigger}
+          scroll={current.scroll}
+          draggable={panel === 'details'}
+          close={close}
         >
+          {panel === 'install' && <Install prompt={installation.prompt} />}
           {panel === 'menu' && (
             <div className="menu">
               <h2>ShareKit</h2>
               {nav}
+              {!installation.standalone && (
+                <button onClick={() => navStack.open('install')}>
+                  <SquarePlus size={17} /> Add to Home Screen
+                </button>
+              )}
             </div>
           )}
           {panel === 'filters' && (
@@ -644,7 +740,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 beforeFilter()
                 setFilters(f)
                 setLimit(12)
-                setPanel(null)
+                close()
               }}
             />
           )}
@@ -652,7 +748,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
             <TimePicker
               days={days}
               value={slot}
-              daily={timeOrigin === 'details' && selected.daily}
+              daily={previous?.name === 'details' && selected.daily}
               onChange={dateChange}
             />
           )}
@@ -669,8 +765,8 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
           )}
           {panel === 'details' && (
             <>
-              {back && (
-                <button className="link" onClick={() => setPanel(back)}>
+              {fromAdviser && (
+                <button className="link" onClick={() => close()}>
                   <ArrowLeft size={17} /> Suggestions
                 </button>
               )}
@@ -692,20 +788,24 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 </span>
               </div>
               {selected.training && <p className="training">{selected.training}</p>}
-              <button
-                className="secondary full"
-                onClick={() => {
-                  setOrigin(null)
-                  returnTo('details')
-                  setPanel('time')
-                }}
-              >
+              <button className="secondary full" onClick={() => navStack.open('time')}>
                 <CalendarDays size={18} />
                 <span key={detailStamp} className="timeStamp">
                   {detailStamp}
                 </span>
                 <ChevronDown size={16} />
               </button>
+              {!selected.daily && (
+                <Timeline units={shownUnits} days={days} slot={slot} change={setSlot} />
+              )}
+              <Bundle
+                item={item}
+                units={shownUnits}
+                days={days}
+                slot={slot}
+                saved={saved}
+                save={(ids) => save([...new Set([...saved, ...ids])])}
+              />
               <div className="stock">
                 {shownUnits.map((code) => (
                   <div key={code}>
@@ -776,7 +876,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               <button
                 className="primary full"
                 onClick={() => {
-                  setPanel(null)
+                  close(true)
                   jump()
                 }}
               >

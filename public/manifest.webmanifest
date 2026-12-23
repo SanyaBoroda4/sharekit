@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "ShareKit — Northfield Workshop",
+  "short_name": "ShareKit",
+  "description": "Find equipment and check sample availability at Northfield Workshop.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/sharekit-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/sharekit-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/sharekit-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
