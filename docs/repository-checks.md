@@ -92,6 +92,7 @@ Record the commit, iOS version, browser, date and outcome. Keep the result separ
 1. From a messaging app, choose **Open in Safari**. Sign in to Vercel if needed. Confirm that **Northfield Workshop** appears. The **Install** control explains the steps. In [Safari’s Share menu](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios), choose **Add to Home Screen**. If it is hidden, select **Edit Actions**. Turn on **Open as Web App** if offered, then **Add**. Launch the icon. Check that ShareKit opens and record any new sign-in prompt.
 2. Type Camera with the keyboard open. Tap the arrow, open the mirrorless kit, then open the time picker. Swipe right from near the left edge once for details and once more for results. The selected camera, search and scroll position should remain. Repeat using the visible buttons.
 3. Reopen the camera. A short pull should settle back. Pull down on the photo or title at the top to close. Scroll the panel and try the grip. Verify ordinary scrolling, the slider and a cancelled swipe independently. Repeat from the Home Screen icon.
+4. Tap the heart in the header to open **Saved equipment**. Swipe right from the left edge over the list, even if it is empty. Check that you return to the same search, filters and scroll position. Repeat with a saved item open. The first swipe should return to Saved and the second to the catalogue. Try the Back arrow beside the heading as well.
 
 ### Checks added after the first review of [draft #65](https://github.com/SanyaBoroda4/sharekit/pull/65)
 

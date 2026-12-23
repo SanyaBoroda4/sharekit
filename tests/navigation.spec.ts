@@ -27,6 +27,74 @@ for (const name of ['ShareKit home', 'Skip to equipment']) {
   })
 }
 
+test('Saved uses browser Back and Forward without losing the previous catalogue', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'See search results' })).toBeEnabled()
+  const search = page.getByRole('searchbox')
+  await search.fill('Camera')
+  await search.press('Enter')
+  const category = page.getByRole('button', { name: 'Photography', exact: true })
+  await category.click()
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByLabel('Sort by').selectOption('az')
+  await page.getByRole('button', { name: 'Apply filters' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const first = page.getByRole('article').first()
+  await expect(first).toContainText('Action camera kit')
+  const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
+  await saved.scrollIntoViewIfNeeded()
+  const top = await page.evaluate(() => window.scrollY)
+  await saved.click()
+  const heading = page.getByRole('heading', { name: 'Saved equipment', exact: true })
+  await expect(heading).toBeInViewport()
+  await page.goBack()
+  await expect(search).toHaveValue('Camera')
+  await expect(category).toHaveAttribute('aria-pressed', 'true')
+  await expect(first).toContainText('Action camera kit')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(top, 0)
+  await page.goForward()
+  await expect(heading).toBeInViewport()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(search).toHaveValue('Camera')
+  await expect(first).toContainText('Action camera kit')
+  await expect(saved).toBeFocused()
+})
+
+test('Saved restores expanded results and the exact offset when opened from the keyboard', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'See search results' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Show more equipment' }).click()
+  await expect(page.getByRole('article')).toHaveCount(24)
+  const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
+  await saved.focus()
+  const position = await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight - innerHeight - 120)
+    return scrollY
+  })
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Saved equipment' })).toBeInViewport()
+  await saved.click()
+  await expect(page.getByRole('article')).toHaveCount(24)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(position, 0)
+})
+
+test('Saved can still go back after reloading with details open', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'See search results' })).toBeEnabled()
+  const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
+  await saved.click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Explore equipment' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('delayed history traversal cannot undo Browse equipment from the footer', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('contentinfo').getByRole('button', { name: 'How it works' }).click()

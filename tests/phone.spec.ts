@@ -120,6 +120,62 @@ test('a swipe in the left margin of results also goes back to the field', async 
   await expect(search).toHaveValue('Camera')
 })
 
+test('Saved opened from home accepts an edge swipe even with an empty list', async ({ page }) => {
+  const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
+  await saved.tap()
+  const empty = page.getByRole('heading', { name: 'Your saved list is empty' })
+  await expect(empty).toBeInViewport()
+  await swipe(page, empty, 155, 6, { edge: 8, cancel: true })
+  await expect(empty).toBeInViewport()
+  await swipe(page, empty, 28, 4, { edge: 8 })
+  await expect(empty).toBeInViewport()
+  await swipe(page, empty, 148, 4, { edge: 8 })
+  await expect(page.getByRole('heading', { name: 'Explore equipment' })).toBeVisible()
+  await expect(saved).toBeInViewport()
+  await expect(saved).toBeFocused()
+})
+
+test('Saved leaves category scrolling alone and accepts a swipe at the footer', async ({
+  page,
+}) => {
+  const saved = page.getByRole('button', { name: 'Saved equipment, 0' })
+  await saved.tap()
+  const heading = page.getByRole('heading', { name: 'Saved equipment' })
+  await expect(heading).toBeInViewport()
+  await swipe(page, page.getByRole('group', { name: 'Categories' }), 145, 2, { edge: 36 })
+  await expect(heading).toBeVisible()
+  const footer = page.getByRole('contentinfo')
+  await footer.scrollIntoViewIfNeeded()
+  await swipe(page, footer, 130, 5, { edge: 8 })
+  await expect(page.getByRole('heading', { name: 'Explore equipment' })).toBeVisible()
+  await expect(saved).toBeInViewport()
+})
+
+test('Saved swipes go from an item to the saved list and then back to the original search', async ({
+  page,
+}) => {
+  const search = page.getByRole('searchbox')
+  await search.fill('Camera')
+  await search.press('Enter')
+  await page.getByRole('button', { name: 'Save Mirrorless camera kit', exact: true }).tap()
+  await page.getByRole('button', { name: 'Saved equipment, 1' }).tap()
+  const heading = page.getByRole('heading', { name: 'Saved equipment', exact: true })
+  await expect(heading).toBeInViewport()
+  const card = page.getByRole('button', { name: 'Mirrorless camera kit', exact: true })
+  await card.tap()
+  const modal = page.getByRole('dialog')
+  await swipe(page, modal.locator('.panelTop'), 145, 3, { edge: 35 })
+  await expect(modal).toHaveCount(0)
+  await expect(heading).toBeInViewport()
+  await expect(card).toBeFocused()
+  await swipe(page, card, 145, 3, { edge: 36 })
+  await expect(search).toHaveValue('Camera')
+  await expect(page.getByRole('heading', { name: 'Search results' })).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(4)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.sharekitResults)).toBe(true)
+})
+
 test('a pull from the item title dismisses, short or cancelled photo pulls do not', async ({
   page,
 }) => {

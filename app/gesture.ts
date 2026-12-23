@@ -145,19 +145,24 @@ export function panelGestures(dialog: HTMLDialogElement, back: () => void, stop:
   }
 }
 
-// The browser may already have handled its own edge gesture. Only go back
-// from a results entry that ShareKit itself created, never from the home page.
-export function resultsGestures(results: HTMLElement) {
-  const inResults = () => history.state?.sharekitResults === true && !history.state?.sharekit
+// A short Saved list can leave the hero and footer on screen. Accept an
+// edge swipe there too, without taking gestures away from nested panels.
+export function resultsGestures(results: HTMLElement, saved: boolean) {
+  const canGoBack = () =>
+    !history.state?.sharekit &&
+    (saved ? Boolean(history.state?.sharekitSaved) : history.state?.sharekitResults === true)
   return track(
-    results,
+    saved ? document.body : results,
     (target, edge) => ({
-      edge: edge && inResults() && !target.closest('.categories, .controls, input, select'),
+      edge:
+        edge &&
+        canGoBack() &&
+        !target.closest('dialog, .categories, .controls, input, select, textarea'),
       pull: false,
     }),
     () => {},
     (_, dismiss) => {
-      if (dismiss && inResults()) history.back()
+      if (dismiss && canGoBack()) history.back()
     },
   )
 }

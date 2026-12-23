@@ -375,6 +375,9 @@ form input::-webkit-search-cancel-button {
   padding-bottom: 64px;
   min-height: 60vh;
 }
+.savedListing {
+  min-height: 100dvh;
+}
 .toolbar,
 .responseFoot,
 .row {
@@ -383,6 +386,16 @@ form input::-webkit-search-cancel-button {
 }
 .resultTitle {
   gap: 12px;
+}
+.savedBack {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: var(--faint);
+  border: 1px solid var(--edge);
+}
+.savedBack + h2 {
+  font-size: clamp(21px, 6.5vw, 27px);
 }
 h2 {
   font-size: clamp(27px, 2.25vw, 34px);

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import {
   ArrowRight,
@@ -58,6 +58,14 @@ import { useInstallation, Install } from './install'
 const icons = [Drill, Camera, Box, Scissors, AudioLines, Laptop, Hammer, Truck]
 type Filters = { only: boolean; sort: 'featured' | 'az' | 'available' }
 const defaults: Filters = { only: false, sort: 'featured' }
+type Listing = {
+  query: string
+  group: string
+  filters: Filters
+  limit: number
+  top: number
+  left: number
+}
 
 function Panel({
   name,
@@ -293,7 +301,10 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
   const search = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLElement>(null)
   const catBar = useRef<HTMLDivElement>(null)
-  useEffect(() => resultsGestures(results.current!), [])
+  const savedButton = useRef<HTMLButtonElement>(null)
+  const savedVisit = useRef<{ id: string; other: Listing } | null>(null)
+  const restoring = useRef<Listing | null>(null)
+  useEffect(() => resultsGestures(results.current!, savedOnly), [savedOnly])
   const rearrange = useRef<ReturnType<typeof captureTiles>>(undefined)
   useLayoutEffect(() => {
     // Preserve early input and only enable submission once we can prevent a page reload.
@@ -321,15 +332,94 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
   function jump() {
     navStack.afterReturn(showResults)
   }
-  function reset(only = false) {
+  function listing(): Listing {
+    return {
+      query,
+      group,
+      filters,
+      limit,
+      top: window.scrollY,
+      left: catBar.current?.scrollLeft ?? 0,
+    }
+  }
+  // Keep the two lists' filters and scroll offsets in this tab. History gets
+  // only an opaque visit ID, including on panels opened on top of Saved.
+  const restoreListing = useEffectEvent((event: PopStateEvent) => {
+    const visit = savedVisit.current
+    if (!visit) return
+    const next = event.state?.sharekitSaved === visit.id
+    if (next === savedOnly) return
+    const view = visit.other
+    visit.other = listing()
+    restoring.current = view
+    showSaved(next)
+    setQuery(view.query)
+    setGroup(view.group)
+    setFilters(view.filters)
+    setLimit(view.limit)
+    suggest(false)
+    highlightMatch(-1)
+  })
+  useEffect(() => {
+    window.addEventListener('popstate', restoreListing)
+    return () => window.removeEventListener('popstate', restoreListing)
+  }, [])
+  useLayoutEffect(() => {
+    const view = restoring.current
+    if (!view) return
+    restoring.current = null
+    // The browser may have clamped the offset while the shorter list was
+    // still mounted. Restore after the destination cards have rendered.
+    catBar.current?.scrollTo({ left: view.left })
+    window.scrollTo({ top: view.top })
+    if (!panel) {
+      const target = savedOnly ? results.current : savedButton.current
+      target?.focus({ preventScroll: true })
+    }
+  }, [savedOnly, panel])
+  function leaveSaved() {
+    if (!savedOnly) return
+    savedVisit.current = null
+    showSaved(false)
+    // Starting a new search or resetting the catalogue replaces this list.
+    // A menu can still be travelling back to it, so wait for that first.
+    navStack.afterReturn(() => {
+      if (history.state?.sharekitSaved && !history.state?.sharekit)
+        history.replaceState({ ...history.state, sharekitSaved: null }, '')
+    })
+  }
+  function backFromSaved() {
+    const visit = savedVisit.current
+    if (visit && history.state?.sharekitSaved === visit.id && !history.state?.sharekit)
+      history.back()
+  }
+  function toggleSaved() {
+    if (savedOnly) return navStack.afterReturn(backFromSaved)
+    navStack.afterReturn(() => {
+      const id = crypto.randomUUID?.() ?? String(performance.now())
+      savedVisit.current = { id, other: listing() }
+      // A reload can leave a previous session's panel marker in history.
+      history.pushState(
+        { ...history.state, sharekit: null, sharekitSaved: id, sharekitResults: false },
+        '',
+      )
+      showSaved(true)
+      clearListing()
+      showResults()
+    })
+  }
+  function clearListing() {
     setQuery('')
     setGroup('')
     setFilters(defaults)
     setLimit(12)
-    showSaved(only)
     suggest(false)
-    close(true)
     catBar.current?.scrollTo({ left: 0 })
+  }
+  function reset() {
+    close(true)
+    leaveSaved()
+    clearListing()
   }
   function dateChange(s: Slot) {
     setSlot(s)
@@ -359,7 +449,7 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
         onClick={() => {
           setGroup('')
           setFilters(defaults)
-          showSaved(false)
+          leaveSaved()
           suggest(false)
           search.current?.blur()
           catBar.current?.scrollTo({ left: 0 })
@@ -443,12 +533,11 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
           <nav>{nav}</nav>
           <div className="actions">
             <button
+              ref={savedButton}
               className="saveNav"
               aria-label={'Saved equipment, ' + saved.length}
-              onClick={() => {
-                reset(!savedOnly)
-                jump()
-              }}
+              aria-pressed={savedOnly}
+              onClick={toggleSaved}
             >
               <Heart size={20} fill={savedOnly ? 'currentColor' : 'none'} />
               <span>Saved</span>
@@ -495,7 +584,7 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
                   // Let the phone dismiss its keyboard before scrolling to the results.
                   search.current?.blur()
                   // Back returns to the field, without recording any typed text in the URL.
-                  if (!history.state?.sharekitResults)
+                  if (!savedOnly && !history.state?.sharekitResults)
                     history.pushState({ sharekitResults: true }, '')
                   jump()
                 }}
@@ -547,7 +636,7 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
                     suggest(true)
                     highlightMatch(-1)
                     setLimit(12)
-                    showSaved(false)
+                    leaveSaved()
                   }}
                 />
                 {query && (
@@ -617,7 +706,7 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
           </div>
         </section>
         <section
-          className="wrap listing"
+          className={savedOnly ? 'wrap listing savedListing' : 'wrap listing'}
           ref={results}
           tabIndex={-1}
           id="equipment"
@@ -625,6 +714,15 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
         >
           <div className="toolbar">
             <div className="resultTitle">
+              {savedOnly && (
+                <button
+                  className="savedBack icon"
+                  aria-label="Back"
+                  onClick={() => navStack.afterReturn(backFromSaved)}
+                >
+                  <ArrowLeft size={20} />
+                </button>
+              )}
               <h2>{title}</h2>
               <span aria-live="polite">
                 {matches.length}
