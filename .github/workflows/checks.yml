@@ -59,7 +59,9 @@ jobs:
   tests:
     name: ShareKit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,3 +83,23 @@ jobs:
           else
             echo "No planner on either side of this change."
           fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked app dependencies
+        env:
+          # The browser tests use the fictional catalogue without optional GPU binaries.
+          ONNXRUNTIME_NODE_INSTALL: skip
+        run: npm ci --no-audit --no-fund
+      - name: Type-check, lint and test the app
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+      - name: Build the production app
+        run: npm run build
+      - name: Install the Playwright Chromium headless shell
+        run: npm exec --no -- playwright install --with-deps --only-shell chromium
+      - name: Test the production build on desktop and phone layouts
+        run: npm run test:browser

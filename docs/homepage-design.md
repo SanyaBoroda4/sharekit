@@ -43,10 +43,12 @@ The first motion test found no connection between the card and the panel. An ear
 
 For a performance check, start a fresh Chrome session and record the first camera opening, several repetitions and quick category changes. Inspect the intervals between animation frames. The first opening was slower with full-screen blur and a large animated shadow. A translucent backdrop and a smaller shadow kept the same photo movement with less work. These observations are local to the test computer.
 
+**Keyboard check.** Search and Ask AI previously showed a rectangular focus outline inside a second rounded outline. Click in either field and look for one rounded ring. Type a word and press Tab. The next button should have its own focus indicator. Shift+Tab should restore the ring around the field. The [browser checks](../tests/home.spec.ts) repeat this on both layouts.
+
 ## Repeat the check locally
 
 Use Node 22.14 or newer and Chrome. From the folder with package.json run `npm ci`. Optional `npm run setup:adviser` downloads the pinned, verified model files into the ignored .models folder from Hugging Face. They never go into Git. Once installed, the prototype matches questions locally. Use only fictional examples.
 
-Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Start the preview with `npm start -- --port 3217` and run `npm run test:browser` in another terminal. The preview binds to [this computer](http://127.0.0.1:3217). For active development use `npm run dev -- --port 3217` after stopping the preview.
+Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Start the preview with `npm start -- --port 3217` and run `npm run test:browser` in another terminal. The preview binds to [this computer](http://127.0.0.1:3217). For active development use `npm run dev -- --port 3217` after stopping the preview. To test an isolated build, follow the [CI instructions](repository-checks.md#check-the-homepage-before-release).
 
 The first tests failed because the catalogue and later time-selection helpers did not yet exist. A trial question about flooring also triggered the ring-photography flow. The revised rule checks the whole word in a photography context. Regression tests exercise these cases along with exact-tag availability, closed days, guided fallback and favorite persistence.

@@ -5,7 +5,7 @@
 ## Reviewing a change
 
 1. Compare the linked task with the proposed behaviour. Check the failure case in the test plan.
-2. Open **Checks**. **ShareKit policy** matches the GitHub closing issue and requirement to the branch, PR and conventional commit subjects. **ShareKit tests** checks file names, templates, the dependency schedule and policy examples. It runs the planner and sync tests when present.
+2. Open **Checks**. **ShareKit policy** matches the GitHub closing issue and requirement to the branch, PR and conventional commit subjects. **ShareKit tests** checks file names, templates, the dependency schedule and policy examples. It runs the planner and sync tests when present, then checks the app and its desktop and phone layouts.
 3. Inspect the diff, especially changes to the checks themselves. Resolve review threads after verifying the response. Only the maintainer decides whether to merge.
 4. Check the [active rules for main](https://github.com/SanyaBoroda4/sharekit/rules?ref=refs%2Fheads%2Fmain). The intended rules require an up-to-date PR, passing checks from GitHub Actions and resolved conversations. They block direct pushes, force pushes and deletion with no bypass list. The solo maintainer performs the final review manually. GitHub does not require a second person's approval.
 
@@ -29,6 +29,31 @@ python -IB .github/ci/check_files.py
 The fixtures include a correctly linked example and a wrong issue number. The latter must be rejected. No test posts an issue or attempts a direct push. To inspect live rules with the GitHub CLI, run `gh api repos/SanyaBoroda4/sharekit/rules/branches/main`.
 
 The checks run on draft and ready PRs against main. A PR created before this workflow lands must be updated with the current main to run it. An edit to the PR body reruns validation. Changes to the linked issue alone do not trigger a fresh run.
+
+## Check the homepage before release
+
+The [workflow](../.github/workflows/checks.yml) puts the app checks in the existing required **ShareKit tests** job. If the app fails to build or a browser test fails, the job fails. No separate branch rule is needed. The job has 15 minutes for the repository checks, dependency installs, app checks and browser tests together.
+
+To repeat the app checks from a clean checkout with Node 24 and PowerShell, run these commands in a new terminal. Stop on the first failure.
+
+```powershell
+$env:CI = 'true'
+$env:NEXT_TELEMETRY_DISABLED = '1'
+$env:ONNXRUNTIME_NODE_INSTALL = 'skip'
+npm ci --no-audit --no-fund
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm exec --no -- playwright install --only-shell chromium
+npm run test:browser
+```
+
+On Ubuntu the workflow also installs the browser's system dependencies with `--with-deps`. [Playwright](../playwright.config.ts) starts the production build on loopback port 33207 and shuts it down when the tests end. In CI it ignores the developer's preview address and refuses to reuse an occupied port. The normal [local preview](homepage-design.md#repeat-the-check-locally) can stay on port 3217.
+
+**Failure rehearsal for SK-008.** In a disposable copy, a deliberate change cleared the search for CAM-001 only at phone widths. The build and desktop test passed. The [phone test](../tests/home.spec.ts) expected one result, found 12 and exited with status 1. This caught the problem even with a healthy homepage running on the developer's usual port. The test copy was restored and rebuilt.
+
+The clean checkout uses fictional data and guided search without downloading the optional model. A passing run covers the built app in headless Chromium. The hosted preview, physical phone, data isolation and rollback still need separate release evidence.
 
 ## Automation boundaries
 
