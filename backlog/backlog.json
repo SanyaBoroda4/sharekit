@@ -1,0 +1,1243 @@
+{
+  "version": 17,
+  "status": "Stages 1–3 approved. The 215-hour baseline includes a single 35-hour reserve. Voice agent deferred.",
+  "items": [
+    {
+      "id": "REQ-001",
+      "source": "§3.1, 5, 8",
+      "story": "As a member, I want to access my own account without exposing another member’s details.",
+      "ac": "Only an active, authorised member can reserve. A pending applicant or an email match alone confers no borrowing rights. A disabled member, forged cookie or anonymous API request gets no private data. A member cannot promote themselves or call staff functions directly.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-002",
+      "source": "§3.1",
+      "story": "As a member, I want to find an item on my phone so I can choose the right physical unit.",
+      "ac": "At 360 px width, search by name or asset code and filter by category. A result shows a photo or labelled fallback, description, category, location and unique tag. Clearing the query recovers from no results. Retired units are hidden.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-003",
+      "source": "§3.1, 4",
+      "story": "As a member, I want to check a time before travelling so I can avoid a wasted trip.",
+      "ac": "For Camera A reserved from 10 to 12, an 11 to 13 query shows a conflict and suggests the next eligible time if one exists. A 12 to 13 query is available if otherwise free. Maintenance has its own label. No other borrower is identified. When two different members actively select overlapping times for the same available unit, both see an anonymous notice without refreshing. Clear it when the overlap ends. Separate units, non-overlapping times and a second tab from the same member never trigger it. Do not send another viewer’s identity or exact selection to the browser.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-004",
+      "source": "§3.1, 4, 8",
+      "story": "As a member, I want to reserve by hour or day so I can understand my pickup and return times.",
+      "ac": "An hourly item accepts 10 to 12 on an open date. A regular daily booking covers opening to closing. Only the designated weekend offer in REQ-042 can span dates. Reject past starts, zero length, invalid local times, unstaffed handovers, partial hours and incorrect units. Confirmation states both local times and the zone.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-005",
+      "source": "§2, 4, 7",
+      "story": "As a member, I want my confirmation to guarantee that nobody else can reserve the same item for that time.",
+      "ac": "Browsing never reserves a unit or grants priority. When two eligible members race for the same available time, the first valid reservation the database successfully saves wins. Exactly one reservation commits. The other member sees updated availability without personal details. This rule still holds if live notices fail. Adjacent intervals can both commit when no inspection time is required. Check the full protected interval for a weekend van. A maintenance interval competes in the same constraint. Retrying a lost response with the same request key returns its original result.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-006",
+      "source": "§4, 8",
+      "story": "As a member, I want to see my remaining allowance so I can plan within the rules.",
+      "ac": "Count each confirmed upcoming or current reservation and each open loan once across all dates. Checkout does not add a second booking. At three, reject a fourth even for next week or via a direct API call. An eligible reschedule replaces the original. A recorded return, confirmed cancellation or expired uncollected booking frees a place. An overdue loan still counts. With two active bookings, race two valid requests for different items. Exactly one succeeds.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-007",
+      "source": "§4, 8",
+      "story": "As a member, I want to know the last bookable date so I can plan ahead fairly.",
+      "ac": "On an open date, local calendar day +14 is accepted when valid and +15 is rejected, including across a daylight-saving change. Enforce on create and move. Display the last bookable date.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-008",
+      "source": "§3.2, 4",
+      "story": "As a staff member, I want to grant or revoke item training so I can prevent unqualified use.",
+      "ac": "Staff can record training for a member and a specific restricted unit. No training blocks both booking and pickup. After revocation a prior booking stays visible with a staff warning and pickup fails. A grant for a different unit never counts.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-009",
+      "source": "§4, 6, 8 · A8",
+      "story": "As a staff member, I want to verify the van driver before confirming a booking and handing over the keys.",
+      "ac": "Require van training and staff confirmation that the named member’s licence covers this van through the scheduled return. Check at booking, on changes and at pickup. Staff compare the original licence with the driver before releasing keys. A missing, withdrawn or expired check, identity mismatch or lost training blocks release. Record only the member reference, result, staff reference, check time and validity date. Never store a licence scan or number.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-010",
+      "source": "§3.1, 4",
+      "story": "As a member, I want to view, reschedule or cancel my future bookings so I can recover when plans change.",
+      "ac": "Only the owner may change the times or cancel before start. A rejected edit leaves the original time and reminders untouched. A successful edit replaces them and immediately frees the old interval. Stale versions and another member’s requests fail. A cancellation frees the unit.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-011",
+      "source": "§3.2, 8",
+      "story": "As a staff member, I want to create, edit and retire equipment so I can keep the catalogue accurate.",
+      "ac": "A unique code, category, location, description, unit, restrictions and a choice of bundled photos are available. Duplicate codes fail. Retirement is blocked by a current loan or live reservation with a list of conflicts. History survives retirement. Restriction or unit changes with active commitments are blocked.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-012",
+      "source": "§3.2, 4, 8",
+      "story": "As a staff member, I want to schedule and release maintenance so I can keep unsafe items out of circulation.",
+      "ac": "Blocking a free interval removes it from availability. Overlap returns a conflict list for staff without silently cancelling anything. Staff can release a block. An immediate safety hold stops new bookings and checkouts, flags affected reservations and permits returns.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-013",
+      "source": "§2, 3.2, 7",
+      "story": "As a staff member, I want to hand out an item from its reservation so I can know who took it.",
+      "ac": "Find an active reservation by asset tag or member. Confirm the tag, member and due time. A valid handoff records staff and time exactly once. Refuse wrong time, missing clearance, an open loan, an item on hold and a repeated handoff with a different key.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-014",
+      "source": "§2, 3.2, 7",
+      "story": "As a staff member, I want to see custody and process a return so I can find what is missing.",
+      "ac": "The desk shows the current borrower, tag and due time for each open loan. Overdue means strictly past due. A return records its actual time and removes it from the open list exactly once. An overdue unit cannot be handed to the next member before return. The next booking is flagged.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-015",
+      "source": "§4",
+      "story": "As a staff member, I want to follow up after a very late return so I can resolve exceptions reliably.",
+      "ac": "At exactly 24 hours late, no follow-up is created. Just over 24 elapsed hours creates one persistent staff alert on return, including across a clock change. Replays never duplicate it. Acknowledgment records actor and time. A still-out loan appears separately as overdue.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-016",
+      "source": "§3.1, 8",
+      "story": "As a member, I want to get two reminders so I can remember pickup and return.",
+      "ac": "Default to 30 minutes before pickup and 30 minutes before return. Let members choose 15, 30 or 60 minutes for each. Keep the website bell available. Suppress pickup after collection, return before checkout or after return, and obsolete notices after edits or cancellation. If a reminder is already due at booking or checkout, show it once in the confirmation. Test with a fixed clock and use the selected times for optional calendar alarms.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-017",
+      "source": "§3.3, 7",
+      "story": "As a staff member, I want to export the board’s monthly report so I can make grant decisions.",
+      "ac": "For a fixed local month, a fixture with one cancelled booking, one never collected and one late return gives two non-cancelled bookings, one actual use and one overdue incident. A never-used eligible unit appears with zero. Export stable ties and safe spreadsheet cells without member details.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-018",
+      "source": "§5, 6",
+      "story": "As a staff member, I want to import a small membership CSV so I can avoid retyping a roster.",
+      "ac": "Preview counts and errors for a synthetic file. Reject bad headers, duplicate identities, role columns and malformed rows before any write. Reimport leaves counts unchanged. New profiles default to member and cannot sign in until linked to a provisioned identity. Do not retain the raw file.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-019",
+      "source": "§6, 8",
+      "story": "As a member, I want to keep my history private so I can avoid unnecessary exposure.",
+      "ac": "Other members cannot read my profile, individual history or contact details through UI, API or database calls. A retention fixture removes links after the proposed period while preserving monthly totals. Open loans and unresolved follow-ups remain actionable.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-020",
+      "source": "§6, 7",
+      "story": "As a staff member, I want to operate the desk with minimal training so I can save volunteer time.",
+      "ac": "Run the member flow on a real phone and the desk flow with keyboard only on a laptop. Clear focus and labels, text errors, no colour-only cues or page overflow. With a tag ready, target a handoff in under 30 seconds. Report measurements and misses.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-021",
+      "source": "§6, 7",
+      "story": "As a reviewer, I want to try the Member and Admin workflows safely using fictional accounts.",
+      "ac": "Provide distinct Member and Admin demo sign-ins in a resettable synthetic workspace. A different browser cannot read or change that workspace. No real roster, email, SMS or unrestricted credentials. A push test requires the current device’s permission and must use only that device and synthetic data.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-022",
+      "source": "§3.2",
+      "story": "As a staff member, I want to scan a printed code so I can speed up busy collection times.",
+      "ac": "A valid code finds one unit. Camera permission denial leaves manual tag entry usable. Scanning never checks out without confirmation.",
+      "scope": "Later"
+    },
+    {
+      "id": "REQ-023",
+      "source": "§3.1, 8",
+      "story": "As a member, I want to receive alerts while the site is closed so I can notice changes away from the browser.",
+      "ac": "Offer an explicit opt-in on supported devices. Deliver a test reminder with the website closed and record the observed delay and cost. Keep the bell working without permission or when delivery fails. Recheck the booking before sending, suppress duplicate attempts, disable revoked subscriptions and clear them at demo reset. No paid fallback.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-024",
+      "source": "§3.2, 4, 8 · A4",
+      "story": "As a staff member, I want to book for a verified member at the desk even if their phone is unavailable.",
+      "ac": "Use the staff account, check the member’s ID and obtain explicit in-person confirmation of the item and times. Reconfirm any change. Check the borrower’s membership, dates, limits, training, licence if applicable, availability and borrowing privileges. Reject a fourth active booking for everyone, including administrators. Record both identities, time, consent method and details. Booking never checks out equipment.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-025",
+      "source": "§3.1, 8",
+      "story": "As a member, I want to reserve for several days so I can take a longer project loan.",
+      "ac": "A multi-day request checks every affected interval including closure boundaries and reports conflicts before any partial hold is made.",
+      "scope": "Later"
+    },
+    {
+      "id": "REQ-026",
+      "source": "§3.2",
+      "story": "As a staff member, I want to resolve conflicts on the spot so I can avoid calling a member to cancel.",
+      "ac": "An affected reservation can be cancelled by authorised staff with a reason and a visible notice for its owner. Preserve history and do not silently move it.",
+      "scope": "Later"
+    },
+    {
+      "id": "REQ-027",
+      "source": "§3.1, 5, 6 · 20 Dec product extension",
+      "story": "As a visitor, I want to check whether I can use an item and what it will cost before joining.",
+      "ac": "Visitors can browse items, availability and conditions without signing in. Display a confirmed fee or “Check with the desk” where unknown. Hide member data, viewing activity, exact storage positions and replacement values. A visitor cannot create a reservation.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-028",
+      "source": "§5, 6, 8 · A1 · 20 Dec product extension",
+      "story": "As a new visitor, I want to save my choice while I join and understand when I can borrow.",
+      "ac": "A new applicant may save a selection without holding stock. Before the first reservation, staff check photo ID or an approved alternative, record the signed borrowing agreement and activate membership. Email confirmation alone cannot activate borrowing. A missing agreement or incomplete ID check blocks the first booking even through the API. Staff need no verification call. Existing roster matches require verified access and staff-controlled activation. Recheck the slot after activation. Use fictional contacts in the isolated demo.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-029",
+      "source": "§2, 4, 8 · A4 · 20 Dec product extension",
+      "story": "As a member, I want to see my borrowing privileges before travelling.",
+      "ac": "A newly verified borrower may take one low-value item home at a time. Offer supervised use of suitable high-value items where staff allow. Standard borrowing requires a complete on-time return on a later open day or documented prior history verified by staff. A same-day return does not qualify. Enforce training, a maximum of three active bookings and special authorisation for exceptional items.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-030",
+      "source": "§2, 4, 8 · A4 · 20 Dec product extension",
+      "story": "As a desk volunteer, I want simultaneous loans to stay within the workshop’s approved replacement-value limit.",
+      "ac": "At reservation, edit, replacement and handover, check the combined value of overlapping take-home commitments, including open loans. Count each kit once. For an eligible swap use the replacement in place of the original. With a test limit of $1,500 and $1,400 out, at most one of two simultaneous $100 releases succeeds. Missing values require staff review. A separately authorised van still requires REQ-009.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-031",
+      "source": "§2, 4, 6, 7 · A6 · 20 Dec product extension",
+      "story": "As a volunteer, I want evidence of each handoff and a controlled way to follow up on missing equipment.",
+      "ac": "Record asset, accessories, condition, due time, terms version, member acknowledgement, staff and timestamp. Record returns and corrections. On overdue equipment, flag staff, pause further lending pending review and retain contact attempts. Only authorised staff can prepare an incident report. Never classify a late borrower as a thief. Keep the separate REQ-015 alert on return over 24 hours late.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "REQ-032",
+      "source": "§2, 3.1, 4, 6 · 20 Dec product extension",
+      "story": "As a visitor, I want help choosing a suitable kit even when I do not know equipment names.",
+      "ac": "Let a visitor describe a project in everyday language. Ask one clarifying question at a time. Show only items in the catalogue. Get availability, price, training requirements and a shared time for a kit from ShareKit. Mark unknown fees. Suggest alternatives or say when no kit fits. The adviser cannot access private records, change borrowing rights or reserve equipment. Require a separate booking confirmation and recheck availability. If the free limit is reached, a provider fails or a response is invalid, offer guided search without paid calls.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-033",
+      "source": "§3.1, 4, 8 · member suggestion",
+      "story": "As a member at the booking limit, I want to save a time and hear when I have room to book again.",
+      "ac": "Show the active count and next expected return. Saving an item and time never holds it. After the count falls below three, show one requested alert in the bell and optionally by push. Recheck eligibility and availability, suggest alternatives if needed and require confirmation. Suppress stale or repeated notices. A due time alone never frees an open loan.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-034",
+      "source": "§3.1, 4, 8 · A4 · project lead decision",
+      "story": "As a member at the limit, I want staff to replace one upcoming reservation with my consent without risking the original.",
+      "ac": "Only a future, uncollected, cancellable reservation belonging to the member may be replaced. Confirm both items and times. Apply all booking rules to the resulting schedule. Save both changes together. If the new request fails, preserve the original and its reminders. Success leaves exactly three commitments, retires old reminders, creates the new reminders and records both references, staff, borrower, consent, reason and time. Reject a stale change. An identical retry returns the saved result without duplicates. If all three items are out, require an actual return first.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-035",
+      "source": "§3.1, 3.2, 6 · 21 Dec product extension",
+      "story": "As a member, I want an email confirming what I agreed to so I have my own record of the transaction.",
+      "ac": "Queue a receipt for the verified member address only when the signed or explicitly confirmed action is saved. Confirm a future booking without marking the equipment collected. Include the agreement version, action, date, reference and relevant item and due time. Exclude ID details and signature images. Group an immediate booking and handover in one receipt. A declined or abandoned action sends nothing. Retrying a saved action must not create duplicates. Keep the receipt in the member account if mail is delayed. Use a simulated inbox in the public demo.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-036",
+      "source": "§3.1, 3.2, 6, 7 · project lead decision",
+      "story": "As a member, I want to sign or confirm any required consent either through my ShareKit account or on the desk tablet, including when my phone is unavailable.",
+      "ac": "Support the initial agreement signature and each booking, replacement and pickup confirmation on both surfaces. Allow one confirmation per action and version. A member can switch devices without repeating a completed step. A change of terms, equipment, condition or due time requires fresh consent. Isolate the tablet from staff functions until staff reauthenticate. For pickup, require verified identity, the actual kit, an active staff-initiated handover, member acceptance and final staff release. An arrival, a cancelled request or a tap alone cannot open a loan. Write the receipt once after completion.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-037",
+      "source": "§3.2, 6, 7 · project lead addition",
+      "story": "As a member collecting a reservation, I want to let the volunteer know I am here and find out when my kit is ready, even with a dead phone.",
+      "ac": "For an eligible pickup, the signed-in member can tap “I’m here” or staff can mark the member present at the desk. Simultaneous taps create one entry. The staff list shows the item and storage location and keeps the alert until acknowledged. Staff start preparation and mark the kit ready. Show both updates in the member account without a refresh. Call a pickup number for someone without a phone. Hide the queue in tablet member mode and restore pending arrivals on staff sign-in. Close cancelled, expired or completed entries. Arrival and readiness alone never release equipment.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-038",
+      "source": "§6, 8 · A1 · project lead decision",
+      "story": "As an applicant, I want the workshop to reach me about an urgent equipment change without adding a phone verification step.",
+      "ac": "Require a contact number on a borrowing application. Reject a missing or malformed number on the form and server. Explain its use for pickup disruptions and overdue follow-up. Let the member correct it. Mark it unverified. No SMS code or verification call. Do not use the number to sign in, recover an account or send marketing. Browsing and saving a selection require no number. Hide it from other members, public views, reports and shared tablet screens for other people.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-039",
+      "source": "§3.1, 4, 8 · A3 · project lead decision",
+      "story": "As a member affected by a breakdown, I want a suitable alternative held for my decision without an extra charge.",
+      "ac": "Offer one suitable kit for the original interval. Prefer an eligible upgrade with no extra charge. Check first-loan restrictions, training, licence where required and combined replacement value before offering and again on acceptance. Compare features, accessories, restrictions and fees. Hold the alternative for two staffed hours or until pickup, whichever comes first. Pause the response clock while closed. Count the original commitment once. Swap exactly once with explicit consent. Release the alternative on decline, cancellation or expiry. Keep unresolved bookings flagged and block unsafe checkout.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-040",
+      "source": "§3.1, 6, 8 · A3, A5 · project lead decision",
+      "story": "As a member, I want to know about a breakdown before travelling, even when no replacement is available.",
+      "ac": "Flag the affected booking immediately and suppress obsolete pickup notices. Save an account warning and independently queue email and push to supported opted-in devices. An unavailable channel cannot suppress another. Show the current offer, deadline, comparison and options to accept, reschedule or cancel after sign-in. When no replacement exists, still warn the member and offer help. Track acknowledgement separately from acceptance. Suppress stale offers and duplicate sends. Use simulated email in the public demo.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-041",
+      "source": "§3.2, 6, 8 · A3 · project lead decision",
+      "story": "As a volunteer, I want to call undecided members while the desk is open so they have time to choose.",
+      "ac": "Create one call task per unresolved offer. Use the earliest of 90 staffed minutes after the offer, 30 minutes before closing or one hour before pickup. If already due, prompt staff immediately while open. Outside hours, queue for the next opening. Recheck before calling. One volunteer can claim it. Record who called, when and whether the member was reached, did not answer or the number was invalid. Stop pending calls on a member decision. Keep unresolved cases visible after expiry without promising a released kit. A call cannot accept a swap or extend a hold. Simulate calls in the demo.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-042",
+      "source": "§3.1, 4, 5, 8 · A2, A7 · project lead decision",
+      "story": "As a member, I want to see which items I can take home for the weekend, the agreed total and the exact return time before confirming.",
+      "ac": "Offer a weekend only for eligible units. Apply 1.5 times the daily rate for the van and one daily rate for take-home cameras, laptops and portable power tools. Keep laser cutters and stationary 3D printers within staffed hours. Show the total and local pickup and return times before consent. A closure never increases an agreed fee. Collect no payment. Reject an unavailable handover window, expired clearance or any conflicting interval. Count the package once.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-043",
+      "source": "§2, 3.2, 4, 7 · A2, A7 · project lead decision",
+      "story": "As a volunteer, I need time to inspect the returned weekend van before the next member takes it.",
+      "ac": "Protect the van for the full booking and one further hour for inspection. Reserve both together or neither. With a Monday 10 am due time, 11 am is the earliest possible next pickup. Keep the borrower’s deadline at 10 am. Record the actual return separately. Block release while overdue or awaiting inspection. A failed inspection places the van on a safety hold. The inspection creates no extra booking, fee or loan.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-044",
+      "source": "§2, 3.1, 3.2, 7 · project lead decision",
+      "story": "As a volunteer, I want to see which late return puts the next pickup at risk and help both members avoid a wasted trip.",
+      "ac": "Remind the borrower 30 minutes before opening. A reported delay can warn the next member early. If the van is out one minute past due, create one call task and warn the next member to wait. Hide borrower details in member notices and suppress stale reminders. Protect the next booking. Start the 30-minute preparation period on actual return. Require a passed inspection before sending permission to travel. Keep the one-hour equipment buffer and communicate the earliest pickup. A failed check blocks travel and opens a breakdown case. Log changes and keep the over-24-hour follow-up distinct.",
+      "scope": "MVP"
+    },
+    {
+      "id": "REQ-045",
+      "source": "Project lead roadmap · 21 December 2026 · after MVP",
+      "story": "As a caller, I want an AI voice agent to answer equipment questions using the same live information that volunteers see and pass unresolved requests to the desk.",
+      "ac": "For the proposed pilot, handle an incoming test call about any catalogued unit. Use the same availability rules and current equipment status as the dashboard. If staff block a unit mid-call, recheck before confirming availability and offer eligible alternatives. Never expose other borrowers or claim a reservation. If live information is unavailable, say so and offer a human handoff. With consent, create one follow-up on the volunteer dashboard even after a retry.",
+      "scope": "Later"
+    },
+    {
+      "id": "DLV-01",
+      "source": "Stage 1",
+      "story": "Scope",
+      "ac": "Record the critique, agreed scope, prompt and human changes. Block delivery until sign-off.",
+      "scope": "MVP"
+    },
+    {
+      "id": "DLV-02",
+      "source": "Stage 2–3",
+      "story": "Design",
+      "ac": "Review options, limits, security, estimates, risks and experiment. Freeze a dated baseline after human approval.",
+      "scope": "MVP"
+    },
+    {
+      "id": "DLV-03",
+      "source": "Stage 4",
+      "story": "Tracking",
+      "ac": "Sync epics and issues from the approved file. Repeat without duplicates. Verify transition, reopen and drift handling.",
+      "scope": "MVP"
+    },
+    {
+      "id": "DLV-04",
+      "source": "Stage 5",
+      "story": "Protection",
+      "ac": "Block direct pushes. Test templates, checks, commit rules, secret detection and dependency updates. Capture settings.",
+      "scope": "MVP"
+    },
+    {
+      "id": "DLV-05",
+      "source": "Stage 6",
+      "story": "Agent work",
+      "ac": "Start from one linked ticket, record a plan, tests, implementation, local checks and an automatically opened draft PR.",
+      "scope": "MVP"
+    },
+    {
+      "id": "DLV-06",
+      "source": "Stage 7",
+      "story": "Review",
+      "ac": "On each head revision show actual automated review, triage, fixes and green checks. Capture one genuine useful change.",
+      "scope": "MVP"
+    },
+    {
+      "id": "DLV-07",
+      "source": "Stage 8",
+      "story": "Release",
+      "ac": "Isolate preview and production. Rehearse migration, smoke check, real phone and rollback. Link deployed revision to PR.",
+      "scope": "MVP"
+    },
+    {
+      "id": "DLV-08",
+      "source": "Stage Handover",
+      "story": "Handover",
+      "ac": "Test every link and both roles in a clean session. Complete all eight manifest sections and the retrospective.",
+      "scope": "MVP"
+    }
+  ],
+  "epics": [
+    {
+      "id": "EP-01",
+      "name": "Discovery",
+      "title": "Scope and engineering design",
+      "scope": "MVP"
+    },
+    {
+      "id": "EP-02",
+      "name": "Delivery",
+      "title": "Build the delivery pipeline",
+      "scope": "MVP"
+    },
+    {
+      "id": "EP-03",
+      "name": "Identity",
+      "title": "Identity, demo and catalogue",
+      "scope": "MVP"
+    },
+    {
+      "id": "EP-04",
+      "name": "Reservation",
+      "title": "Reservation integrity",
+      "scope": "MVP"
+    },
+    {
+      "id": "EP-05",
+      "name": "Desk",
+      "title": "Staff desk and reports",
+      "scope": "MVP"
+    },
+    {
+      "id": "EP-06",
+      "name": "Handover",
+      "title": "Usability and review",
+      "scope": "MVP"
+    },
+    {
+      "id": "EP-07",
+      "name": "Later",
+      "title": "Deferred scope",
+      "scope": "Later"
+    },
+    {
+      "id": "EP-08",
+      "name": "First visit",
+      "title": "Visitor experience, borrowing safeguards and equipment advice",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "EP-09",
+      "name": "Breakdown response",
+      "title": "Borrower contact and breakdown response",
+      "scope": "MVP"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "SK-001",
+      "epic": "EP-01",
+      "title": "Review scope and eight assumptions",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "H",
+      "refs": [
+        "DLV-01"
+      ]
+    },
+    {
+      "id": "SK-002",
+      "epic": "EP-01",
+      "title": "Compare designs and reproduce the database race",
+      "scope": "MVP",
+      "hours": 3,
+      "confidence": "M",
+      "refs": [
+        "DLV-02",
+        "REQ-005",
+        "REQ-006"
+      ]
+    },
+    {
+      "id": "SK-003",
+      "epic": "EP-01",
+      "title": "Freeze estimates and assumptions",
+      "scope": "MVP",
+      "hours": 1,
+      "confidence": "H",
+      "refs": [
+        "DLV-02"
+      ]
+    },
+    {
+      "id": "SK-004",
+      "epic": "EP-02",
+      "title": "Sync issues and test a second run",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "M",
+      "refs": [
+        "DLV-03"
+      ]
+    },
+    {
+      "id": "SK-005",
+      "epic": "EP-02",
+      "title": "Protect main, add templates, CI and dependency checks",
+      "scope": "MVP",
+      "hours": 3,
+      "confidence": "M",
+      "refs": [
+        "DLV-04"
+      ]
+    },
+    {
+      "id": "SK-006",
+      "epic": "EP-02",
+      "title": "Connect a ticket to a draft PR",
+      "scope": "MVP",
+      "hours": 1.5,
+      "confidence": "M",
+      "refs": [
+        "DLV-05"
+      ]
+    },
+    {
+      "id": "SK-007",
+      "epic": "EP-02",
+      "title": "Prove review and status automation on two revisions",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "L",
+      "refs": [
+        "DLV-06",
+        "DLV-03"
+      ]
+    },
+    {
+      "id": "SK-008",
+      "epic": "EP-02",
+      "title": "Prove separate preview and deployment paths",
+      "scope": "MVP",
+      "hours": 3.5,
+      "confidence": "L",
+      "refs": [
+        "DLV-07"
+      ]
+    },
+    {
+      "id": "SK-009",
+      "epic": "EP-03",
+      "title": "Provision roles and enforce data access",
+      "scope": "MVP",
+      "hours": 5,
+      "confidence": "L",
+      "refs": [
+        "REQ-001",
+        "REQ-019"
+      ]
+    },
+    {
+      "id": "SK-010",
+      "epic": "EP-03",
+      "title": "Seed isolated reviewer workspaces",
+      "scope": "MVP",
+      "hours": 3.5,
+      "confidence": "L",
+      "refs": [
+        "REQ-021",
+        "REQ-001"
+      ]
+    },
+    {
+      "id": "SK-011",
+      "epic": "EP-03",
+      "title": "Search the mobile catalogue",
+      "scope": "MVP",
+      "hours": 10.5,
+      "confidence": "L",
+      "refs": [
+        "REQ-002"
+      ]
+    },
+    {
+      "id": "SK-012",
+      "epic": "EP-03",
+      "title": "Preview and import a member list",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-018"
+      ]
+    },
+    {
+      "id": "SK-013",
+      "epic": "EP-04",
+      "title": "Define local opening times and date boundaries",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-004",
+        "REQ-007"
+      ]
+    },
+    {
+      "id": "SK-014",
+      "epic": "EP-04",
+      "title": "Enforce one schedule for loans and blocks",
+      "scope": "MVP",
+      "hours": 5,
+      "confidence": "M",
+      "refs": [
+        "REQ-005",
+        "REQ-012"
+      ]
+    },
+    {
+      "id": "SK-015",
+      "epic": "EP-04",
+      "title": "Serialise the cap and idempotent retries",
+      "scope": "MVP",
+      "hours": 2.5,
+      "confidence": "M",
+      "refs": [
+        "REQ-006",
+        "REQ-005"
+      ]
+    },
+    {
+      "id": "SK-016",
+      "epic": "EP-04",
+      "title": "Grant, revoke and recheck training and licence",
+      "scope": "MVP",
+      "hours": 2.5,
+      "confidence": "M",
+      "refs": [
+        "REQ-008",
+        "REQ-009"
+      ]
+    },
+    {
+      "id": "SK-017",
+      "epic": "EP-04",
+      "title": "Show availability and create a booking",
+      "scope": "MVP",
+      "hours": 7.5,
+      "confidence": "L",
+      "refs": [
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-007"
+      ]
+    },
+    {
+      "id": "SK-018",
+      "epic": "EP-04",
+      "title": "Move and cancel safely",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-010",
+        "REQ-006"
+      ]
+    },
+    {
+      "id": "SK-019",
+      "epic": "EP-05",
+      "title": "Maintain the inventory and safety holds",
+      "scope": "MVP",
+      "hours": 2.5,
+      "confidence": "M",
+      "refs": [
+        "REQ-011",
+        "REQ-012"
+      ]
+    },
+    {
+      "id": "SK-020",
+      "epic": "EP-05",
+      "title": "Check out and track custody",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-013",
+        "REQ-014",
+        "REQ-008",
+        "REQ-009"
+      ]
+    },
+    {
+      "id": "SK-021",
+      "epic": "EP-05",
+      "title": "Check in and flag very late returns",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-014",
+        "REQ-015"
+      ]
+    },
+    {
+      "id": "SK-022",
+      "epic": "EP-05",
+      "title": "Show reminders and export calendar alarms",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-016"
+      ]
+    },
+    {
+      "id": "SK-023",
+      "epic": "EP-05",
+      "title": "Aggregate monthly use and safe export",
+      "scope": "MVP",
+      "hours": 2.5,
+      "confidence": "M",
+      "refs": [
+        "REQ-017"
+      ]
+    },
+    {
+      "id": "SK-024",
+      "epic": "EP-05",
+      "title": "Expire identifiers without losing aggregates",
+      "scope": "MVP",
+      "hours": 1.5,
+      "confidence": "L",
+      "refs": [
+        "REQ-019",
+        "REQ-017"
+      ]
+    },
+    {
+      "id": "SK-025",
+      "epic": "EP-06",
+      "title": "Test with phone, keyboard and narrow viewport",
+      "scope": "MVP",
+      "hours": 6,
+      "confidence": "M",
+      "refs": [
+        "REQ-020",
+        "REQ-021",
+        "DLV-07"
+      ]
+    },
+    {
+      "id": "SK-026",
+      "epic": "EP-06",
+      "title": "Rehearse deploy, rollback and clean reviewer access",
+      "scope": "MVP",
+      "hours": 3,
+      "confidence": "M",
+      "refs": [
+        "DLV-07",
+        "REQ-021"
+      ]
+    },
+    {
+      "id": "SK-027",
+      "epic": "EP-06",
+      "title": "Reconcile costs, decisions, time, access and manifest",
+      "scope": "MVP",
+      "hours": 3,
+      "confidence": "M",
+      "refs": [
+        "DLV-08"
+      ]
+    },
+    {
+      "id": "SK-028",
+      "epic": "EP-07",
+      "title": "Scan a tag with the camera",
+      "scope": "Later",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-022"
+      ]
+    },
+    {
+      "id": "SK-029",
+      "epic": "EP-05",
+      "title": "Opt-in background notifications",
+      "scope": "MVP",
+      "hours": 5,
+      "confidence": "L",
+      "refs": [
+        "REQ-023"
+      ]
+    },
+    {
+      "id": "SK-030",
+      "epic": "EP-05",
+      "title": "Book at the desk with the member’s consent",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-006",
+        "REQ-024"
+      ]
+    },
+    {
+      "id": "SK-031",
+      "epic": "EP-07",
+      "title": "Multi-day calendar",
+      "scope": "Later",
+      "hours": 4,
+      "confidence": "L",
+      "refs": [
+        "REQ-025"
+      ]
+    },
+    {
+      "id": "SK-032",
+      "epic": "EP-07",
+      "title": "Audited staff resolution",
+      "scope": "Later",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-026"
+      ]
+    },
+    {
+      "id": "SK-033",
+      "epic": "EP-03",
+      "title": "Public availability and fee information",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-027"
+      ]
+    },
+    {
+      "id": "SK-034",
+      "epic": "EP-03",
+      "title": "Verify membership and carry a selection through signup",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "L",
+      "refs": [
+        "REQ-028"
+      ]
+    },
+    {
+      "id": "SK-035",
+      "epic": "EP-03",
+      "title": "Apply progressive borrowing privileges",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "M",
+      "refs": [
+        "REQ-029"
+      ]
+    },
+    {
+      "id": "SK-036",
+      "epic": "EP-04",
+      "title": "Check combined replacement value at reservation and handoff",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "L",
+      "refs": [
+        "REQ-030"
+      ]
+    },
+    {
+      "id": "SK-037",
+      "epic": "EP-08",
+      "title": "Issue a receipt and prepare an incident record",
+      "scope": "Unscheduled",
+      "hours": 4,
+      "confidence": "M",
+      "refs": [
+        "REQ-031"
+      ]
+    },
+    {
+      "id": "SK-038",
+      "epic": "EP-03",
+      "title": "Recommend available equipment with an AI adviser",
+      "scope": "MVP",
+      "hours": 12,
+      "confidence": "L",
+      "refs": [
+        "REQ-032"
+      ]
+    },
+    {
+      "id": "SK-039",
+      "epic": "EP-04",
+      "title": "Save a selection and notify when capacity returns",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-006",
+        "REQ-033"
+      ]
+    },
+    {
+      "id": "SK-040",
+      "epic": "EP-04",
+      "title": "Replace a future booking safely at the desk",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "L",
+      "refs": [
+        "REQ-006",
+        "REQ-024",
+        "REQ-034"
+      ]
+    },
+    {
+      "id": "SK-041",
+      "epic": "EP-05",
+      "title": "Send a receipt after confirmed consent",
+      "scope": "MVP",
+      "hours": 3,
+      "confidence": "L",
+      "refs": [
+        "REQ-035"
+      ]
+    },
+    {
+      "id": "SK-042",
+      "epic": "EP-05",
+      "title": "Sign and confirm on either device with one handover record",
+      "scope": "MVP",
+      "hours": 6,
+      "confidence": "L",
+      "refs": [
+        "REQ-013",
+        "REQ-024",
+        "REQ-028",
+        "REQ-034",
+        "REQ-035",
+        "REQ-036"
+      ]
+    },
+    {
+      "id": "SK-043",
+      "epic": "EP-05",
+      "title": "Check in by phone or at the desk and alert the volunteer",
+      "scope": "MVP",
+      "hours": 5,
+      "confidence": "L",
+      "refs": [
+        "REQ-013",
+        "REQ-036",
+        "REQ-037"
+      ]
+    },
+    {
+      "id": "SK-044",
+      "epic": "EP-03",
+      "title": "Require a contact number when applying to borrow",
+      "scope": "MVP",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "REQ-038"
+      ]
+    },
+    {
+      "id": "SK-045",
+      "epic": "EP-09",
+      "title": "Hold a suitable replacement and honour the original price",
+      "scope": "MVP",
+      "hours": 6,
+      "confidence": "L",
+      "refs": [
+        "REQ-005",
+        "REQ-006",
+        "REQ-012",
+        "REQ-029",
+        "REQ-030",
+        "REQ-036",
+        "REQ-039"
+      ]
+    },
+    {
+      "id": "SK-046",
+      "epic": "EP-09",
+      "title": "Warn affected members by account, email and permitted push",
+      "scope": "MVP",
+      "hours": 3,
+      "confidence": "L",
+      "refs": [
+        "REQ-023",
+        "REQ-040"
+      ]
+    },
+    {
+      "id": "SK-047",
+      "epic": "EP-09",
+      "title": "Schedule one volunteer call before a replacement expires",
+      "scope": "MVP",
+      "hours": 5,
+      "confidence": "L",
+      "refs": [
+        "REQ-038",
+        "REQ-041"
+      ]
+    },
+    {
+      "id": "SK-048",
+      "epic": "EP-04",
+      "title": "Quote and reserve eligible weekend equipment",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "L",
+      "refs": [
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-009",
+        "REQ-042"
+      ]
+    },
+    {
+      "id": "SK-049",
+      "epic": "EP-05",
+      "title": "Protect the weekend van inspection and next pickup",
+      "scope": "MVP",
+      "hours": 4,
+      "confidence": "L",
+      "refs": [
+        "REQ-005",
+        "REQ-012",
+        "REQ-014",
+        "REQ-043"
+      ]
+    },
+    {
+      "id": "SK-050",
+      "epic": "EP-05",
+      "title": "Coordinate a delayed van return from the staff dashboard",
+      "scope": "MVP",
+      "hours": 14,
+      "confidence": "L",
+      "refs": [
+        "REQ-014",
+        "REQ-015",
+        "REQ-016",
+        "REQ-043",
+        "REQ-044"
+      ]
+    },
+    {
+      "id": "SK-051",
+      "epic": "EP-07",
+      "title": "Pilot an AI voice agent with live equipment status and staff handoff",
+      "scope": "Later",
+      "hours": 16,
+      "confidence": "L",
+      "refs": [
+        "REQ-045"
+      ]
+    }
+  ],
+  "stage1": {
+    "status": "approved",
+    "date": "2026-12-21",
+    "by": "Project lead",
+    "reference": "docs/requirements.md#stage-1-gate",
+    "productRequirements": [
+      "REQ-001",
+      "REQ-002",
+      "REQ-003",
+      "REQ-004",
+      "REQ-005",
+      "REQ-006",
+      "REQ-007",
+      "REQ-008",
+      "REQ-009",
+      "REQ-010",
+      "REQ-011",
+      "REQ-012",
+      "REQ-013",
+      "REQ-014",
+      "REQ-015",
+      "REQ-016",
+      "REQ-017",
+      "REQ-018",
+      "REQ-019",
+      "REQ-020",
+      "REQ-021",
+      "REQ-023",
+      "REQ-024",
+      "REQ-027",
+      "REQ-028",
+      "REQ-029",
+      "REQ-030",
+      "REQ-032",
+      "REQ-033",
+      "REQ-034",
+      "REQ-035",
+      "REQ-036",
+      "REQ-037",
+      "REQ-038",
+      "REQ-039",
+      "REQ-040",
+      "REQ-041",
+      "REQ-042",
+      "REQ-043",
+      "REQ-044"
+    ],
+    "ticketIds": [
+      "SK-001",
+      "SK-002",
+      "SK-003",
+      "SK-004",
+      "SK-005",
+      "SK-006",
+      "SK-007",
+      "SK-008",
+      "SK-009",
+      "SK-010",
+      "SK-011",
+      "SK-012",
+      "SK-013",
+      "SK-014",
+      "SK-015",
+      "SK-016",
+      "SK-017",
+      "SK-018",
+      "SK-019",
+      "SK-020",
+      "SK-021",
+      "SK-022",
+      "SK-023",
+      "SK-024",
+      "SK-025",
+      "SK-026",
+      "SK-027",
+      "SK-029",
+      "SK-030",
+      "SK-033",
+      "SK-034",
+      "SK-035",
+      "SK-036",
+      "SK-038",
+      "SK-039",
+      "SK-040",
+      "SK-041",
+      "SK-042",
+      "SK-043",
+      "SK-044",
+      "SK-045",
+      "SK-046",
+      "SK-047",
+      "SK-048",
+      "SK-049",
+      "SK-050"
+    ]
+  },
+  "stage2": {
+    "decisionStatus": "approved",
+    "reviewedOn": "2026-12-22",
+    "adviser": {
+      "requirement": "REQ-032",
+      "ticket": "SK-038",
+      "scenario": "AT-08",
+      "preferredCandidate": "@cf/google/gemma-4-26b-a4b-it",
+      "directApiVerified": false
+    }
+  },
+  "stage3": {
+    "status": "approved",
+    "asOf": "2026-12-22",
+    "unit": "active hours",
+    "previousMvpHours": 137,
+    "previousBufferHours": 12,
+    "planningEpic": "EP-01",
+    "deliveryBufferPercent": 20,
+    "changes": {
+      "SK-004": {
+        "previousHours": 2.5,
+        "previousConfidence": "M",
+        "basis": "2 h for the issue and project adapters, 1 h for permissions and 1 h for replay, update and recovery checks."
+      },
+      "SK-005": {
+        "previousHours": 2,
+        "previousConfidence": "M",
+        "basis": "1 h each for repository rules, required checks and proving that a failed check blocks a merge. Verify what the free repository permits."
+      },
+      "SK-007": {
+        "previousHours": 3,
+        "previousConfidence": "L",
+        "basis": "2 h for reviewer and status automation, 2 h to test a finding, a response and a second revision. Exclude waiting for a bot."
+      },
+      "SK-008": {
+        "previousHours": 2.5,
+        "previousConfidence": "L",
+        "basis": "2 h for preview and live routing, 1.5 h to prove separate data and deployment access."
+      },
+      "SK-009": {
+        "previousHours": 3,
+        "previousConfidence": "M",
+        "basis": "2 h for roles and database policies, 3 h for cross-account denial, stale access and session tests."
+      },
+      "SK-011": {
+        "previousHours": 2,
+        "previousConfidence": "H",
+        "basis": "2 h for catalogue search, 2 h for a consistent product view and image pipeline, 6.5 h for one white-background image per type. Assume 39 types at 10 active minutes each, including source checks and alt text. Time the first three."
+      },
+      "SK-014": {
+        "previousHours": 3,
+        "previousConfidence": "M",
+        "basis": "2 h for the allocation constraint, 1 h for translating conflicts and 2 h for concurrent booking and maintenance tests on the migrated database."
+      },
+      "SK-017": {
+        "previousHours": 2.5,
+        "previousConfidence": "M",
+        "basis": "2.5 h for the booking flow, 2 h for the availability timeline, 1.5 h for anonymous overlapping selections and 1.5 h for multi-session and disconnect checks."
+      },
+      "SK-025": {
+        "previousHours": 2,
+        "previousConfidence": "M",
+        "basis": "2 h for the phone flow, 2 h for keyboard and tablet checks and 2 h to test both demo roles and time the desk handoff. Individual feature tests stay with each ticket."
+      },
+      "SK-026": {
+        "previousHours": 1.5,
+        "previousConfidence": "M",
+        "basis": "1 h each to rehearse deployment, rollback and access from a clean browser."
+      },
+      "SK-027": {
+        "previousHours": 1.5,
+        "previousConfidence": "H",
+        "basis": "1 h each to reconcile time and costs, link decision and review evidence, and validate the manifest."
+      },
+      "SK-038": {
+        "previousHours": 6,
+        "previousConfidence": "L",
+        "basis": "2 h for the free Gemma API and metering trial, 3 h to map goals to required equipment, 3 h for conversation and fallback, 2 h to integrate availability and fees and 2 h for new requests and failure tests. Reuse the shared schedule."
+      },
+      "SK-050": {
+        "previousHours": 6,
+        "previousConfidence": "L",
+        "basis": "4 h for the live volunteer view, 3 h for delayed-return actions, 3 h for event updates and recovery, 2 h for accessibility and polish, and 2 h for the two-borrower walkthrough. Reuse the inspection and notification services."
+      }
+    },
+    "approvedOn": "2026-12-22",
+    "approvedBy": "Project lead",
+    "baseline": "backlog/baseline.csv",
+    "approvedHours": {
+      "planning": 6,
+      "delivery": 174,
+      "active": 180,
+      "buffer": 35,
+      "deliveryWithBuffer": 209,
+      "total": 215
+    }
+  }
+}
