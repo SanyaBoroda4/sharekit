@@ -4,6 +4,7 @@ import argparse
 import subprocess
 import sys
 from contextlib import nullcontext
+from datetime import datetime
 
 if __package__:
     from .draft_recovery import ticket_key
@@ -24,6 +25,9 @@ query($ticket:Int!) {
   repository(owner:"SanyaBoroda4",name:"sharekit") {
     issue(number:$ticket) {
       number title body state stateReason author { login } repository { nameWithOwner }
+      timelineItems(last:1,itemTypes:[REOPENED_EVENT]) {
+        nodes { ... on ReopenedEvent { createdAt } }
+      }
       projectItems(first:10,includeArchived:true) {
         totalCount nodes { id isArchived project { id }
           fieldValueByName(name:"Status") {
@@ -33,7 +37,7 @@ query($ticket:Int!) {
       }
       closedByPullRequestsReferences(first:10,includeClosedPrs:true) {
         totalCount nodes {
-          number state headRefName baseRefName headRefOid author { login }
+          number state mergedAt headRefName baseRefName headRefOid author { login }
           headRepository { nameWithOwner }
           repository { nameWithOwner }
           closingIssuesReferences(first:2) { totalCount nodes { number repository { nameWithOwner } } }
@@ -83,7 +87,8 @@ def inspect(data, ticket):
         "Unknown card status.",
     )
     states = set()
-    for pr in complete(issue["closedByPullRequestsReferences"]):
+    linked = complete(issue["closedByPullRequestsReferences"])
+    for pr in linked:
         targets = complete(pr["closingIssuesReferences"])
         require(
             pr["repository"]["nameWithOwner"] == REPO
@@ -106,10 +111,16 @@ def inspect(data, ticket):
         expected = "Done"
     else:
         require(issue["state"] == "OPEN" and value["name"] != "Done", "Inspect issue status.")
-        require(
-            "MERGED" not in states or issue["stateReason"] == "REOPENED" or "OPEN" in states,
-            "Wait for the merge to settle before checking again.",
-        )
+        if "MERGED" in states:
+            reopened = issue["timelineItems"]["nodes"]
+            latest_merge = max(
+                datetime.fromisoformat(pr["mergedAt"]) for pr in linked if pr["state"] == "MERGED"
+            )
+            require(
+                len(reopened) == 1
+                and datetime.fromisoformat(reopened[0]["createdAt"]) > latest_merge,
+                "Wait for the merge to settle before checking again.",
+            )
         expected = "In Review" if "OPEN" in states else "In Progress"
     target = {
         "project": project["id"],

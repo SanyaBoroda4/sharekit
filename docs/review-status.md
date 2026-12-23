@@ -45,4 +45,24 @@ The [merge](https://github.com/SanyaBoroda4/sharekit/commit/f0d121f8c333fe1ce634
 
 ## Rehearsal for #16
 
-The first test run failed to import the missing checker. The [offline cases](../.github/ci/test_review_status.py) now cover missing links, multiple PRs, repeated repairs, changed revisions, an uncertain write, a bad read-back and the difference between a pending merge and a reopened issue. A read-only lookup confirmed Done for #15. The check stopped on #16 before any PR existed. Record the live trial separately from these offline results.
+The first test run failed to import the missing checker. The [offline cases](../.github/ci/test_review_status.py) cover missing links, multiple PRs, repeated repairs, changed revisions, an uncertain write, a bad read-back and the difference between a pending merge and a reopened issue. A read-only lookup confirmed Done for #15. The check stopped on #16 before any PR existed.
+
+### Live trial on 23 December 2026, UTC
+
+Compare the [draft timeline](https://github.com/SanyaBoroda4/sharekit/pull/64) with [the issue history](https://github.com/SanyaBoroda4/sharekit/issues/16). Only #16 moved. Its issue stayed open throughout.
+
+| Time | Event | Observed result |
+| --- | --- | --- |
+| 04:27:11 | Draft #64 opened at ba44613 | The link appeared at 04:27:12. GitHub project automation moved #16 to In Review at 04:27:14. [93 tests passed](https://github.com/SanyaBoroda4/sharekit/actions/runs/51247063665). |
+| 04:29:27 | Closed draft without a merge | GitHub still returned the closed link. The card remained In Review. The maintainer-authorised repair moved it to In Progress at 04:29:50. |
+| 04:29:58 | Reopened the same draft | The existing link did not trigger a fresh move during observation. The repair restored In Review at 04:30:25. [Checks passed again](https://github.com/SanyaBoroda4/sharekit/actions/runs/51247456890). |
+
+The last two moves used the on-demand command. Reopening a PR differs from reopening a completed issue. We did not reopen a completed ticket. A final read-only sync verified 60 distinct issue keys and proposed no changes.
+
+### Feedback applied
+
+[Cubic found a gap in the test](https://github.com/SanyaBoroda4/sharekit/pull/64#discussion_r5027699825). It always put the open PR first. In a temporary local run, a deliberately faulty reader that ignored the second PR passed the original test. Running both orders caught that fault. The real reader checks every linked PR.
+
+A separate review flagged a timing problem after a second merge. The earlier reopening of a ticket could look like permission to move it while GitHub was still processing the latest merge. A new test reproduced the bug. For an open issue with a merged PR, the checker now requires a reopening event strictly later than the last merge. Ambiguous times require inspection. All 94 tests passed locally after the changes.
+
+If a foreign PR references the ticket, inspect the link and leave it for the maintainer. If a reopened issue still has a Done card, verify the issue state and its history before correcting the project card manually. These conditions block a programmatic repair.

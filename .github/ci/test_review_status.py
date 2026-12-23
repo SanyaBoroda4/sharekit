@@ -102,12 +102,23 @@ class BoardTests(TestCase):
         self.assertEqual([], self.writes)
 
     def test_merged_pr_waits_for_closure_unless_issue_was_reopened(self):
-        self.pr["state"] = "MERGED"
+        self.pr.update(state="MERGED", mergedAt="2026-12-22T16:00:00Z")
+        self.issue["timelineItems"] = {"nodes": []}
         with self.assertRaisesRegex(ValueError, "settle"):
             board.check(16, self.api, apply=True)
         self.issue["stateReason"] = "REOPENED"
+        self.issue["timelineItems"] = {"nodes": [{"createdAt": "2026-12-22T16:01:00Z"}]}
         self.set_status("In Progress")
         self.assertTrue(board.check(16, self.api, apply=True))
+        self.assertEqual([], self.writes)
+
+    def test_new_merge_after_old_reopening_waits_for_issue_closure(self):
+        self.issue.update(
+            stateReason="REOPENED", timelineItems={"nodes": [{"createdAt": "2026-12-22T16:00:00Z"}]}
+        )
+        self.pr.update(state="MERGED", mergedAt="2026-12-22T16:02:00Z")
+        with self.assertRaisesRegex(ValueError, "settle"):
+            board.check(16, self.api, apply=True)
         self.assertEqual([], self.writes)
 
     def test_open_issue_with_done_card_is_never_overwritten(self):
@@ -117,32 +128,40 @@ class BoardTests(TestCase):
         self.assertEqual([], self.writes)
 
     def test_second_open_pr_keeps_review_active(self):
-        self.issue["closedByPullRequestsReferences"] = {
-            "totalCount": 2,
-            "nodes": [self.pr, dict(self.pr, number=81, state="CLOSED")],
-        }
-        self.assertTrue(board.check(16, self.api, apply=True))
-        self.assertEqual([], self.writes)
+        for first, second in (("CLOSED", "OPEN"), ("OPEN", "CLOSED")):
+            with self.subTest(first=first, second=second):
+                self.set_status("In Review")
+                self.writes.clear()
+                self.issue["closedByPullRequestsReferences"] = {
+                    "totalCount": 2,
+                    "nodes": [dict(self.pr, state=first), dict(self.pr, number=81, state=second)],
+                }
+                self.assertTrue(board.check(16, self.api, apply=True))
+                self.assertEqual([], self.writes)
 
     def test_ambiguous_or_foreign_records_prevent_writes(self):
         self.set_status("In Progress")
-        for item, change in (
-            (self.card, {"isArchived": True}),
-            (self.project, {"viewerCanUpdate": False}),
-            (self.issue, {"number": 17}),
-            (self.pr, {"baseRefName": "release"}),
-            (self.pr, {"author": {"login": "someone"}}),
-            (self.pr, {"headRepository": None}),
-            (self.pr, {"headRefName": "codex/sk-007-issue-17-review-status"}),
-            (self.issue, {"closedByPullRequestsReferences": {"totalCount": 0, "nodes": []}}),
-            (self.pr["closingIssuesReferences"], {"totalCount": 2}),
-            (self.issue["projectItems"], {"totalCount": 11}),
-            (self.issue["closedByPullRequestsReferences"], {"totalCount": 11}),
+        for item, change, reason in (
+            (self.card, {"isArchived": True}, "active ShareKit card"),
+            (self.project, {"viewerCanUpdate": False}, "project and account"),
+            (self.issue, {"number": 17}, "owner and ticket"),
+            (self.pr, {"baseRefName": "release"}, "PR identity"),
+            (self.pr, {"author": {"login": "someone"}}, "PR identity"),
+            (self.pr, {"headRepository": None}, "PR identity"),
+            (self.pr, {"headRefName": "codex/sk-007-issue-17-review-status"}, "PR identity"),
+            (
+                self.issue,
+                {"closedByPullRequestsReferences": {"totalCount": 0, "nodes": []}},
+                "linked ShareKit PR",
+            ),
+            (self.pr["closingIssuesReferences"], {"totalCount": 2}, "Incomplete"),
+            (self.issue["projectItems"], {"totalCount": 11}, "Incomplete"),
+            (self.issue["closedByPullRequestsReferences"], {"totalCount": 11}, "Incomplete"),
         ):
             with (
                 self.subTest(change=change),
                 patch.dict(item, change),
-                self.assertRaises(ValueError),
+                self.assertRaisesRegex(ValueError, reason),
             ):
                 board.check(16, self.api, apply=True)
         self.assertEqual([], self.writes)
