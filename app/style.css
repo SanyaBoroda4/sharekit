@@ -2,6 +2,8 @@
   box-sizing: border-box;
 }
 :root {
+  scrollbar-gutter: stable;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ink: #191917;
   --soft: #63635d;
   --edge: #dfdfd9;
@@ -248,14 +250,18 @@ h1 span {
     0 1px 3px #5827000d;
   border: 1px solid #281b1017;
 }
-form:focus-within {
-  outline: 3px solid #995132;
-  outline-offset: 2px;
+/* Show one ring around the whole field. Tabbed buttons keep their own focus cue. */
+:is(.intro form, .prompt):has(> input:focus) {
+  outline: 2px solid #c4450b;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 4px #fc591b1c;
+}
+:is(.intro form, .prompt):has(> input:focus) > input {
+  outline: none;
 }
 form input {
   flex: 1;
   min-width: 0;
-  outline: none;
   height: 44px;
   letter-spacing: -0.01em;
 }
@@ -534,7 +540,7 @@ h2 {
 .tile h3 button:focus-visible:after {
   outline: 3px solid #186ba9;
 }
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .tile:has(h3 button:hover) .product {
     transform: scale(1.045);
   }
@@ -576,24 +582,83 @@ footer button {
 body:has(dialog[open]) {
   overflow: hidden;
 }
-dialog {
-  border: 0;
-  background: white;
-  color: var(--ink);
-  width: min(492px, 94vw);
-  border-radius: 24px;
+dialog,
+.departing {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
   padding: 0;
-  max-height: 92dvh;
-  box-shadow: 0 30px 90px #17151238;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.departing {
+  pointer-events: none;
+  z-index: 10;
+}
+dialog[open],
+.departing {
+  display: grid;
+  place-items: center;
 }
 dialog::backdrop {
-  background: #201d1866;
-  backdrop-filter: blur(5px);
+  background: transparent;
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  background: #1b191580;
+  pointer-events: none;
+}
+.surface {
+  position: absolute;
+  border-radius: 24px;
+  background: white;
+  pointer-events: none;
+}
+.surface + .panel {
+  background: transparent;
+  box-shadow: none;
+}
+.departing * {
+  animation: none !important;
+  transition: none !important;
+}
+.flight {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 10%;
 }
 .panel {
-  padding: 32px;
   position: relative;
+  background: white;
+  width: min(492px, 94vw);
+  border-radius: 24px;
+  padding: 32px;
+  max-height: 92dvh;
+  overflow: auto;
+  box-shadow: 0 8px 20px #17151229;
+  overscroll-behavior: contain;
+}
+@media (max-height: 900px) {
+  .panel:has(.showpiece) {
+    padding-block: 20px;
+  }
+  .panel .showpiece {
+    height: clamp(138px, 20dvh, 178px);
+    margin: 0 0 16px;
+  }
+  .panel .stock {
+    padding-top: 6px;
+  }
+  .panel .stock > div {
+    padding-block: 8px;
+  }
 }
 .panel .close {
   position: absolute;
@@ -734,11 +799,20 @@ dialog::backdrop {
   grid-column: 2/-1;
   color: var(--soft);
 }
-.answer {
+.assistant svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 12px;
+  color: #be4109;
+  background: #fff0e3;
+}
+.answer,
+.exchange {
   margin: 18px 0 14px;
   overflow-wrap: anywhere;
 }
-.answer > strong {
+.exchange > strong {
   display: block;
   width: fit-content;
   max-width: 95%;
@@ -752,9 +826,34 @@ dialog::backdrop {
   color: #36352e;
   margin: 13px 0;
 }
-.answer p.previous {
+.exchange p.previous {
   border-top: 1px solid var(--edge);
   padding-top: 14px;
+}
+.answer .reply,
+.panel .thinking {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.reply svg {
+  color: #c94208;
+  margin-top: 3px;
+}
+.panel .thinking {
+  align-items: center;
+  font-size: 14px;
+  min-height: 30px;
+}
+.thinking span {
+  display: flex;
+  gap: 3px;
+}
+.thinking i {
+  background: var(--accent);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
 }
 @media (min-width: 981px) and (max-width: 1350px) {
   .categories {
@@ -1148,10 +1247,112 @@ dialog::backdrop {
     padding-inline: 5px;
   }
 }
+@keyframes settle {
+  from {
+    opacity: 0.35;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes scene-in {
+  from {
+    opacity: 0.65;
+    translate: 12px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes pinpoint {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes thinking {
+  0%,
+  70%,
+  100% {
+    opacity: 0.5;
+    translate: 0 0;
+  }
+  35% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intro h1 {
+    animation: settle 0.36s var(--ease-out);
+  }
+  .heroArt {
+    animation: scene-in 0.46s var(--ease-out);
+  }
+  .spot {
+    animation: pinpoint 0.25s var(--ease-out) 0.14s backwards;
+  }
+  .spotCAM {
+    animation-delay: 0.19s;
+  }
+  .spotSEW {
+    animation-delay: 0.24s;
+  }
+  .spot svg,
+  .submit svg,
+  .tile h3 svg,
+  .aiButton svg,
+  .suggest > svg {
+    transition: transform 0.2s var(--ease-out);
+  }
+  .spot:is(:hover, :focus-visible) svg {
+    transform: scale(1.18);
+  }
+  .submit:enabled:is(:hover, :focus-visible) svg {
+    transform: translateX(2px);
+  }
+  .aiButton:is(:hover, :focus-visible) svg {
+    transform: rotate(-12deg) scale(1.1);
+  }
+  .tile h3 button:is(:hover, :focus-visible) svg,
+  .suggest:is(:hover, :focus-visible) > svg {
+    transform: translate(2px, -2px);
+  }
+  .timeStamp,
+  .exchange strong,
+  .answer,
+  .answer .suggest {
+    animation: settle 0.19s var(--ease-out);
+  }
+  .answer .suggest {
+    animation-delay: 35ms;
+    animation-fill-mode: backwards;
+  }
+  .answer .suggest + .suggest {
+    animation-delay: 65ms;
+  }
+  .thinking i {
+    animation: thinking 0.9s ease-in-out infinite;
+  }
+  .thinking i:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .thinking i:nth-child(3) {
+    animation-delay: 0.2s;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::after,
   *::before {
     transition: none !important;
+    animation: none !important;
   }
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { ArrowRight, ArrowUpRight, Sparkles } from 'lucide-react'
 import {
@@ -28,9 +28,13 @@ type Props = {
 }
 export default function Adviser({ days, history, update, slot, stamp, open, setTime }: Props) {
   const [text, write] = useState('')
-  const [loading, wait] = useState(false)
+  const [pending, setPending] = useState('')
+  const loading = !!pending
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
   const turn = history.at(-1)
   const reply = turn?.answer
+  const previous = loading ? reply?.ask && reply.message : turn?.followUp
   const next = reply && commonSlot(reply.items, slot)
   const requested =
     turn && requestedWindow(turn.question, days, turn.answer.items, slot.end - slot.start)
@@ -45,14 +49,17 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
     const question = value.trim()
     if (!question || loading) return
     const input = reply?.ask && turn ? (turn.question + ' ' + question).slice(-480) : question
-    wait(true)
+    const controller = new AbortController()
+    request.current = controller
+    setPending(question)
+    write('')
     let result: Reply
     try {
       const res = await fetch('/api/adviser', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: input }),
-        signal: AbortSignal.timeout(9500),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(9500)]),
       })
       if (!res.ok) throw new Error()
       result = await res.json()
@@ -61,8 +68,9 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
     } catch {
       result = { ...guide(input, []), mode: 'guided' }
     }
-    wait(false)
-    write('')
+    if (controller.signal.aborted) return
+    request.current = null
+    setPending('')
     update([
       ...history.slice(-3),
       {
@@ -75,17 +83,26 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
   }
   return (
     <>
-      <div className="eyeline">
+      <div className="eyeline assistant">
         <Sparkles size={18} /> ShareKit AI assistant
       </div>
       <h2>What’s your project?</h2>
-      <p>Tell me what you want to do. I’ll suggest equipment from Northfield’s catalogue.</p>
+      {!turn && !loading && (
+        <p>Tell me what you want to do. I’ll suggest equipment from Northfield’s catalogue.</p>
+      )}
       <div aria-live="polite">
+        {(pending || turn) && (
+          <div className="exchange">
+            {previous && <p className="previous">{previous}</p>}
+            <strong key={pending || turn?.userMessage}>{pending || turn?.userMessage}</strong>
+          </div>
+        )}
         {turn && reply && !loading && (
           <div className="answer">
-            {turn.followUp && <p className="previous">{turn.followUp}</p>}
-            <strong>{turn.userMessage}</strong>
-            <p>{reply.message}</p>
+            <p className="reply">
+              <Sparkles aria-hidden="true" size={17} />
+              {reply.message}
+            </p>
             {requested === null && (
               <p className="note">
                 No shared opening for that request. The times below are for your current selection.
@@ -141,7 +158,16 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
             </div>
           </div>
         )}
-        {loading && <p role="status">Checking the catalogue…</p>}
+        {loading && (
+          <p role="status" className="thinking">
+            <span aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            Checking the catalogue…
+          </p>
+        )}
       </div>
       {(!reply || reply.ask) && !loading && (
         <div className="ideas">

@@ -5,6 +5,28 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('searchbox')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
 })
+test('search and Ask AI have one rounded focus ring and keep keyboard focus visible', async ({
+  page,
+}) => {
+  for (const field of ['search', 'adviser']) {
+    if (field === 'adviser') await page.getByRole('button', { name: 'Ask AI' }).click()
+    const form = field === 'search' ? page.getByRole('search') : page.locator('form.prompt')
+    const input = form.locator('input')
+    await input.click()
+    await expect(input).toBeFocused()
+    await expect(input).toHaveCSS('outline-style', 'none', { timeout: 1000 })
+    await expect(form).toHaveCSS('outline-style', 'solid')
+    await input.fill('camera')
+    await page.keyboard.press('Tab')
+    const button = form.locator('button:focus')
+    await expect(button).toHaveCSS('outline-style', 'solid')
+    await expect(form).toHaveCSS('outline-style', 'none')
+    await page.keyboard.press('Shift+Tab')
+    await expect(input).toBeFocused()
+    await expect(form).toHaveCSS('outline-style', 'solid')
+  }
+})
+
 test('search a tag, change time, return to that unit and recover from empty results', async ({
   page,
 }) => {
@@ -94,4 +116,95 @@ test('browse all 39 types, load their photos and open highlighted equipment', as
   )
   await page.getByRole('button', { name: 'Explore Cordless drill kit' }).click()
   await expect(page.getByRole('dialog').getByText('DRL-001')).toBeVisible()
+})
+
+test('connected photo can be dismissed mid-flight and opened again', async ({ page }) => {
+  const camera = page.getByRole('button', { name: 'Mirrorless camera kit', exact: true })
+  const dialog = page.getByRole('dialog')
+  // Observe the real animation without relying on a screenshot at a particular frame.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const dialog = document.querySelector('dialog')
+      const motion = dialog?.querySelector('.flight')?.getAnimations()[0]
+      if (!dialog || !motion) return
+      observer.disconnect()
+      document.body.dataset.flight = String(motion.effect?.getTiming().duration)
+      requestAnimationFrame(() => dialog.requestClose())
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+  })
+  await camera.click()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', /[0-9]+/)
+  const duration = Number(await page.locator('body').getAttribute('data-flight'))
+  expect(duration).toBeGreaterThan(0)
+  expect(duration).toBeLessThanOrEqual(320)
+  await expect(dialog).toHaveCount(0)
+  await expect(camera).toBeFocused()
+  await camera.click()
+  await expect(dialog.getByText('CAM-001')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Back to catalogue' }).click()
+  await expect(camera).toBeFocused()
+  await expect(page.locator('.tile .product').nth(1)).toBeVisible()
+  await expect(page.locator('.tile .product').nth(1)).toHaveCSS('opacity', '1')
+  await expect(page.locator('dialog')).toHaveCount(0)
+})
+
+test('reduced motion keeps search, favorites and details instant', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Photography', exact: true }).click()
+  const search = page.getByRole('searchbox')
+  await search.fill('CAM-001')
+  await page.getByRole('button', { name: 'Save Mirrorless camera kit' }).click()
+  await page.getByRole('button', { name: 'Mirrorless camera kit', exact: true }).click()
+  await expect(page.getByRole('dialog').getByText('CAM-001')).toBeVisible()
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(search).toHaveValue('CAM-001')
+  await expect(page.getByRole('button', { name: 'Unsave Mirrorless camera kit' })).toBeVisible()
+})
+
+test('the detail save button can be found by its visible name in both states', async ({ page }) => {
+  await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).click()
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: /^Save item/ })
+  await expect(save).toBeVisible()
+  await save.click()
+  await dialog.getByRole('button', { name: /^Saved/ }).click()
+  await expect(save).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.departing, .flight, .surface')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Explore Mirrorless camera kit' })).toBeFocused()
+})
+
+test('an adviser reply from a closed session cannot replace the new conversation', async ({
+  page,
+}) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let first = true
+  await page.route('**/api/adviser', async (route) => {
+    const delayed = first
+    first = false
+    if (delayed) await held
+    await route.fulfill({
+      json: { message: delayed ? 'Old reply' : 'Fresh reply', items: ['CAM'], mode: 'guided' },
+    })
+  })
+  const ask = page.getByRole('button', { name: 'Ask AI' })
+  await ask.click()
+  const request = page.waitForRequest('**/api/adviser')
+  await page.getByText('Hang a shelf').click()
+  const initial = await request
+  await expect(page.getByRole('status')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await ask.click()
+  await page.getByText('Host a movie night').click()
+  await expect(page.getByText('Fresh reply')).toBeVisible()
+  release()
+  await expect.poll(() => initial.failure()?.errorText).toContain('ABORTED')
+  await expect(page.getByText('Old reply')).toHaveCount(0)
 })

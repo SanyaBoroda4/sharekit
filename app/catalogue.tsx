@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import {
   ArrowRight,
@@ -46,6 +46,7 @@ import {
   maintenance,
 } from '../lib/catalogue'
 import Adviser from './adviser'
+import { captureTiles, panelMotion, pulse } from './motion'
 import { nextOpening } from '../lib/window'
 
 const icons = [Drill, Camera, Box, Scissors, AudioLines, Laptop, Hammer, Truck]
@@ -55,37 +56,47 @@ const defaults: Filters = { only: false, sort: 'featured' }
 
 function Panel({
   name,
+  trigger,
   close,
   children,
 }: {
   name: string
+  trigger: HTMLButtonElement | null
   close: () => void
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  const motion = useRef<ReturnType<typeof panelMotion> | null>(null)
+  useLayoutEffect(() => {
     const dialog = ref.current!
-    const prior = document.activeElement as HTMLElement
+    const prior = trigger ?? (document.activeElement as HTMLElement)
     dialog.showModal()
+    const transition = panelMotion(dialog, trigger)
+    motion.current = transition
     return () => {
+      transition.stop()
       dialog.close()
       prior?.focus({ preventScroll: true })
     }
-  }, [])
+  }, [trigger])
+  function dismiss() {
+    motion.current?.dismiss(close)
+  }
   return (
     <dialog
       ref={ref}
       aria-label={name}
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        dismiss()
       }}
       onClick={(e) => {
-        if (e.target === ref.current) close()
+        if (e.target === ref.current || (e.target as Element).closest('[data-dismiss]')) dismiss()
       }}
     >
+      <div className="shade" aria-hidden="true" />
       <section className="panel">
-        <button className="close icon" aria-label="Close panel" onClick={close}>
+        <button className="close icon" aria-label="Close panel" onClick={dismiss}>
           <X />
         </button>
         {children}
@@ -232,12 +243,21 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   const [panel, setPanel] = useState<Sheet | null>(null)
   const [timeOrigin, returnTo] = useState<'details' | null>(null)
   const [item, setItem] = useState<Code>('DRL')
+  const [origin, setOrigin] = useState<HTMLButtonElement | null>(null)
   const [back, setBack] = useState<Sheet | null>(null)
   const [limit, setLimit] = useState(12)
   const [conversation, setConversation] = useState<import('./adviser').Turn[]>([])
   const search = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLElement>(null)
   const catBar = useRef<HTMLDivElement>(null)
+  const rearrange = useRef<ReturnType<typeof captureTiles>>(undefined)
+  function beforeFilter() {
+    rearrange.current = captureTiles(results.current)
+  }
+  useLayoutEffect(() => {
+    rearrange.current?.()
+    rearrange.current = undefined
+  })
   useEffect(() => {
     try {
       const prev = JSON.parse(localStorage.getItem(storageKey) || '[]')
@@ -252,9 +272,10 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
       localStorage.setItem(storageKey, JSON.stringify(next))
     } catch {}
   }
-  function open(id: Code, source: Sheet | null = null) {
+  function open(id: Code, trigger: HTMLButtonElement | null) {
     setItem(id)
-    setBack(source)
+    setOrigin(trigger)
+    setBack(trigger ? null : 'ai')
     setPanel('details')
   }
   function jump() {
@@ -307,10 +328,13 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   )
   const fave = (id: Code, detail = false) => (
     <button
-      aria-label={(saved.includes(id) ? 'Unsave ' : 'Save ') + gear[id].name}
+      aria-label={detail ? undefined : (saved.includes(id) ? 'Unsave ' : 'Save ') + gear[id].name}
       aria-pressed={saved.includes(id)}
       className={detail ? 'secondary' : 'icon heart'}
-      onClick={() => toggle(id)}
+      onClick={(e) => {
+        pulse(e.currentTarget)
+        toggle(id)
+      }}
     >
       <Heart size={19} fill={saved.includes(id) ? 'currentColor' : 'none'} />
       {detail && (saved.includes(id) ? 'Saved' : 'Save item')}
@@ -427,7 +451,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                   type="button"
                   className={'spot spot' + k}
                   key={k}
-                  onClick={() => open(k)}
+                  onClick={(e) => open(k, e.currentTarget)}
                   aria-label={'Explore ' + gear[k].name}
                 >
                   <Plus size={18} />
@@ -483,6 +507,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                   key={name}
                   aria-pressed={name === group}
                   onClick={(e) => {
+                    if (name !== group) beforeFilter()
                     setGroup(name)
                     setLimit(12)
                     e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -522,7 +547,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                   <div className="tileText">
                     <p>{shortCategory(id)}</p>
                     <h3>
-                      <button onClick={() => open(id)}>
+                      <button onClick={(e) => open(id, e.currentTarget)}>
                         {gear[id].name}
                         <ArrowUpRight size={18} />
                       </button>
@@ -536,7 +561,13 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
             })}
           </div>
           {matches.length > limit && (
-            <button className="secondary more" onClick={() => setLimit(limit + 12)}>
+            <button
+              className="secondary more"
+              onClick={() => {
+                beforeFilter()
+                setLimit(limit + 12)
+              }}
+            >
               Show more equipment <ChevronDown size={17} />
             </button>
           )}
@@ -570,6 +601,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
         <Panel
           key={panel}
           name={panelNames[panel]}
+          trigger={panel === 'details' ? origin : null}
           close={() => setPanel(panel === 'time' ? timeOrigin : null)}
         >
           {panel === 'menu' && (
@@ -582,6 +614,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
             <FilterPanel
               value={filters}
               onChange={(f) => {
+                beforeFilter()
                 setFilters(f)
                 setLimit(12)
                 setPanel(null)
@@ -596,7 +629,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               update={setConversation}
               slot={slot}
               stamp={stamp}
-              open={(id) => open(id, 'ai')}
+              open={(id) => open(id, null)}
               setTime={setSlot}
             />
           )}
@@ -616,12 +649,15 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               <button
                 className="secondary full"
                 onClick={() => {
+                  setOrigin(null)
                   returnTo('details')
                   setPanel('time')
                 }}
               >
                 <CalendarDays size={18} />
-                {stamp}
+                <span key={stamp} className="timeStamp">
+                  {stamp}
+                </span>
                 <ChevronDown size={16} />
               </button>
               <div className="stock">
@@ -652,7 +688,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               </p>
               <div className="row">
                 {fave(item, true)}
-                <button className="primary" onClick={() => setPanel(null)}>
+                <button className="primary" data-dismiss>
                   Back to catalogue
                 </button>
               </div>

@@ -35,6 +35,14 @@ I used public book chapters, a publisher overview, agency case studies and resea
 - **If AI is unavailable.** The interface labels guided search. A missing model, busy server, timeout or failed request leaves the catalogue usable. The local demonstration runs on one computer. Public around-the-clock access, hosted Gemma evaluation, real availability and full conversational coverage remain separate work.
 - **Traceability.** Local test page for [SK-008 / #17](https://github.com/SanyaBoroda4/sharekit/issues/17). It explores parts of [REQ-002, REQ-003, REQ-020 and REQ-032](requirements.md). A Vercel preview, environment isolation and downstream acceptance still need their own evidence. This page closes no ticket.
 
+## Try the transitions · REQ-020
+
+Open the mirrorless camera from its picture in the grid. The picture moves into the detail panel in 280 ms. Close it to see the 155 ms return. Try pressing Escape during the opening and type a new search immediately. The close action should restore focus without waiting for the animation. Switch categories quickly, save an item and try Ask AI. Then repeat with reduced motion enabled on the device. Search should always respond as you type.
+
+The first motion test found no connection between the card and the panel. An early version delayed keyboard input until the exit finished. The final version closes the live dialog immediately and animates a temporary, non-interactive copy. The tests also caught a pending adviser request surviving dismissal and a difference between the visible and accessible names of the save button. The browser checks cover these cases at desktop and phone sizes. Confirm touch response on a physical phone separately.
+
+For a performance check, start a fresh Chrome session and record the first camera opening, several repetitions and quick category changes. Inspect the intervals between animation frames. The first opening was slower with full-screen blur and a large animated shadow. A translucent backdrop and a smaller shadow kept the same photo movement with less work. These observations are local to the test computer.
+
 ## Repeat the check locally
 
 Use Node 22.14 or newer and Chrome. From the folder with package.json run `npm ci`. Optional `npm run setup:adviser` downloads the pinned, verified model files into the ignored .models folder from Hugging Face. They never go into Git. Once installed, the prototype matches questions locally. Use only fictional examples.
