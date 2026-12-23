@@ -1,31 +1,7 @@
 import Image from 'next/image'
-import { useEffect, useState } from 'react'
 import { ArrowUpRight, Check, History, Heart, Layers, Clock3 } from 'lucide-react'
-import { gear, keys, hour, type Code, type Slot, type Day } from '../lib/catalogue'
+import { gear, hour, type Code, type Slot, type Day } from '../lib/catalogue'
 import { companions, kitFor, timeChoices } from '../lib/kit'
-
-const recentKey = 'sharekit.recent.v1'
-export function useRecent() {
-  const [recent, setRecent] = useState<Code[]>([])
-  useEffect(() => {
-    try {
-      const ids: unknown = JSON.parse(localStorage.getItem(recentKey) ?? '[]')
-      if (Array.isArray(ids)) {
-        const safe = [...new Set(ids.filter((x): x is Code => keys.includes(x)))].slice(0, 6)
-        queueMicrotask(() => setRecent(safe))
-      }
-    } catch {}
-  }, [])
-  function remember(id?: Code) {
-    const next = id ? [id, ...recent.filter((code) => id !== code)].slice(0, 6) : []
-    setRecent(next)
-    try {
-      if (next.length) localStorage.setItem(recentKey, JSON.stringify(next))
-      else localStorage.removeItem(recentKey)
-    } catch {}
-  }
-  return { recent, remember }
-}
 
 function Thumb({ id }: { id: Code }) {
   return (
@@ -76,6 +52,7 @@ export function Matches({
   stamp,
   active,
   choose,
+  recovery,
 }: {
   items: Code[]
   recent: boolean
@@ -83,6 +60,7 @@ export function Matches({
   stamp: string
   active: number
   choose: (id: Code) => void
+  recovery?: React.ReactNode
 }) {
   return (
     <div className="matches" onMouseDown={(e) => e.preventDefault()}>
@@ -119,7 +97,7 @@ export function Matches({
       </div>
       {!items.length && (
         <div className="noMatch" role="status">
-          No matches. Try a tool name or tag.
+          {recovery ?? 'No matches. Try a tool name or tag.'}
         </div>
       )}
     </div>
@@ -208,7 +186,7 @@ export function Bundle({
           <small>{tag}</small>
         </div>
       ))}
-      <button disabled={complete} onClick={() => save(kit.map(({ id }) => id))}>
+      <button aria-disabled={complete} onClick={() => !complete && save(kit.map(({ id }) => id))}>
         {complete ? <Check size={16} /> : <Heart size={16} />}
         {complete ? 'Kit saved' : 'Save kit'}
       </button>

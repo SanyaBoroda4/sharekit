@@ -1,4 +1,4 @@
-import { commonSlot, free, isDaily, type Code, type Day, type Slot } from './catalogue'
+import { commonSlot, free, gear, isDaily, type Code, type Day, type Slot } from './catalogue'
 
 export function nextOpening(codes: string[], days: Day[], slot: Slot): Slot | null {
   if (!codes.length || codes.some((code) => free(code, slot, days))) return null
@@ -20,6 +20,32 @@ export function nextOpening(codes: string[], days: Day[], slot: Slot): Slot | nu
   return null
 }
 
+export const weekday = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i
+
+// Prefer the visitor's time or later, then look earlier on the same date.
+// An explicit part of the day always constrains hourly equipment.
+export function sameDayOpening(question: string, days: Day[], items: Code[], slot: Slot) {
+  if (!items.length) return null
+  const { day, start, end } = slot
+  const earliest = days[day].earliest
+  if (items.some((id) => gear[id].daily)) {
+    if (earliest > 9) return null
+    return commonSlot(items, { day, start: 9, end: 18 }, days, question)
+  }
+  const first = Math.max(earliest, /\bafternoon\b/i.test(question) ? 12 : 9)
+  const limit = /\bmorning\b/i.test(question) ? 12 : 18
+  function from(hour: number) {
+    const candidate = commonSlot(
+      items,
+      { day, start: hour, end: hour + end - start },
+      days,
+      question,
+    )
+    return candidate && candidate.end <= limit ? candidate : null
+  }
+  return from(Math.max(first, start)) ?? (first < start ? from(first) : null)
+}
+
 // The preview understands a weekday and an optional part of the day.
 // Undefined means no supported date request. Null means no matching opening.
 export function requestedWindow(
@@ -28,14 +54,9 @@ export function requestedWindow(
   items: Code[],
   duration: number,
 ): Slot | null | undefined {
-  const day = question
-    .toLowerCase()
-    .match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/)?.[1]
+  const day = question.toLowerCase().match(weekday)?.[1]
   if (!day || !items.length) return undefined
   const index = days.findIndex((d) => d.long.toLowerCase().startsWith(day.slice(0, 3)))
   if (index === -1) return null
-  const start = Math.max(days[index].earliest, /\bafternoon\b/i.test(question) ? 12 : 9)
-  const endLimit = /\bmorning\b/i.test(question) ? 12 : 18
-  const candidate = commonSlot(items, { day: index, start, end: start + duration }, days)
-  return candidate && candidate.end <= endLimit ? candidate : null
+  return sameDayOpening(question, days, items, { day: index, start: 9, end: 9 + duration })
 }

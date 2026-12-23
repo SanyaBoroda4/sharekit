@@ -99,7 +99,17 @@ jobs:
           npm test
       - name: Build the production app
         run: npm run build
-      - name: Install the Playwright Chromium headless shell
-        run: npm exec --no -- playwright install --with-deps --only-shell chromium
-      - name: Test the production build on desktop and phone layouts
+      - name: Install Chromium headless shell and WebKit
+        run: npm exec --no -- playwright install --with-deps --only-shell chromium webkit
+      - name: Test desktop, phone touch input and phone WebKit on the production build
         run: npm run test:browser
+      - name: Save failure screenshots and traces for three days
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sharekit-browser-failures
+          path: |
+            test-results/**/test-failed-*.png
+            test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 3

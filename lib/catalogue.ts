@@ -139,11 +139,12 @@ export function unitStatus(unit: string, s: Slot, days?: Day[]) {
 export function free(unit: string, s: Slot, days?: Day[]) {
   return unitStatus(unit, s, days) === 'Available'
 }
-export function commonSlot(ids: Code[], s: Slot, days?: Day[]) {
+export function commonSlot(ids: Code[], s: Slot, days?: Day[], query = '') {
   if (!ids.length) return null
+  const units = ids.map((id) => matchCodes(id, query))
   for (let h = s.start; h + s.end - s.start <= 18; h++) {
     const test = { ...s, start: h, end: h + s.end - s.start }
-    if (ids.every((id) => gear[id].codes.some((c) => free(c, test, days)))) return test
+    if (units.every((codes) => codes.some((c) => free(c, test, days)))) return test
   }
   return null
 }
@@ -194,21 +195,59 @@ function normal(s: string) {
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 }
-function tag(s: string) {
-  return normal(s).replaceAll(' ', '')
+// Keep partial tags in the search box. Inside a sentence only a complete
+// number is a tag, so "a van 2 hours" can't silently select a unit.
+export function assetTag(q: string) {
+  const match = q.trim().match(/^([a-z]{3})[ -]?(\d+)$/i) ?? q.match(/\b([a-z]{3})[ -]?(\d{3})\b/i)
+  const id = match?.[1].toUpperCase() as Code | undefined
+  return match && id && keys.includes(id) ? id + '-' + match[2] : ''
 }
 export function matchCodes(id: Code, q: string) {
-  const v = tag(q)
-  return v && /^[a-z]{3}\d/.test(v)
-    ? gear[id].codes.filter((x) => tag(x).startsWith(v))
-    : gear[id].codes
+  const tag = assetTag(q)
+  return tag ? gear[id].codes.filter((x) => x.startsWith(tag)) : gear[id].codes
 }
+const aliases = new Map(
+  Object.entries({
+    cameras: 'camera',
+    drills: 'drill',
+    laptops: 'laptop',
+    projectors: 'projector',
+    tripods: 'tripod',
+    printers: 'printer',
+    miter: 'mitre',
+    saws: 'saw',
+    kits: 'kit',
+    microphones: 'microphone',
+    speakers: 'speaker',
+    stands: 'stand',
+    sanders: 'sander',
+  }),
+)
+const index = keys.map((id) => {
+  const g = gear[id]
+  const text = normal(
+    [
+      id,
+      g.name,
+      g.description,
+      g.contents,
+      g.category,
+      g.area,
+      g.storage,
+      shortCategory(id),
+      jobs[id],
+    ].join(' '),
+  )
+  return { id, text, name: normal(g.name) }
+})
 export function findGear(q: string): Code[] {
   const v = normal(q)
   if (!v) return keys
-  if (/^[a-z]{3}\d/.test(tag(q))) return keys.filter((id) => matchCodes(id, q).length)
+  const tag = assetTag(q)
+  if (tag) return keys.filter((id) => gear[id].codes.some((unit) => unit.startsWith(tag)))
   const words = v
     .split(' ')
+    .map((w) => aliases.get(w) ?? w)
     .filter(
       (w) =>
         ![
@@ -229,24 +268,9 @@ export function findGear(q: string): Code[] {
         ].includes(w),
     )
   if (!words.length) return []
-  return keys
-    .filter((id) => {
-      const g = gear[id]
-      const text = normal(
-        [
-          id,
-          g.name,
-          g.description,
-          g.category,
-          g.area,
-          g.storage,
-          shortCategory(id),
-          jobs[id],
-        ].join(' '),
-      )
-      return words.every((w) => text.includes(w))
-    })
-    .sort(
-      (a, b) => Number(normal(gear[b].name).includes(v)) - Number(normal(gear[a].name).includes(v)),
-    )
+  const phrase = words.join(' ')
+  return index
+    .filter(({ text }) => words.every((w) => text.includes(w)))
+    .sort((a, b) => Number(b.name.includes(phrase)) - Number(a.name.includes(phrase)))
+    .map(({ id }) => id)
 }

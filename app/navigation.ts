@@ -20,12 +20,20 @@ export function useNavigation() {
   // history.go() completes later. Keep the UI responsive and coalesce rapid
   // dismissals to the lowest requested depth before pushing any new panels.
   const returningTo = useRef<number | null>(null)
+  const afterClose = useRef<(() => void) | null>(null)
+  function afterReturn(action: () => void) {
+    if (returningTo.current === null) action()
+    else afterClose.current = action
+  }
   function push(level: number) {
     // The first interaction can happen before effects run during hydration.
     session.current ||= crypto.randomUUID?.() ?? String(performance.now())
     // Keep the router's page state even before its history wrapper is installed.
     // Otherwise Forward can reload the whole page and discard the panel stack.
-    history.pushState({ ...history.state, sharekit: { session: session.current, depth: level } }, '')
+    history.pushState(
+      { ...history.state, sharekit: { session: session.current, depth: level } },
+      '',
+    )
   }
   useEffect(() => {
     function restore(event: PopStateEvent) {
@@ -39,6 +47,9 @@ export function useNavigation() {
           return
         }
         returningTo.current = null
+        const action = afterClose.current
+        afterClose.current = null
+        if (next === 0 && depth.current === 0) action?.()
         if (next === target) {
           // WebKit can reset focus to the page or its fragment target after the
           // panel has already closed. Do not steal focus from a new interaction.
@@ -61,6 +72,7 @@ export function useNavigation() {
   }, [])
 
   function open(name: Sheet, item?: Code, trigger: PanelTrigger = null) {
+    afterClose.current = null
     const depthBefore = depth.current
     const frames = stack.current.slice(0, depthBefore)
     const parent = frames.at(-1)
@@ -83,5 +95,5 @@ export function useNavigation() {
     if (pending === null) history.go(target - before)
   }, [])
 
-  return { current: path.at(-1), previous: path.at(-2), open, close }
+  return { current: path.at(-1), previous: path.at(-2), open, close, afterReturn }
 }

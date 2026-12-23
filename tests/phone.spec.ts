@@ -1,0 +1,171 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'See search results' })).toBeEnabled()
+})
+
+// Chromium injects a finger through the browser's input system, including scroll
+// arbitration. WebKit replays DOM touch events to test our handler, not iOS itself.
+async function swipe(
+  page: Page,
+  target: Locator,
+  dx: number,
+  dy: number,
+  options: { edge?: number; cancel?: boolean; fromLeft?: boolean } = {},
+) {
+  await expect(target).toBeVisible()
+  await target.evaluate(async (element) => {
+    const panel = element.closest('.panel')
+    await Promise.allSettled((panel?.getAnimations() ?? []).map((a) => a.finished))
+  })
+  const box = (await target.boundingBox())!
+  const x = options.edge ?? box.x + (options.fromLeft ? 6 : box.width / 2)
+  const y = box.y + box.height / 2
+  const points = Array.from({ length: 9 }, (_, i) => ({ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }))
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const session = await page.context().newCDPSession(page)
+    try {
+      for (const [i, point] of points.entries()) {
+        await session.send('Input.dispatchTouchEvent', {
+          type: i === 0 ? 'touchStart' : 'touchMove',
+          touchPoints: [point],
+        })
+      }
+      await session.send('Input.dispatchTouchEvent', {
+        type: options.cancel ? 'touchCancel' : 'touchEnd',
+        touchPoints: [],
+      })
+    } finally {
+      await session.detach()
+    }
+  } else {
+    await page.evaluate(
+      ({ points, cancel }) => {
+        const hit = document.elementFromPoint(points[0].x, points[0].y)!
+        const send = (name: string, point: { x: number; y: number }, end = false) => {
+          const finger = { identifier: 1, clientX: point.x, clientY: point.y, target: hit }
+          const event = new Event(name, { bubbles: true, cancelable: true })
+          Object.assign(event, { touches: end ? [] : [finger], changedTouches: [finger] })
+          hit.dispatchEvent(event)
+        }
+        points.forEach((p, i) => send(i ? 'touchmove' : 'touchstart', p))
+        send(cancel ? 'touchcancel' : 'touchend', points.at(-1)!, true)
+      },
+      { points, cancel: options.cancel },
+    )
+  }
+}
+
+test('Home Screen help is visible at the top and explains Safari and the protected preview', async ({
+  page,
+}) => {
+  const install = page.getByRole('main').getByRole('button', { name: /Add to Home Screen/ })
+  await expect(install).toBeInViewport()
+  await install.tap()
+  const dialog = page.getByRole('dialog')
+  for (const label of [
+    'Open in Safari',
+    'Northfield Workshop',
+    'Edit Actions',
+    'Open as Web App',
+  ]) {
+    await expect(dialog).toContainText(label)
+  }
+  await expect(dialog.getByRole('button', { name: 'Install ShareKit' })).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  await dialog.getByRole('button', { name: 'Close panel' }).tap()
+  await expect(install).toHaveCount(0)
+})
+
+test('swiping right from the left edge returns one panel at a time and preserves search', async ({
+  page,
+}) => {
+  const search = page.getByRole('searchbox')
+  await search.fill('Camera')
+  await page.getByRole('button', { name: 'See search results' }).tap()
+  const card = page.getByRole('button', { name: 'Mirrorless camera kit', exact: true })
+  await card.tap()
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('button', { name: /·/ }).tap()
+  await expect(modal.getByLabel('Pickup date')).toBeVisible()
+  await swipe(page, modal.locator('h2'), 135, 8, { edge: 36 })
+  await expect(modal.getByRole('heading', { name: 'Mirrorless camera kit' })).toBeVisible()
+  await swipe(page, modal.locator('h2'), 140, 5, { edge: 36 })
+  await expect(modal).toHaveCount(0)
+  await expect(card).toBeFocused()
+  await expect(search).toHaveValue('Camera')
+  await expect(card).toBeInViewport()
+  await expect.poll(() => page.evaluate(() => history.state?.sharekit?.depth ?? 0)).toBe(0)
+  await swipe(page, page.getByRole('heading', { name: 'Search results' }), 142, 5, { edge: 36 })
+  await expect(search).toBeInViewport()
+  await expect(search).toHaveValue('Camera')
+})
+
+test('a swipe in the left margin of results also goes back to the field', async ({ page }) => {
+  const search = page.getByRole('searchbox')
+  await search.fill('Camera')
+  await search.press('Enter')
+  const heading = page.getByRole('heading', { name: 'Search results' })
+  await expect(heading).toBeInViewport()
+  await expect(search).not.toBeInViewport()
+  await swipe(page, heading, 145, 4, { edge: 8 })
+  await expect(search).toBeInViewport()
+  await expect(search).toHaveValue('Camera')
+})
+
+test('a pull from the item title dismisses, short or cancelled photo pulls do not', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).tap()
+  const modal = page.getByRole('dialog')
+  await swipe(page, modal.locator('.showpiece'), 2, 24)
+  await expect(modal).toBeVisible()
+  await swipe(page, modal.locator('.showpiece'), 0, 135, { cancel: true })
+  await expect(modal).toBeVisible()
+  await swipe(page, modal.locator('h2'), 4, 116)
+  await expect(modal).toHaveCount(0)
+})
+
+test('a photo pull closes details and the grip still works after scrolling', async ({ page }) => {
+  const open = page.getByRole('button', { name: 'Explore Mirrorless camera kit' })
+  const modal = page.getByRole('dialog')
+  await open.tap()
+  await swipe(page, modal.locator('.showpiece'), 6, 85)
+  await expect(modal).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => history.state?.sharekit?.depth ?? 0)).toBe(0)
+  await open.tap()
+  const panel = modal.locator('.panel')
+  await panel.evaluate((el) => (el.scrollTop = 120))
+  await swipe(page, modal.locator('h2'), 0, 95)
+  await expect(modal).toBeVisible()
+  await swipe(page, modal.locator('.grip'), 1, 120)
+  await expect(modal).toHaveCount(0)
+})
+
+test('time controls and ordinary scrolling never dismiss an item', async ({
+  page,
+  browserName,
+}) => {
+  await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).tap()
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('button', { name: /·/ }).tap()
+  await modal.getByLabel('Pickup date').selectOption('1')
+  await modal.getByLabel('From').selectOption('10')
+  await modal.getByLabel('Until').selectOption('12')
+  await modal.getByRole('button', { name: 'Check availability' }).tap()
+  const slider = modal.getByRole('slider')
+  await expect(slider).toHaveValue('10')
+  await slider.scrollIntoViewIfNeeded()
+  await swipe(page, slider, 145, 2, { fromLeft: true })
+  await expect(modal).toBeVisible()
+  if (browserName === 'chromium') await expect(slider).not.toHaveValue('10')
+  await modal.locator('.panel').evaluate((el) => (el.scrollTop = 0))
+  await expect(modal.locator('h2')).toBeInViewport()
+  await swipe(page, modal.locator('h2'), 1, -110)
+  await expect(modal).toBeVisible()
+  if (browserName === 'chromium')
+    await expect
+      .poll(() => modal.locator('.panel').evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0)
+})

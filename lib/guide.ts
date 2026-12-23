@@ -1,7 +1,8 @@
-import { type Code, findGear } from './catalogue'
+import { assetTag, type Code, findGear } from './catalogue'
+import { weekday } from './window'
 
 export type Match = { id: Code; score: number }
-export type Advice = { items: Code[]; message: string; ask?: 'camera' | 'cut' | 'more' }
+export type Advice = { items: Code[]; message: string; ask?: 'camera' | 'cut' | 'bike' | 'more' }
 export function guide(input: string, ranked: Match[]): Advice {
   const q = input.toLowerCase()
   if (/\b(weapons?|explosives?|bypass|disable guard|live mains|asbestos)\b/.test(q))
@@ -9,6 +10,16 @@ export function guide(input: string, ranked: Match[]): Advice {
       items: [],
       message: 'Please talk to workshop staff about this project before choosing equipment.',
     }
+  const tag = assetTag(q)
+  if (tag) {
+    const items = findGear(tag)
+    return {
+      items,
+      message: items.length
+        ? 'Here’s the equipment matching ' + tag + '.'
+        : 'That tag isn’t in this catalogue. Check the number or try the equipment name.',
+    }
+  }
   if (
     /^(?:help me with |i want to (?:make|do) )?(?:a |my )?(?:diy |woodworking |craft )?project[.?! ]*$/.test(
       q,
@@ -55,6 +66,12 @@ export function guide(input: string, ranked: Match[]): Advice {
       items: ['PRJ', 'SCR'],
       message: 'A projector and screen give you a surface to show the film wherever you set up.',
     }
+  if (/\bsew(?:ing)?\b/.test(q) && /\b(canvas|bags?)\b/.test(q))
+    return {
+      items: ['SEW'],
+      message:
+        'Ask the desk to check your fabric thickness and needle before using the sewing machine.',
+    }
   if (
     /\b(seam|hem|zipper|jeans|pants|trousers)\b/.test(q) &&
     /tear|torn|\brip(?:s|ped|ping)?\b|sew|repair|mend|shorten|fix/.test(q)
@@ -64,7 +81,10 @@ export function guide(input: string, ranked: Match[]): Advice {
       message:
         'The portable machine can mend a seam or turn up a hem. Bring matching thread and a scrap of the fabric to test.',
     }
-  if (/\b(mov(?:e|ing)|(?:haul|transport)(?:ing)?)\b/.test(q) && /furniture|sofa|bookcase|bulky/.test(q))
+  if (
+    /\b(mov(?:e|ing)|(?:haul|transport)(?:ing)?)\b/.test(q) &&
+    /furniture|sofa|bookcase|bulky/.test(q)
+  )
     return {
       items: ['VAN'],
       message:
@@ -76,12 +96,27 @@ export function guide(input: string, ranked: Match[]): Advice {
       message:
         'The recorder captures the conversation. For two speakers, the microphone pair gives each person a mic.',
     }
-  if (/(bicycle|bike)/.test(q) && /(fix|repair|broken)/.test(q))
+  if (
+    /\b(flat t[iy]re|puncture|inner tube)\b/.test(q) ||
+    (/\b(bicycle|bike)\b/.test(q) &&
+      /\b(wheels?|t[iy]res?|brakes?|chain|pedals?|gears?|handlebars?)\b/.test(q))
+  )
+    return {
+      items: [],
+      message:
+        'The catalogue doesn’t list specialist bike repair tools. Ask staff at the desk about the part you need.',
+    }
+  if (/\b(bicycle|bike)\b/.test(q) && /(fix|repair|broken)/.test(q))
     return {
       items: [],
       message:
         'Which part of the bike needs repair? The workshop has general hand tools. Check specialist tools with the desk.',
-      ask: 'more',
+      ask: 'bike',
+    }
+  if (/\blaser cut(?:ter|ting)?\b/.test(q))
+    return {
+      items: ['LSR'],
+      message: 'Check the laser cutter induction and approved materials with staff.',
     }
   if (/cut.*(wood|board|ply)|saw for wood/.test(q)) {
     if (/curve|rounded|circle/.test(q))
@@ -97,17 +132,26 @@ export function guide(input: string, ranked: Match[]): Advice {
       }
     return { items: [], message: 'Do you need straight cuts or curved shapes?', ask: 'cut' }
   }
-  const direct = findGear(q)
+  const task = q
+    .replace(weekday, ' ')
+    .replace(/\b(on|this|next|morning|afternoon)\b/g, ' ')
+    .trim()
+  const direct = /[a-z0-9]/.test(task) ? findGear(task) : []
+  if (/^(?:i |need |want |please |an? |some )*cameras?[.?! ]*$/.test(task))
+    return {
+      items: ['CAM'],
+      message:
+        'Start with the mirrorless camera kit for still photos. For video, try “video camera”.',
+    }
   const top = ranked[0]
-  const items =
-    direct.length && direct.length <= 3
-      ? direct
-      : top?.score >= 0.37
-        ? ranked
-            .filter((x) => x.score >= top.score - 0.075)
-            .slice(0, 3)
-            .map((x) => x.id)
-        : []
+  const items = direct.length
+    ? direct.slice(0, 3)
+    : top?.score >= 0.37
+      ? ranked
+          .filter((x) => x.score >= top.score - 0.075)
+          .slice(0, 3)
+          .map((x) => x.id)
+      : []
   return items.length
     ? {
         items,

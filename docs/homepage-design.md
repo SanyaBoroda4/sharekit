@@ -58,11 +58,11 @@ Use fictional examples. The following are visitor design choices for the preview
 
 1. Type Camera. Up to three photo suggestions show availability for the selected time. Use the arrow keys and Enter to open a suggestion, or submit without highlighting one to see all results. Escape dismisses suggestions and keeps the text.
 2. From results, open an item and its date picker. Go back one step at a time using the browser or a left-edge swipe. Check the search, filters, time, scroll position and focus. Try Forward. The page keeps panel details in memory for this visit. It does not add typed searches to the address.
-3. Pull the handle down on a phone to dismiss equipment details. A short pull should settle back. Slide the categories horizontally and scroll long descriptions normally. Close and Escape remain available. Repeat with reduced motion enabled.
+3. Pull down from the photo or title at the top of equipment details. The handle works even after scrolling. Short or interrupted pulls should settle back. Slide the categories horizontally and scroll long descriptions normally. Close and Escape remain available. Repeat with reduced motion enabled.
 4. Look up CAM-001 for a future open day from 10 am to noon. Slide the start time to 11 am, then noon. The two-hour duration stays fixed. Only the noon start clears that camera's booking. Daily loans keep the full-day selector.
 5. With CAM-001 available, look for a tripod and LED panels. [Curated kits](../lib/kit.ts) use one available physical tag per type for the whole interval. Save kit adds the equipment types to favorites. It creates no reservation and cannot establish eligibility.
 6. Reopen the empty search field to see up to three recently viewed types. The full row below the catalogue keeps up to six unique equipment types in this browser. Clear history leaves favorites intact.
-7. Open the menu or footer to find Add to Home Screen. In [Safari on iPhone](https://support.apple.com/guide/iphone/iphea86e5236/ios), use Share, Add to Home Screen and Open as Web App if available. Test the installed icon on a real device. The preview may require Vercel sign-in. The app uses the network and does not cache an offline copy of availability.
+7. Tap Install beside Northfield Workshop on a phone, or find Add to Home Screen in the menu or footer. In [Safari on iPhone](https://support.apple.com/guide/iphone/iphea86e5236/ios), use Share, Add to Home Screen and Open as Web App if available. Test the installed icon on a real device. The preview may require Vercel sign-in. The app uses the network and does not cache an offline copy of availability.
 
 ## Try the transitions · REQ-020
 

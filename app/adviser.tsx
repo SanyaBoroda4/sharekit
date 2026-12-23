@@ -6,14 +6,15 @@ import { ArrowRight, ArrowUpRight, Sparkles } from 'lucide-react'
 import {
   gear,
   keys,
-  commonSlot,
+  assetTag,
+  matchCodes,
   free,
   hour,
   type Code,
   type Slot,
   type Day,
 } from '../lib/catalogue'
-import { requestedWindow } from '../lib/window'
+import { requestedWindow, sameDayOpening } from '../lib/window'
 import { guide, type Advice } from '../lib/guide'
 export type Reply = Advice & { mode: 'semantic' | 'guided' }
 export type Turn = { question: string; userMessage: string; followUp?: string; answer: Reply }
@@ -35,20 +36,33 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
   const turn = history.at(-1)
   const reply = turn?.answer
   const previous = loading ? reply?.ask && reply.message : turn?.followUp
-  const next = reply && commonSlot(reply.items, slot, days)
+  const question = turn?.question ?? ''
+  const tag = assetTag(question)
+  const daily = reply?.items.some((id) => gear[id].daily)
   const requested =
     turn && requestedWindow(turn.question, days, turn.answer.items, slot.end - slot.start)
-  const offer = requested && (requested.day !== slot.day || requested.start !== slot.start)
+  const next =
+    turn && requested === undefined
+      ? sameDayOpening(question, days, turn.answer.items, slot)
+      : requested
+  const offer = next && (next.day !== slot.day || (!daily && next.start !== slot.start))
   const examples =
     reply?.ask === 'camera'
       ? ['My phone', 'A camera']
       : reply?.ask === 'cut'
         ? ['Straight cuts', 'Curved shapes']
-        : ['Hang a shelf', 'Take photos of shiny rings', 'Host a movie night']
+        : reply?.ask === 'bike'
+          ? ['The front wheel', 'The brakes']
+          : ['Hang a shelf', 'Take photos of shiny rings', 'Host a movie night']
   async function ask(value: string) {
     const question = value.trim()
-    if (!question || loading) return
-    const input = reply?.ask && turn ? (turn.question + ' ' + question).slice(-480) : question
+    if (!question || request.current) return
+    // Only carry context into a specific follow-up. A broad clarification
+    // such as "birdhouse" must not block a subsequent answer of "drill".
+    const input =
+      reply?.ask && reply.ask !== 'more' && turn
+        ? (turn.question + ' ' + question).slice(-480)
+        : question
     const controller = new AbortController()
     request.current = controller
     setPending(question)
@@ -108,20 +122,33 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
                 No shared opening for that request. The times below are for your current selection.
               </p>
             )}
-            {offer && requested && (
-              <button className="link" onClick={() => setTime(requested)}>
-                Use {days[requested.day].long}, {hour(requested.start)} – {hour(requested.end)} for
-                all items
+            {daily && (
+              <p className="note">
+                Can you pick up at 9 am? This is a full-day loan until 6 pm. Hourly tools keep your
+                selected hours.
+              </p>
+            )}
+            {offer && next && (
+              <button
+                className="link"
+                onClick={() => setTime(daily ? { ...slot, day: next.day } : next)}
+              >
+                {requested === undefined && next.start < slot.start && 'Earlier opening · '}
+                Use {days[next.day].long}, {hour(next.start)} – {hour(next.end)}
               </button>
             )}
+            {offer && <p className="note">Current selection</p>}
             {reply.items.map((k) => (
               <button className="suggest" key={k} onClick={() => open(k)}>
                 <Image src={'/gear/' + k + '.webp'} width={48} height={48} unoptimized alt="" />
                 <span>
                   {gear[k].name}
                   <small>
-                    {gear[k].codes.some((u) => free(u, slot, days)) ? 'Available' : 'Unavailable'} ·{' '}
-                    {gear[k].daily ? days[slot.day].label + ' · 9 am – 6 pm' : stamp}
+                    {tag && tag + ' · '}
+                    {matchCodes(k, question).some((u) => free(u, slot, days))
+                      ? 'Available'
+                      : 'Unavailable'}{' '}
+                    · {gear[k].daily ? days[slot.day].label + ' · 9 am – 6 pm' : stamp}
                   </small>
                   <small>
                     {gear[k].area}
@@ -135,15 +162,11 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
             ))}
             {!!reply.items.length && !offer && requested !== null && (
               <p className="note">
-                {next?.start === slot.start ? (
-                  'All shown items have a unit available for your time.'
-                ) : next ? (
-                  <button className="link" onClick={() => setTime(next)}>
-                    Change to {hour(next.start)} – {hour(next.end)} for all items
-                  </button>
-                ) : (
-                  'No shared slot left on this date. Try another day.'
-                )}
+                {next
+                  ? daily
+                    ? 'Available for the full workshop day.'
+                    : 'All shown items have a unit available for your time.'
+                  : 'No shared opening for this request on this date. Try another day.'}
               </p>
             )}
             <div className="responseFoot">
@@ -198,7 +221,8 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
           placeholder={reply?.ask ? 'Your answer' : 'I want to…'}
           value={text}
           onChange={(e) => write(e.target.value)}
-          disabled={loading}
+          readOnly={loading}
+          aria-busy={loading}
         />
         <button className="submit icon" aria-label="Send" disabled={!text.trim() || loading}>
           <ArrowRight size={21} />

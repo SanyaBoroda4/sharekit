@@ -434,12 +434,19 @@ h2 {
   flex-wrap: wrap;
   font-size: 14px;
 }
-.summary :is(button:first-child, span) {
+.summary > :is(button:first-child, span) {
   background: #f5f4ef;
   padding: 7px 13px;
   border-radius: 18px;
   overflow-wrap: anywhere;
   max-width: 100%;
+}
+.summary button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.summary button > svg {
+  flex-shrink: 0;
 }
 .grid {
   display: grid;
@@ -1137,6 +1144,9 @@ dialog::backdrop {
     right: -36px;
   }
   .listing {
+    /* Keep the left margin inside the results swipe area. */
+    width: 100%;
+    padding-inline: 5%;
     padding-top: 24px;
   }
   .toolbar {

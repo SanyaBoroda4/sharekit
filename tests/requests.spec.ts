@@ -1,0 +1,198 @@
+import { expect, test, type Page } from '@playwright/test'
+import { forDate } from '../lib/catalogue'
+
+async function openPage(page: Page) {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'See search results' })).toBeEnabled()
+}
+
+test.beforeEach(async ({ page }) => openPage(page))
+
+async function chooseTime(page: Page, day: number, start: number, end: number) {
+  await page.locator('.controls').getByRole('button', { name: /·/ }).click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Pickup date').selectOption(String(day))
+  await modal.getByLabel('From').selectOption(String(start))
+  await modal.getByLabel('Until').selectOption(String(end))
+  await modal.getByRole('button', { name: 'Check availability' }).click()
+  await expect(modal).toHaveCount(0)
+}
+
+async function ask(page: Page, message: string) {
+  const prompt = page.getByRole('textbox', { name: 'Describe your project' })
+  await prompt.fill(message)
+  await prompt.press('Enter')
+  await expect(page.locator('.exchange strong')).toHaveText(message)
+  await expect(page.locator('.reply')).toBeVisible()
+  return prompt
+}
+
+test('two open tabs share saved items and recent history, including removal and clearing', async ({
+  page,
+  context,
+}) => {
+  const second = await context.newPage()
+  await openPage(second)
+  for (const [tab, name] of [
+    [page, 'Mirrorless camera kit'],
+    [second, 'Cordless drill kit'],
+  ] as const) {
+    await tab.getByRole('button', { name: 'Save ' + name, exact: true }).click()
+    await tab.getByRole('button', { name: 'Explore ' + name }).click()
+    await tab.getByRole('button', { name: 'Close panel' }).click()
+    await expect(tab.getByRole('dialog')).toHaveCount(0)
+  }
+  for (const tab of [page, second]) {
+    await expect(tab.getByRole('button', { name: 'Saved equipment, 2' })).toBeVisible()
+    await expect(tab.getByRole('button', { name: /^Reopen/ })).toHaveCount(2)
+  }
+  await page.getByRole('button', { name: 'Unsave Mirrorless camera kit' }).click()
+  await second.getByRole('button', { name: 'Clear history' }).click()
+  await expect(page.getByRole('button', { name: /^Reopen/ })).toHaveCount(0)
+  await expect(second.getByRole('button', { name: 'Saved equipment, 1' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Unsave Cordless drill kit' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Reopen/ })).toHaveCount(0)
+})
+
+test('reopening the page preserves a valid date and replaces an expired time even in the picker', async ({
+  page,
+}) => {
+  const date = forDate(new Date())[1].iso
+  await chooseTime(page, 1, 10, 12)
+  await page.clock.setFixedTime(date + 'T12:15:00Z')
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+  await expect(page.locator('.controls')).toContainText('Today · 10 am – 12 pm')
+  await page.locator('.controls').getByRole('button', { name: /·/ }).click()
+  await page.clock.setFixedTime(date + 'T15:30:00Z')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  const picker = page.getByRole('dialog')
+  await expect(picker.getByLabel('From').locator('option[value="10"]')).toHaveCount(0)
+  await expect(picker).toContainText(/passed/i)
+  await picker.getByRole('button', { name: 'Check availability' }).click()
+  await expect(page.locator('.controls')).not.toContainText('10 am')
+})
+
+test('an exact tag hidden by a category offers to remove the filter without losing the query', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Photography', exact: true }).click()
+  await page.getByRole('searchbox').fill('DRL-001')
+  const recovery = page.getByRole('button', { name: /show DRL-001/i })
+  await expect(recovery.first()).toBeInViewport()
+  await recovery.first().click()
+  await expect(page.getByRole('searchbox')).toHaveValue('DRL-001')
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('article')).toContainText('Cordless drill kit')
+  await expect(page.getByRole('article')).toContainText('of 1 available')
+})
+
+test('a long unbroken search leaves its clear icon within reach', async ({ page }) => {
+  const search = page.getByRole('searchbox')
+  await search.fill('ShareKitCameraTripodWithTwoLEDLightsAndWirelessMicrophone'.repeat(2))
+  await search.press('Enter')
+  const clear = page.locator('.summary button').first().locator('svg')
+  await expect(clear).toBeInViewport({ ratio: 1 })
+  await clear.click()
+  await expect(search).toHaveValue('')
+})
+
+test('the keyboard stays in the adviser for follow-ups and visitors can move focus away', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Ask AI' }).click()
+  const prompt = await ask(page, 'Take photos of shiny rings')
+  await expect(prompt).toBeFocused()
+  await page.keyboard.type('My phone')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.suggest')).toHaveCount(2)
+  await expect(prompt).toBeFocused()
+  let release!: () => void
+  const waiting = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/adviser', async (route) => {
+    await waiting
+    await route.abort()
+  })
+  await prompt.fill('projector')
+  await prompt.press('Enter')
+  const close = page.getByRole('button', { name: 'Close panel' })
+  await close.focus()
+  release()
+  await expect(page.locator('.suggest').first()).toContainText('Portable projector')
+  await expect(close).toBeFocused()
+})
+
+test('the adviser resolves follow-ups about a bike, an unknown project and a named tool', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Ask AI' }).click()
+  await ask(page, 'Repair my bike')
+  await expect(page.locator('.reply')).toContainText('Which part')
+  await ask(page, 'The front wheel')
+  await expect(page.locator('.reply')).not.toContainText('Which part')
+  await ask(page, 'I have a flat tyre')
+  await expect(page.locator('.reply')).toContainText(/staff|desk/i)
+  await ask(page, 'birdhouse')
+  await ask(page, 'drill')
+  await expect(page.locator('.suggest').first()).toContainText('Cordless drill')
+})
+
+test('the adviser keeps its own exact unit through the suggestion, details, kit and next opening', async ({
+  page,
+}) => {
+  await chooseTime(page, 1, 10, 12)
+  await page.getByRole('searchbox').fill('CAM-002')
+  await page.getByRole('searchbox').press('Escape')
+  await page.getByRole('button', { name: 'Ask AI' }).click()
+  await ask(page, 'CAM-001')
+  const card = page.locator('.suggest')
+  await expect(card).toContainText('CAM-001')
+  await expect(card).toContainText('Unavailable')
+  await card.click()
+  const modal = page.getByRole('dialog')
+  await expect(modal.locator('.stock strong')).toHaveText(['CAM-001'])
+  await expect(modal.locator('.stock')).toContainText('Booked')
+  await expect(modal.getByRole('button', { name: 'Save kit' })).toHaveCount(0)
+  await modal.getByRole('button', { name: /Next opening.*12 pm/ }).click()
+  await expect(modal.locator('.stock')).toContainText('Available')
+  await modal.getByRole('button', { name: 'Suggestions' }).click()
+  await expect(card).toContainText('Available')
+  await expect(card).toContainText('12 pm – 2 pm')
+})
+
+test('when only an earlier opening fits, the adviser can move the entire photo kit', async ({
+  page,
+}) => {
+  // Advance to the next open date so the old default has actually expired.
+  const first = forDate(new Date())[1].iso
+  await page.clock.setFixedTime(first + 'T12:15:00Z')
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+  await expect(page.locator('.controls')).toContainText('Today')
+  await chooseTime(page, 0, 14, 17)
+  await page.getByRole('button', { name: 'Ask AI' }).click()
+  await ask(page, 'Photos of shiny rings with my phone')
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('button', { name: /Earlier opening.*12 pm – 3 pm/ }).click()
+  await expect(modal.locator('.suggest')).toHaveCount(2)
+  for (const card of await modal.locator('.suggest').all()) {
+    await expect(card).toContainText('Available · Today · 12 pm – 3 pm')
+  }
+})
+
+test('the adviser offers a full day for the van and keeps the hourly window for other items', async ({
+  page,
+}) => {
+  const weekday = forDate(new Date())[1].long.slice(0, 3)
+  const name = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].find((d) =>
+    d.startsWith(weekday),
+  )
+  await chooseTime(page, 2, 10, 12)
+  await page.getByRole('button', { name: 'Ask AI' }).click()
+  await ask(page, 'Move furniture on ' + name + ' afternoon')
+  const modal = page.getByRole('dialog')
+  await expect(modal).toContainText(/pick up.*9 am/i)
+  await modal.getByRole('button', { name: /Use .*9 am – 6 pm/ }).click()
+  await expect(modal.getByRole('button', { name: /Use .*9 am – 6 pm/ })).toHaveCount(0)
+  await modal.getByRole('button', { name: 'Close panel' }).click()
+  await expect(page.locator('.controls')).toContainText('10 am – 12 pm')
+})

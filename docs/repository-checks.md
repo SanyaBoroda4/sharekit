@@ -51,7 +51,7 @@ To repeat the app checks from a clean checkout on Windows with Node 24, run this
     Invoke-ShareKitNpm run lint
     Invoke-ShareKitNpm test
     Invoke-ShareKitNpm run build
-    Invoke-ShareKitNpm exec --no '--' playwright install --only-shell chromium
+    Invoke-ShareKitNpm exec --no '--' playwright install --only-shell chromium webkit
     Invoke-ShareKitNpm run test:browser
 }
 ```
@@ -60,7 +60,25 @@ On Ubuntu the workflow also installs the browser's system dependencies with `--w
 
 **Failure rehearsal for SK-008.** In a disposable copy, a deliberate change cleared the search for CAM-001 only at phone widths. The build and desktop test passed. The [phone test](../tests/home.spec.ts) expected one result, found 12 and exited with status 1. This caught the problem even with a healthy homepage running on the developer's usual port. The test copy was restored and rebuilt.
 
-The clean checkout uses fictional data and guided search without downloading the optional model. A passing run covers the built app in headless Chromium. The hosted preview, physical phone, data isolation and rollback still need separate release evidence.
+The clean checkout uses fictional data and guided search without downloading the optional model. The browser projects cover desktop Chromium, touch-enabled phone Chromium and [phone-sized WebKit](https://playwright.dev/docs/browsers#webkit). Tests run without an AI reviewer or API key. The hosted preview, physical phone, data isolation and rollback still need separate release evidence.
+
+### Turn each confirmed website fault into a test
+
+1. Record the starting state, action and expected result. Use a fixed workshop date for time rules and synthetic equipment tags. Put a rule in a `tests/*.test.ts` file. Put interactions that depend on a browser in `tests/*.spec.ts`.
+2. Run the new test against the broken build and check **why** it fails. Fix the code and run the same test again. Keep the test in the PR and run the whole suite. A new test is picked up automatically by `npm test` or `npm run test:browser`.
+3. On the PR, open **ShareKit tests**. A failed assertion fails the job. For a browser failure, the workflow keeps a screenshot and a Playwright trace in the run’s **sharekit-browser-failures** artifact for three days. Use only synthetic data on the isolated server. To inspect the downloaded trace locally, run `npm exec --no -- playwright show-trace path/to/trace.zip`. The trace can include page contents and network requests.
+
+The [navigation checks](../tests/navigation.spec.ts) reproduce the loss of selected time after using the home or skip link, a delayed Back undoing a jump from the footer, and a double-click or text drag closing an item. The [phone checks](../tests/phone.spec.ts) start 36 px from the left, pull on the title, photo and grip, interrupt a gesture, and check the time slider. The previous mouse drag missed these failures. Chromium receives emulated finger input, including browser scrolling. WebKit gets a replay of the touch events. That replay checks ShareKit’s response and cannot reproduce Safari’s own gesture recognizer.
+
+The [search and timing tests](../tests/requests.test.ts) use a fixed workshop clock. They check ordinary names, tag prefixes, kit contents, guided examples, earlier shared openings, a camera booked until noon and full-day pickup. The [browser scenarios](../tests/requests.spec.ts) also cover changes in another tab, a date rolling over while the picker is open, an active filter hiding a tag, a long query, keyboard focus and complete adviser conversations. One test advances the browser clock and sends the same resume event as a returning page. Another opens two tabs in the same browser context and checks that a save and a removal survive reload.
+
+### Short check on a physical iPhone
+
+Record the commit, iOS version, browser, date and outcome. Keep the result separate from automated tests. Use the same signed-in preview throughout.
+
+1. From a messaging app, choose **Open in Safari**. Sign in to Vercel if needed. Confirm that **Northfield Workshop** appears. The **Install** control explains the steps. In [Safari’s Share menu](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios), choose **Add to Home Screen**. If it is hidden, select **Edit Actions**. Turn on **Open as Web App** if offered, then **Add**. Launch the icon. Check that ShareKit opens and record any new sign-in prompt.
+2. Type Camera with the keyboard open. Tap the arrow, open the mirrorless kit, then open the time picker. Swipe right from near the left edge once for details and once more for results. The selected camera, search and scroll position should remain. Repeat using the visible buttons.
+3. Reopen the camera. A short pull should settle back. Pull down on the photo or title at the top to close. Scroll the panel and try the grip. Verify ordinary scrolling, the slider and a cancelled swipe independently. Repeat from the Home Screen icon.
 
 ### Checks added after the first review of [draft #65](https://github.com/SanyaBoroda4/sharekit/pull/65)
 

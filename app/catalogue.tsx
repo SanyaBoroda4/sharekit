@@ -30,7 +30,7 @@ import {
   SquarePlus,
 } from 'lucide-react'
 import {
-  keys,
+  assetTag,
   gear,
   groups,
   labels,
@@ -38,7 +38,6 @@ import {
   type Slot,
   type Day,
   shortCategory,
-  defaultSlot,
   findGear,
   free,
   hour,
@@ -50,8 +49,10 @@ import Adviser from './adviser'
 import { captureTiles, panelMotion, pulse } from './motion'
 import { nextOpening } from '../lib/window'
 import { useNavigation, type PanelTrigger, type Sheet } from './navigation'
-import { panelGestures } from './gesture'
-import { Matches, Recent, useRecent, Timeline, Bundle } from './discovery'
+import { panelGestures, resultsGestures } from './gesture'
+import { Matches, Recent, Timeline, Bundle } from './discovery'
+import { useSaved, useRecent } from './lists'
+import { onDate, useWorkshop } from './workshop'
 import { useInstallation, Install } from './install'
 
 const icons = [Drill, Camera, Box, Scissors, AudioLines, Laptop, Hammer, Truck]
@@ -74,6 +75,7 @@ function Panel({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const pressedBackdrop = useRef(false)
   const motion = useRef<ReturnType<typeof panelMotion> | null>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
@@ -101,9 +103,13 @@ function Panel({
         e.preventDefault()
         dismiss()
       }}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = e.target === e.currentTarget
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) dismiss()
+        if (e.target === ref.current && pressedBackdrop.current && e.detail < 2) dismiss()
         else if ((e.target as Element).closest('[data-dismiss]')) dismiss(true)
+        pressedBackdrop.current = false
       }}
     >
       <div className="shade" aria-hidden="true" />
@@ -116,7 +122,6 @@ function Panel({
         </div>
         {children}
       </section>
-      <div className="backEdge" aria-hidden="true" />
     </dialog>
   )
 }
@@ -136,16 +141,22 @@ function TimePicker({
   days,
   value,
   daily,
+  expired,
   onChange,
 }: {
   days: Day[]
   value: Slot
   daily: boolean
+  expired: boolean
   onChange: (slot: Slot) => void
 }) {
-  const [s, set] = useState(() =>
-    daily && days[value.day].earliest > 9 ? { ...value, day: value.day + 1 } : value,
-  )
+  const [draft, edit] = useState(() => ({ iso: days[value.day].iso, slot: value }))
+  const retained = onDate(days, draft.iso, draft.slot)
+  const current = retained ?? value
+  const s = daily && days[current.day].earliest > 9 ? { ...current, day: current.day + 1 } : current
+  function set(slot: Slot) {
+    edit({ iso: days[slot.day].iso, slot })
+  }
   return (
     <>
       <div className="eyeline">
@@ -153,6 +164,9 @@ function TimePicker({
         Workshop time
       </div>
       <h2>When do you need it?</h2>
+      {(expired || !retained) && (
+        <p role="status">The previous pickup time has passed. Check the new selection below.</p>
+      )}
       <p>
         {daily
           ? 'Full day only. Pick up at 9 am and return by 6 pm Eastern.'
@@ -257,15 +271,14 @@ const panelNames: Record<Sheet, string> = {
   details: 'Equipment details',
   hours: 'Workshop hours',
 }
-const storageKey = 'sharekit.saved.v1'
-export default function Catalogue({ initialDays: days }: { initialDays: Day[] }) {
+export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
   const [searchText, setQuery] = useState<string | null>(null)
   const query = searchText ?? ''
   const [group, setGroup] = useState('')
   const [filters, setFilters] = useState<Filters>(defaults)
-  const [saved, setSaved] = useState<Code[]>([])
+  const { saved, save, toggle } = useSaved()
   const [savedOnly, showSaved] = useState(false)
-  const [slot, setSlot] = useState(() => defaultSlot(days))
+  const { days, slot, setSlot, expired } = useWorkshop(initialDays)
   const navStack = useNavigation()
   const { current, previous, close } = navStack
   const panel = current?.name
@@ -279,8 +292,8 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   const [conversation, setConversation] = useState<import('./adviser').Turn[]>([])
   const search = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLElement>(null)
-  const jumpAfterClose = useRef(false)
   const catBar = useRef<HTMLDivElement>(null)
+  useEffect(() => resultsGestures(results.current!), [])
   const rearrange = useRef<ReturnType<typeof captureTiles>>(undefined)
   useLayoutEffect(() => {
     // Preserve early input and only enable submission once we can prevent a page reload.
@@ -293,22 +306,6 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
     rearrange.current?.()
     rearrange.current = undefined
   })
-  useEffect(() => {
-    try {
-      const prev = JSON.parse(localStorage.getItem(storageKey) || '[]')
-      if (Array.isArray(prev) && prev.length)
-        queueMicrotask(() => setSaved(keys.filter((k) => prev.includes(k))))
-    } catch {}
-  }, [])
-  function save(next: Code[]) {
-    setSaved(next)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-    } catch {}
-  }
-  function toggle(id: Code) {
-    save(saved.includes(id) ? saved.filter((x) => x !== id) : [...saved, id])
-  }
   function open(id: Code, trigger: PanelTrigger) {
     suggest(false)
     search.current?.blur()
@@ -322,15 +319,8 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
     })
   }
   function jump() {
-    if (panel) jumpAfterClose.current = true
-    else showResults()
+    navStack.afterReturn(showResults)
   }
-  useLayoutEffect(() => {
-    if (!panel && jumpAfterClose.current) {
-      jumpAfterClose.current = false
-      showResults()
-    }
-  }, [panel])
   function reset(only = false) {
     setQuery('')
     setGroup('')
@@ -346,15 +336,39 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
     close()
   }
   const tags = (id: Code) => matchCodes(id, query)
-  const shownUnits = !fromAdviser && tags(item).length ? tags(item) : gear[item].codes
+  const units = fromAdviser ? matchCodes(item, conversation.at(-1)?.question ?? '') : tags(item)
+  const shownUnits = units.length ? units : gear[item].codes
   const opening = panel === 'details' ? nextOpening(shownUnits, days, slot) : null
   const count = (id: Code) => tags(id).filter((u) => free(u, slot, days)).length
-  const matches = findGear(query).filter(
+  const found = findGear(query)
+  const matches = found.filter(
     (id) =>
       (!savedOnly || saved.includes(id)) &&
       (!group || gear[id].category === group) &&
       (!filters.only || count(id) > 0),
   )
+  const tag = assetTag(query)
+  const hiddenTag = !matches.length && found.length === 1 && gear[found[0]].codes.includes(tag)
+  const recovery = hiddenTag ? (
+    <>
+      {tag} is hidden by {group || 'the availability filter'}.
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          setGroup('')
+          setFilters(defaults)
+          showSaved(false)
+          suggest(false)
+          search.current?.blur()
+          catBar.current?.scrollTo({ left: 0 })
+          showResults()
+        }}
+      >
+        Show {tag} and clear filters
+      </button>
+    </>
+  ) : undefined
   if (filters.sort === 'az') matches.sort((a, b) => gear[a].name.localeCompare(gear[b].name))
   if (filters.sort === 'available') matches.sort((a, b) => count(b) - count(a))
   const showRecent = !query.trim()
@@ -395,12 +409,28 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
   )
   return (
     <>
-      <a className="skip" href="#equipment">
+      <a
+        className="skip"
+        href="#equipment"
+        onClick={(e) => {
+          e.preventDefault()
+          showResults()
+        }}
+      >
         Skip to equipment
       </a>
       <header>
         <div className="wrap header">
-          <a href="#" onClick={() => reset()} aria-label="ShareKit home" className="brand">
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault()
+              reset()
+              window.scrollTo({ top: 0 })
+            }}
+            aria-label="ShareKit home"
+            className="brand"
+          >
             <svg width="35" height="37" viewBox="0 0 40 40" aria-hidden="true">
               <path
                 fill="currentColor"
@@ -437,9 +467,20 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
         <section className="hero">
           <div className="wrap banner">
             <div className="intro">
-              <button className="place" onClick={() => navStack.open('hours')}>
-                <MapPin size={16} /> Northfield Workshop
-              </button>
+              <div className="workshopRow">
+                <button className="place" onClick={() => navStack.open('hours')}>
+                  <MapPin size={16} /> Northfield Workshop
+                </button>
+                {!installation.standalone && (
+                  <button
+                    className="installHelp"
+                    aria-label="Install ShareKit · Add to Home Screen"
+                    onClick={() => navStack.open('install')}
+                  >
+                    <SquarePlus size={16} /> Install
+                  </button>
+                )}
+              </div>
               <h1>
                 What will you
                 <br />
@@ -539,6 +580,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                   stamp={stamp}
                   active={highlight}
                   choose={(id) => open(id, null)}
+                  recovery={recovery}
                 />
               )}
               <div className="hint">
@@ -605,6 +647,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               </button>
             </div>
           </div>
+          {expired && <p role="status">Your pickup time has passed. Check the new time above.</p>}
           <div className="categories" role="group" aria-label="Categories" ref={catBar}>
             {['', ...groups].map((name, i) => {
               const Symbol = i ? icons[i - 1] : LayoutGrid
@@ -629,7 +672,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
             <div className="summary">
               {query && (
                 <button onClick={() => setQuery('')}>
-                  “{query}” <X size={15} />
+                  <span>“{query}”</span> <X size={15} />
                 </button>
               )}
               {filters.only && <span>Available only</span>}
@@ -686,9 +729,10 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 {savedOnly && !saved.length ? 'Your saved list is empty' : 'No matching equipment'}
               </h3>
               <p>
-                {savedOnly && !saved.length
-                  ? 'Use the heart on any item to keep it here on this device.'
-                  : 'Try a shorter search, another time or a different category.'}
+                {recovery ??
+                  (savedOnly && !saved.length
+                    ? 'Use the heart on any item to keep it here on this device.'
+                    : 'Try a shorter search, another time or a different category.')}
               </p>
               <button className="primary" onClick={() => reset()}>
                 Show all equipment
@@ -749,6 +793,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
               days={days}
               value={slot}
               daily={previous?.name === 'details' && selected.daily}
+              expired={expired}
               onChange={dateChange}
             />
           )}
@@ -778,6 +823,9 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 {selected.onsite && ' · On site only'}
               </div>
               <h2>{selected.name}</h2>
+              {expired && (
+                <p role="status">Your pickup time has passed. Check the new time below.</p>
+              )}
               <p>
                 {selected.description} {selected.contents}
               </p>
@@ -804,7 +852,7 @@ export default function Catalogue({ initialDays: days }: { initialDays: Day[] })
                 days={days}
                 slot={slot}
                 saved={saved}
-                save={(ids) => save([...new Set([...saved, ...ids])])}
+                save={save}
               />
               <div className="stock">
                 {shownUnits.map((code) => (

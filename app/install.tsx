@@ -55,11 +55,23 @@ export function Install({ prompt }: { prompt: null | (() => void) }) {
         </button>
       )}
       <h3>On iPhone or iPad</h3>
-      <p>
-        Open this page in Safari. Tap <Share size={16} aria-hidden="true" /> Share, then choose{' '}
-        <strong>Add to Home Screen</strong>. Turn on <strong>Open as Web App</strong> if offered and
-        tap <strong>Add</strong>.
-      </p>
+      <ol className="installSteps">
+        <li>
+          Coming from Telegram? Choose <strong>Open in Safari</strong>. Sign in to Vercel if asked.
+          Wait until you see <strong>Northfield Workshop</strong>.
+        </li>
+        <li>
+          In Safari, tap <Share size={16} aria-hidden="true" /> <strong>Share</strong> in the
+          toolbar or page menu. Scroll down to <strong>Add to Home Screen</strong>.
+          <p className="note">
+            Missing the option? At the bottom of Safari’s list, tap <strong>Edit Actions</strong>{' '}
+            and add it.
+          </p>
+        </li>
+        <li>
+          Turn on <strong>Open as Web App</strong> if offered, then tap <strong>Add</strong>.
+        </li>
+      </ol>
       <h3>On Android or desktop</h3>
       <p>Open your browser menu and choose Install app or Add to Home Screen, if available.</p>
       <p className="note">
