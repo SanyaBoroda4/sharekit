@@ -180,6 +180,8 @@ test('a stale tab saving a drill cannot replace a camera saved elsewhere', async
 })
 
 test('a full device cannot leave half a kit in Saved after reload', async ({ page }) => {
+  // Always leave another pickup time on the slider, even near closing.
+  await chooseTime(page, 1, 12, 13)
   await page.getByRole('button', { name: 'Save Mirrorless camera kit', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Saved equipment, 1' })).toBeVisible()
   await page.getByRole('button', { name: 'Explore Mirrorless camera kit' }).click()
@@ -194,6 +196,12 @@ test('a full device cannot leave half a kit in Saved after reload', async ({ pag
   await dialog.getByRole('button', { name: 'Save kit' }).click()
   await expect(dialog.getByRole('alert')).toContainText('Couldn’t save the full kit')
   await expect(dialog.getByRole('button', { name: 'Save kit' })).toBeEnabled()
+  const time = dialog.getByRole('slider', { name: 'Start time' })
+  await expect(time).toHaveValue('12')
+  await time.press('ArrowRight')
+  await expect(time).toHaveValue('13')
+  await expect(dialog.getByRole('button', { name: 'Save kit' })).toBeEnabled()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Unsave Mirrorless camera kit' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Saved equipment, 1' })).toBeVisible()

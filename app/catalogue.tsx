@@ -946,6 +946,7 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
                 <Timeline units={shownUnits} days={days} slot={slot} change={setSlot} />
               )}
               <Bundle
+                key={[item, days[slot.day].iso, slot.start, slot.end, ...shownUnits].join('/')}
                 item={item}
                 units={shownUnits}
                 days={days}
