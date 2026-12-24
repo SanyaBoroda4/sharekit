@@ -32,7 +32,17 @@ I used public book chapters, a publisher overview, agency case studies and resea
 
 ### Northfield Community Makerspace sample inventory
 
-The [business brief](https://modern-engineering-pathway.vercel.app/exercise/brief) calls for about 120 items, 180 members, six staff and volunteers, a van and two cargo bikes. The [inventory](../lib/gear.json) has 120 physical tags across 39 types, including a single laser cutter. Rooms, shelf names, kit contents and schedules are fictional. Try searching for “photo studio”, “fabrication lab” or an exact tag.
+The [business brief](https://modern-engineering-pathway.vercel.app/exercise/brief) calls for about 120 items, 180 members, six staff and volunteers, a van and two cargo bikes. The [inventory](../lib/gear.json) has 120 active tags across 39 types, including a single laser cutter. Rooms, shelf names, kit contents and schedules are fictional. Try searching for “photo studio”, “fabrication lab” or an exact tag.
+
+### Mobile catalogue · [SK-011 / #20](https://github.com/SanyaBoroda4/sharekit/issues/20) · [REQ-002](requirements.md#req-002--brief-31)
+
+Search by name or choose a category to see each item's description, location and individual tags. Choose a tag to check that unit for the full visit. Choose the equipment name to compare matching units. A missing photo leaves a labelled fallback.
+
+At 360 px, search for “mirrorless” and select CAM-001. Pick the second open date from 10 am to noon. The camera is booked. Its next opening runs from noon to 2 pm. “Available only” hides busy units until you clear that filter.
+
+CAM-006 is an extra retired example kept in the fictional inventory. It never contributes to counts, suggestions, kits or next openings. Search for it and clear the empty result to resume browsing. The [browser checks](../tests/mobile-catalogue.spec.ts) cover this flow. The [inventory tests](../tests/inventory.test.ts) also cover retiring the last tag of a type.
+
+### Other examples
 
 | Try this | What to check |
 | --- | --- |

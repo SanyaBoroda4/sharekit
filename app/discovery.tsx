@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { EquipmentPhoto } from './equipment-photo'
 import { useRef, useState, type PointerEvent } from 'react'
 import { ArrowUpRight, Check, History, Heart, Layers, Clock3, ChevronDown } from 'lucide-react'
 import { gear, hour, type Code, type Slot, type Day } from '../lib/catalogue'
@@ -7,7 +7,7 @@ import { companions, kitFor, timeChoices } from '../lib/kit'
 function Thumb({ id }: { id: Code }) {
   return (
     <span className="thumb">
-      <Image src={'/gear/' + id + '.webp'} width={48} height={48} alt="" unoptimized />
+      <EquipmentPhoto id={id} small />
     </span>
   )
 }

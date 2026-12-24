@@ -14,8 +14,10 @@
       "CAM-002",
       "CAM-003",
       "CAM-004",
-      "CAM-005"
-    ]
+      "CAM-005",
+      "CAM-006"
+    ],
+    "retiredCodes": ["CAM-006"]
   },
   "VID": {
     "name": "Compact video camera",
