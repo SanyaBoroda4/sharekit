@@ -1,3 +1,133 @@
+.rosterWorkspace {
+  max-width: 630px;
+  margin: 0 auto;
+}
+.rosterWorkspace .demoIdentity {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 18px;
+  margin-bottom: 8px;
+}
+.openRoster,
+.fileChoice,
+.rosterNav,
+.rosterNav span,
+.listReview strong,
+.rosterCounts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.openRoster {
+  margin-top: 24px;
+  width: 100%;
+  min-height: 58px;
+  border-radius: 16px;
+  padding: 12px 17px;
+  border: 1px solid var(--edge);
+  font-weight: 700;
+}
+.openRoster:hover {
+  background: #fff8f1;
+}
+.openRoster svg:first-child,
+.fileChoice svg {
+  color: #bc4111;
+}
+.openRoster svg:last-child {
+  margin-left: auto;
+}
+.rosterNav {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.rosterNav span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #575751;
+  gap: 5px;
+}
+.fileChoice {
+  margin: 22px 0;
+  padding: 16px 19px;
+  gap: 15px;
+  background: #fff4e8;
+  border-radius: 18px;
+}
+.fileChoice label {
+  font-size: 13px;
+  color: #81401e;
+  font-weight: 650;
+  flex: 1;
+  min-width: 0;
+}
+.fileChoice select {
+  display: block;
+  width: 100%;
+  color: var(--ink);
+  font: 700 17px var(--display);
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.listReview {
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+  background: #eff8f2;
+}
+.listReview strong {
+  color: #165839;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.listReview svg {
+  flex-shrink: 0;
+}
+.listReview.listProblem {
+  background: #fff1ed;
+}
+.listProblem strong,
+.listProblem b {
+  color: #982c10;
+}
+.roster .listReview p {
+  font-size: 14px;
+  color: #343934;
+  margin-top: 6px;
+}
+.rosterCounts {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 13px 0;
+}
+.rosterCounts span {
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  background: #fffc;
+}
+@media (max-width: 420px) {
+  .fileChoice {
+    margin: 16px 0;
+    gap: 10px;
+    padding: 12px;
+  }
+  .rosterNav {
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .listReview {
+    padding: 16px;
+  }
+  .rosterCounts span {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+}
 .demoPage {
   width: min(1100px, 90%);
   margin: auto;

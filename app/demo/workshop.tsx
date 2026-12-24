@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  FileSpreadsheet,
   Inbox,
   MapPin,
   RefreshCw,
@@ -15,7 +16,8 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { gear, hour } from '../../lib/catalogue'
-import { times, type DemoAction, type DemoState } from '../../lib/demo'
+import { times, type DemoAction, type DemoState, type RosterCommand } from '../../lib/demo'
+import { MemberImport } from './member-import'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -152,7 +154,7 @@ function Member({
   )
 }
 
-function Admin({ state }: { state: Extract<SignedIn, { view: 'admin' }> }) {
+function Admin({ state, open }: { state: Extract<SignedIn, { view: 'admin' }>; open: () => void }) {
   const [query, search] = useState('')
   return (
     <>
@@ -201,6 +203,9 @@ function Admin({ state }: { state: Extract<SignedIn, { view: 'admin' }> }) {
           </p>
         </article>
       )}
+      <button className="openRoster" onClick={open}>
+        <FileSpreadsheet size={20} /> Import members <ArrowRight size={18} />
+      </button>
     </>
   )
 }
@@ -209,50 +214,58 @@ export default function Workshop() {
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [members, showMembers] = useState(false)
+  const importing = members && state?.view === 'admin'
   const [confirm, ask] = useState<'reset' | 'cancel' | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
-  const refresh = useCallback(async (action?: DemoAction, hour?: number, revision?: string) => {
-    if (inFlight.current) return
-    inFlight.current = true
-    setBusy(true)
-    setError('')
-    try {
-      const load = () => fetch('/api/demo', { cache: 'no-store' })
-      // Two tabs opening for the first time should receive the same browser cookie.
-      const read = () => (navigator.locks ? navigator.locks.request('sharekit.demo', load) : load())
-      let res = action
-        ? await fetch('/api/demo', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-ShareKit-Revision': revision! },
-            body: JSON.stringify({ action, hour }),
-          })
-        : await read()
-      if (res.status === 409) {
-        res = await read()
-        setError('Your demo changed. Check the latest details before trying again.')
+  const refresh = useCallback(
+    async (action?: DemoAction, hour?: number, revision?: string, roster?: RosterCommand) => {
+      if (inFlight.current) return
+      inFlight.current = true
+      setBusy(true)
+      setError('')
+      try {
+        const load = () => fetch('/api/demo', { cache: 'no-store' })
+        // Two tabs opening for the first time should receive the same browser cookie.
+        const read = () =>
+          navigator.locks ? navigator.locks.request('sharekit.demo', load) : load()
+        let res = action
+          ? await fetch('/api/demo', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-ShareKit-Revision': revision! },
+              body: JSON.stringify({ action, hour, ...roster }),
+            })
+          : await read()
+        if (res.status === 409) {
+          res = await read()
+          setError('Your demo changed. Check the latest details before trying again.')
+        }
+        if (!res.ok) throw new Error()
+        const updated: DemoState = await res.json()
+        // A confirmation belongs to the view that opened it. Never apply it to a
+        // reservation or account loaded by a later refresh from another tab.
+        ask(null)
+        setState(updated)
+        if (updated.view !== 'admin') showMembers(false)
+        if (action && action !== 'preview') {
+          channel.current?.postMessage('refresh')
+          if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
+            heading.current?.focus()
+        }
+      } catch {
+        ask(null)
+        setError('Couldn’t open your demo. Check that cookies are allowed, then try again.')
+        setState(null)
+      } finally {
+        setBusy(false)
+        inFlight.current = false
       }
-      if (!res.ok) throw new Error()
-      const updated: DemoState = await res.json()
-      // A confirmation belongs to the view that opened it. Never apply it to a
-      // reservation or account loaded by a later refresh from another tab.
-      ask(null)
-      setState(updated)
-      if (action) {
-        channel.current?.postMessage('refresh')
-        if (action !== 'reserve' && action !== 'cancel') heading.current?.focus()
-      }
-    } catch {
-      ask(null)
-      setError('Couldn’t open your demo. Check that cookies are allowed, then try again.')
-      setState(null)
-    } finally {
-      setBusy(false)
-      inFlight.current = false
-    }
-  }, [])
+    },
+    [],
+  )
   useEffect(() => {
     function sync() {
       dialog.current?.close()
@@ -282,8 +295,8 @@ export default function Workshop() {
           ShareKit <b>Demo</b>
         </span>
       </header>
-      <div className="demoWorkspace">
-        <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />
+      <div className={importing ? 'rosterWorkspace' : 'demoWorkspace'}>
+        {!importing && <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />}
         <div className="demoBody" ref={heading} tabIndex={-1}>
           <fieldset disabled={busy} aria-busy={busy}>
             {state && state.view !== 'choose' && (
@@ -313,8 +326,23 @@ export default function Workshop() {
                   <Accounts act={act} />
                 ) : state.view === 'member' ? (
                   <Member state={state} act={act} cancel={() => ask('cancel')} />
+                ) : importing ? (
+                  <MemberImport
+                    state={state}
+                    back={() => {
+                      showMembers(false)
+                      heading.current?.focus()
+                    }}
+                    run={(action, data) => void refresh(action, undefined, state.revision, data)}
+                  />
                 ) : (
-                  <Admin state={state} />
+                  <Admin
+                    state={state}
+                    open={() => {
+                      showMembers(true)
+                      heading.current?.focus()
+                    }}
+                  />
                 )}
               </div>
             )}
@@ -338,7 +366,7 @@ export default function Workshop() {
           </h2>
           <p>
             {confirm === 'reset'
-              ? 'This clears the booking and inbox for both demo accounts in this browser.'
+              ? 'This clears the booking, inbox and imported profiles for both demo accounts in this browser.'
               : 'The camera will be available again in your demo.'}
           </p>
           <div>

@@ -30,10 +30,16 @@ try {
   for (const file of [
     'tests/access/standins.sql',
     'supabase/migrations/20261224000100_member_access.sql',
+    'supabase/migrations/20261224000200_member_import.sql',
+    'tests/access/roster.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {
     await db.query(await readFile(file, 'utf8'))
+  }
+  if (test) {
+    const { checkRosterRace } = await import('../tests/access/roster-race.mjs')
+    await checkRosterRace(db)
   }
   await db.query('alter role review_gateway login password ' + pg.escapeLiteral(secret))
 } finally {
@@ -44,8 +50,10 @@ try {
 const childEnv = Object.fromEntries(
   Object.entries(env).filter(([key]) => !/^(PG|DATABASE_|SUPABASE_)/i.test(key)),
 )
-const port = test ? 33209 : 3260
+const port = test ? 33209 : Number(env.SHAREKIT_LOCAL_PORT ?? 3260)
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid demo port')
 childEnv.SHAREKIT_DEMO_ORIGIN = 'http://127.0.0.1:' + port
+if (test) delete childEnv.SHAREKIT_LOCAL_PORT
 childEnv.SHAREKIT_REVIEW_DSN =
   'postgresql://review_gateway:' + secret + '@127.0.0.1:' + env.PGPORT + '/postgres'
 childEnv.NEXT_TELEMETRY_DISABLED = '1'

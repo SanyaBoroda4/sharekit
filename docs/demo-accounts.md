@@ -9,6 +9,7 @@
 3. Choose **Switch account**, then **Admin** to sign in as Jordan Reyes. Search for **CAM-001**. Check the member and time, with one reservation and zero checkouts. Try CAM-002, then clear the search.
 4. Switch back to Ada. Reload, cancel the booking and check the desk again. A reset asks for confirmation and clears the booking and inbox for both fictional accounts in this browser.
 5. Open a fresh browser profile. Its own workshop starts empty. Try resetting it while the first profile has a booking. Tabs in a single profile share the same sign-in.
+6. Choose **Admin → Import members** to [check a fictional member list](member-import.md). A reset also clears the pending profiles in this workshop.
 
 This example uses the next open day and a single camera after its morning booking. The sample reservation exists only in this walkthrough. It cannot modify the public catalogue, release a camera, register a device or send email, SMS or push notifications. It does not verify a real identity.
 

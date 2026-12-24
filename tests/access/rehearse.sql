@@ -4,6 +4,10 @@
 \ir standins.sql
 \ir ../../supabase/migrations/20261224000100_member_access.sql
 \ir permissions.sql
+\ir ../../supabase/migrations/20261224000200_member_import.sql
+\ir roster.sql
 \ir rehearse_rollback.sql
 \ir ../../supabase/migrations/20261224000100_member_access.sql
 \ir permissions.sql
+\ir ../../supabase/migrations/20261224000200_member_import.sql
+\ir roster.sql
