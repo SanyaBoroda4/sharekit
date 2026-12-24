@@ -16,9 +16,11 @@ begin
   exception when insufficient_privilege then null; end;
   first_view := review.step(a, null, 'new', null);
   assert first_view->>'view' = 'choose';
+  assert review.step(a,(first_view->>'revision')::uuid,'directory',null)->>'error'='denied';
   first_view := review.step(a, (first_view->>'revision')::uuid, 'member', null);
   assert first_view->>'view' = 'member';
   stale := first_view->>'revision';
+  assert review.step(a,stale,'directory',null)->>'error'='denied';
   assert review.step(a, stale, 'admin', null)->>'error' = 'denied';
   assert review.step(a, stale, 'reserve', 8)->>'error' = 'denied';
   first_view := review.step(a, stale, 'reserve', 14);
@@ -34,6 +36,13 @@ begin
   first_view := review.step(a, (first_view->>'revision')::uuid, 'admin', null);
   assert first_view->>'borrower' = 'Ada Baker' and (first_view->>'hour')::int = 14;
   assert not (first_view ? 'notice');
+  assert not (first_view ? 'people');
+  assert review.step(a,stale,'directory',null)->>'error'='stale';
+  assert review.step(a,(first_view->>'revision')::uuid,'directory',null)->'people' =
+    '[{"name":"Ada Baker","email":"ada.baker@example.org","role":"member","status":"active","booked":true},
+      {"name":"Jordan Reyes","email":"jordan.reyes@example.org","role":"admin","status":"active","booked":false}]'::jsonb;
+  assert not (review.step(a,null,'read',null) ? 'people');
+  assert review.step(b,(second_view->>'revision')::uuid,'directory',null)->'people'->0->>'booked'='false';
   assert review.step(a, (first_view->>'revision')::uuid, 'cancel', null)->>'error' = 'denied';
 end $$;
 
@@ -53,6 +62,8 @@ update sharekit.members set membership = 'disabled' where role = 'admin';
 do $$
 begin
   assert review.step(repeat('a',64), null, 'read', null)->>'error' = 'denied';
+  assert review.step(repeat('a',64),(select revision from review.rooms where digest=repeat('a',64)),
+    'directory',null)->>'error'='denied';
   assert not exists (select from sharekit.loan_history);
   assert not exists (select from auth.users);
 end $$;

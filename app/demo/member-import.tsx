@@ -14,9 +14,11 @@ export function MemberImport({
   state,
   back,
   run,
+  directory,
 }: {
   state: Extract<DemoState, { view: 'admin' }>
   back: () => void
+  directory: () => void
   run: (action: 'preview' | 'import', data: RosterCommand) => void
 }) {
   const [sample, select] = useState<RosterSample>('clean')
@@ -124,6 +126,11 @@ export function MemberImport({
           onClick={() => run('import', { sample, token: report.token })}
         >
           Import {ready} members <ArrowRight size={18} />
+        </button>
+      )}
+      {state.pending > 0 && (
+        <button className="demoText directoryShortcut" onClick={directory}>
+          <UsersRound size={17} /> View members <ArrowRight size={16} />
         </button>
       )}
     </section>

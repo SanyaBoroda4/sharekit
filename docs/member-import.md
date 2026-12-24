@@ -11,6 +11,16 @@ Start the [isolated demo](demo-accounts.md#local-setup). Choose **Admin → Impo
 3. Choose **Preview again**. All 180 are unchanged. Existing records keep their name, membership, role and login.
 4. Try **Repeated email**, **Invalid email** and **Extra role column**. Each blocks the whole file. Reset the demo to remove imported profiles, bookings and inbox entries from just this browser’s workshop.
 
+## Find a person in the local demo
+
+Choose **Admin → Members** on the pickup desk or **View members** after a successful import. A new workshop contains two active profiles, Ada Baker and Jordan Reyes. The sample import adds 180 pending profiles for a total of 182.
+
+- Search by name or email across all matching profiles, including those beyond the first 20 rows. Choose **Show more** to browse another 20.
+- Use **Active** or **Pending** to filter. Open a row to check the full email, role, account access and any current camera booking.
+- **Switch account** closes the list across tabs. A separate browser profile has its own workshop. The [directory checks](../tests/members.demo.ts) also cover a delayed response arriving after an account switch.
+
+The directory is read-only and limited to the fictional Admin demo. It uses the current workshop and session on the server. Regular account requests omit the list. The staff import API below does not expose a directory.
+
 ## Staff API
 
 The two POST routes accept a verified staff or admin bearer session. The [handler](../app/api/staff/import/handle.ts) disables uploads in demo mode and on hosted previews. It needs the [account configuration](member-access.md) and both database migrations. The public visitor catalogue offers no upload control.

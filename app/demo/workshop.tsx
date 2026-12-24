@@ -18,6 +18,7 @@ import {
 import { gear, hour } from '../../lib/catalogue'
 import { times, type DemoAction, type DemoState, type RosterCommand } from '../../lib/demo'
 import { MemberImport } from './member-import'
+import { Directory } from './directory'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -154,7 +155,15 @@ function Member({
   )
 }
 
-function Admin({ state, open }: { state: Extract<SignedIn, { view: 'admin' }>; open: () => void }) {
+function Admin({
+  state,
+  open,
+  directory,
+}: {
+  state: Extract<SignedIn, { view: 'admin' }>
+  open: () => void
+  directory: () => void
+}) {
   const [query, search] = useState('')
   return (
     <>
@@ -203,9 +212,14 @@ function Admin({ state, open }: { state: Extract<SignedIn, { view: 'admin' }>; o
           </p>
         </article>
       )}
-      <button className="openRoster" onClick={open}>
-        <FileSpreadsheet size={20} /> Import members <ArrowRight size={18} />
-      </button>
+      <div className="deskActions">
+        <button className="openRoster" onClick={directory}>
+          <UsersRound size={20} /> Members <ArrowRight size={18} />
+        </button>
+        <button className="openRoster" onClick={open}>
+          <FileSpreadsheet size={20} /> Import members <ArrowRight size={18} />
+        </button>
+      </div>
     </>
   )
 }
@@ -216,14 +230,25 @@ export default function Workshop() {
   const [busy, setBusy] = useState(false)
   const [members, showMembers] = useState(false)
   const importing = members && state?.view === 'admin'
+  const people = state?.view === 'admin' ? state.people : undefined
   const [confirm, ask] = useState<'reset' | 'cancel' | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
+  const resync = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
   const refresh = useCallback(
     async (action?: DemoAction, hour?: number, revision?: string, roster?: RosterCommand) => {
-      if (inFlight.current) return
+      if (!action || action === 'leave' || action === 'reset') {
+        setState((prev) =>
+          prev?.view === 'admin' && prev.people ? { ...prev, people: undefined } : prev,
+        )
+      }
+      if (inFlight.current) {
+        if (!action) resync.current = true
+        return
+      }
+      resync.current = false
       inFlight.current = true
       setBusy(true)
       setError('')
@@ -244,14 +269,22 @@ export default function Workshop() {
           setError('Your demo changed. Check the latest details before trying again.')
         }
         if (!res.ok) throw new Error()
-        const updated: DemoState = await res.json()
+        let updated: DemoState = await res.json()
+        // A second tab can switch accounts while the directory is loading.
+        // Discard the old answer before it can render, then check the shared session again.
+        while (resync.current) {
+          resync.current = false
+          const current = await read()
+          if (!current.ok) throw new Error()
+          updated = await current.json()
+        }
         // A confirmation belongs to the view that opened it. Never apply it to a
         // reservation or account loaded by a later refresh from another tab.
         ask(null)
         setState(updated)
-        if (updated.view !== 'admin') showMembers(false)
+        if (updated.view !== 'admin' || action === 'directory') showMembers(false)
         if (action && action !== 'preview') {
-          channel.current?.postMessage('refresh')
+          if (action !== 'directory') channel.current?.postMessage('refresh')
           if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
             heading.current?.focus()
         }
@@ -285,6 +318,13 @@ export default function Workshop() {
     if (confirm) dialog.current?.showModal()
   }, [confirm])
   const act: Act = (action, hour) => void refresh(action, hour, state?.revision)
+  function navigate(importList: boolean) {
+    setState((prev) =>
+      prev?.view === 'admin' ? { ...prev, people: undefined, roster: undefined } : prev,
+    )
+    showMembers(importList)
+    heading.current?.focus()
+  }
   return (
     <main className="demoPage">
       <header>
@@ -295,8 +335,18 @@ export default function Workshop() {
           ShareKit <b>Demo</b>
         </span>
       </header>
-      <div className={importing ? 'rosterWorkspace' : 'demoWorkspace'}>
-        {!importing && <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />}
+      <div
+        className={
+          people
+            ? 'rosterWorkspace directoryWorkspace'
+            : importing
+              ? 'rosterWorkspace'
+              : 'demoWorkspace'
+        }
+      >
+        {!people && !importing && (
+          <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />
+        )}
         <div className="demoBody" ref={heading} tabIndex={-1}>
           <fieldset disabled={busy} aria-busy={busy}>
             {state && state.view !== 'choose' && (
@@ -326,22 +376,34 @@ export default function Workshop() {
                   <Accounts act={act} />
                 ) : state.view === 'member' ? (
                   <Member state={state} act={act} cancel={() => ask('cancel')} />
+                ) : people ? (
+                  <Directory
+                    people={people}
+                    back={() => navigate(false)}
+                    openImport={() => navigate(true)}
+                    pickup={
+                      state.hour === null
+                        ? null
+                        : tag +
+                          ' · ' +
+                          pickup(state.date) +
+                          ' · ' +
+                          span(state.hour) +
+                          ' Eastern time'
+                    }
+                  />
                 ) : importing ? (
                   <MemberImport
                     state={state}
-                    back={() => {
-                      showMembers(false)
-                      heading.current?.focus()
-                    }}
+                    back={() => navigate(false)}
+                    directory={() => act('directory')}
                     run={(action, data) => void refresh(action, undefined, state.revision, data)}
                   />
                 ) : (
                   <Admin
                     state={state}
-                    open={() => {
-                      showMembers(true)
-                      heading.current?.focus()
-                    }}
+                    open={() => navigate(true)}
+                    directory={() => act('directory')}
                   />
                 )}
               </div>

@@ -1,0 +1,242 @@
+.deskActions {
+  display: grid;
+  grid-template-columns: auto auto;
+  margin-top: 24px;
+  gap: 10px;
+}
+.deskActions .openRoster {
+  margin: 0;
+  font-size: 15px;
+  padding: 10px 14px;
+  gap: 8px;
+}
+.deskActions button:first-child {
+  color: white;
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.deskActions button:first-child:hover {
+  background: #393934;
+}
+.deskActions button:first-child svg:first-child {
+  color: #ffac76;
+}
+.directoryShortcut,
+.loadMembers {
+  display: flex;
+  margin: 10px auto 0;
+}
+.rosterWorkspace.directoryWorkspace {
+  max-width: 760px;
+}
+.directory .personSearch {
+  padding-right: 6px;
+  height: 52px;
+}
+.personSearch input::-webkit-search-cancel-button {
+  display: none;
+}
+.personSearch button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.personSearch button:hover {
+  background: var(--faint);
+}
+.personFilters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.personFilters button {
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  font-size: 14px;
+  padding: 0 16px;
+  font-weight: 650;
+}
+.personFilters button:hover {
+  background: #fff4ec;
+}
+.personFilters button[aria-pressed='true'] {
+  color: white;
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.personFilters span {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.directory .listStatus {
+  font-size: 14px;
+  margin: 20px 0 10px;
+}
+.peopleList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--edge);
+}
+.peopleList li {
+  border-bottom: 1px solid var(--edge);
+}
+.personRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 90px 90px auto;
+  width: 100%;
+  text-align: left;
+  gap: 14px;
+  padding: 14px 10px;
+}
+.personRow:hover,
+.personRow[aria-expanded='true'] {
+  background: #fff8f1;
+}
+.personRow .avatar {
+  width: 42px;
+  height: 42px;
+  font-size: 15px;
+}
+.personInfo b,
+.personInfo small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.personInfo small,
+.personRole {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.personInfo small {
+  margin-top: 4px;
+}
+.personStatus {
+  justify-self: start;
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 50px;
+  background: var(--faint);
+}
+.personStatus.active {
+  background: #e4f6eb;
+  color: #18583a;
+}
+.personStatus.pending {
+  background: #fff1d7;
+  color: #814301;
+}
+.personRow[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.personDetails {
+  margin: 0;
+  padding: 4px 20px 20px 66px;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  background: #fff8f1;
+}
+.personDetails div {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 90px minmax(0, 1fr);
+}
+.personDetails dt {
+  color: var(--soft);
+}
+.personDetails dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.personDetails strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #18583a;
+}
+@media (max-width: 1020px) {
+  .deskActions {
+    grid-template-columns: 1fr;
+  }
+  .deskActions .openRoster {
+    min-height: 50px;
+  }
+}
+@media (max-width: 820px) {
+  .personRow {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 8px;
+    padding: 14px 2px;
+  }
+  .personRow .avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 13px;
+  }
+  .personRole {
+    display: none;
+  }
+  .personStatus {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .personInfo b {
+    font-size: 15px;
+  }
+  .personInfo small {
+    font-size: 13px;
+  }
+  .personDetails {
+    padding: 4px 12px 16px;
+    font-size: 14px;
+  }
+  .personDetails div {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .directory .listStatus {
+    font-size: 13px;
+    margin-top: 16px;
+  }
+}
+@media (max-width: 440px) {
+  .personFilters {
+    gap: 5px;
+  }
+  .personFilters button {
+    padding: 0 10px;
+    gap: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .personFilters button {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .personRow .avatar {
+    display: none;
+  }
+  .personRow {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .directory .rosterNav button {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .personRow svg {
+    transition: transform 0.18s var(--ease-out);
+  }
+  .personDetails {
+    animation: revealDemo 0.15s var(--ease-out) both;
+  }
+}

@@ -9,6 +9,14 @@ export type DemoAction =
   | 'reset'
   | 'preview'
   | 'import'
+  | 'directory'
+export type DemoPerson = {
+  name: string
+  email: string | null
+  role: 'member' | 'staff' | 'admin'
+  status: 'active' | 'pending' | 'disabled'
+  booked: boolean
+}
 export type RosterCommand = { sample: RosterSample; token?: string }
 export type DemoState = { revision: string } & (
   | { view: 'choose' }
@@ -18,6 +26,7 @@ export type DemoState = { revision: string } & (
           view: 'admin'
           borrower?: string
           pending: number
+          people?: DemoPerson[]
           roster?: RosterResult & { sample: RosterSample }
         }
     ))
@@ -57,7 +66,7 @@ export function command(input: unknown) {
     return { action, hour: input.hour }
   if (
     typeof action === 'string' &&
-    ['member', 'admin', 'leave', 'cancel', 'reset'].includes(action) &&
+    ['member', 'admin', 'leave', 'cancel', 'reset', 'directory'].includes(action) &&
     Object.keys(input).length === 1
   )
     return { action, hour: null }
