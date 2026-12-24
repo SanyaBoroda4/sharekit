@@ -1,6 +1,6 @@
 import Image from 'next/image'
-import { useState } from 'react'
-import { ArrowUpRight, Check, History, Heart, Layers, Clock3 } from 'lucide-react'
+import { useRef, useState, type PointerEvent } from 'react'
+import { ArrowUpRight, Check, History, Heart, Layers, Clock3, ChevronDown } from 'lucide-react'
 import { gear, hour, type Code, type Slot, type Day } from '../lib/catalogue'
 import { companions, kitFor, timeChoices } from '../lib/kit'
 
@@ -108,53 +108,116 @@ export function Matches({
 type Visit = { units: string[]; slot: Slot; days: Day[] }
 
 export function Timeline({ units, days, slot, change }: Visit & { change: (s: Slot) => void }) {
-  const choices = timeChoices(units, days[slot.day], slot)
+  const drag = useRef<'start' | 'end' | null>(null)
+  const day = days[slot.day]
   const duration = slot.end - slot.start
-  const current = choices.find((c) => c.start === slot.start)
+  const current = timeChoices(units, day, slot).find((c) => c.start === slot.start)
   if (!current) return null
   const summary = current.count ? current.count + ' available' : 'Unavailable'
+  // The green bands describe individual hours. Only the full visit determines the count.
+  const hours = timeChoices(units, day, { ...slot, end: slot.start + 1 })
+  const boundaries = [...hours.map((c) => c.start), 18]
+  const width = (length: number) => (length * 100) / hours.length + '%'
+  const position = (value: number) => width(value - day.earliest)
+  const controls = [
+    { key: 'start', label: 'From', name: 'Start time', min: day.earliest, max: 17 },
+    { key: 'end', label: 'Until', name: 'End time', min: slot.start + 1, max: 18 },
+  ] as const
+  function adjust(key: 'start' | 'end', value: number) {
+    if (key === 'start') change({ ...slot, start: value, end: Math.max(slot.end, value + 1) })
+    else change({ ...slot, end: value })
+  }
+  function pointerHour(e: PointerEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return day.earliest + ((e.clientX - rect.left) * hours.length) / rect.width
+  }
+  function slide(e: PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary || !drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const { key, min, max } = controls[drag.current === 'start' ? 0 : 1]
+    const value = Math.min(max, Math.max(min, Math.round(pointerHour(e))))
+    if (slot[key] !== value) adjust(key, value)
+  }
   return (
     <div className="timeline">
       <div className="timelineTitle">
         <strong>
-          <Clock3 size={15} /> Start time
+          <Clock3 size={15} /> {duration} {duration === 1 ? 'hour' : 'hours'}
         </strong>
-        <span aria-live="polite">
-          {duration} hr · {summary}
-        </span>
+        <span aria-live="polite">{summary}</span>
       </div>
-      {choices.length > 1 ? (
+      {hours.length > 1 ? (
         <>
-          <div className="timeTrack">
+          <div className="timeFields">
+            {controls.map(({ key, label, min, max }) => (
+              <label key={key}>
+                {label}
+                <select value={slot[key]} onChange={(e) => adjust(key, Number(e.target.value))}>
+                  {boundaries
+                    .filter((h) => h >= min && h <= max)
+                    .map((h) => (
+                      <option key={h} value={h}>
+                        {hour(h)}
+                      </option>
+                    ))}
+                </select>
+                <ChevronDown aria-hidden="true" size={15} />
+              </label>
+            ))}
+          </div>
+          <div
+            className="timeTrack"
+            onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0) return
+              drag.current = pointerHour(e) <= (slot.start + slot.end) / 2 ? 'start' : 'end'
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={slide}
+            onPointerUp={slide}
+            onLostPointerCapture={() => {
+              drag.current = null
+            }}
+          >
             <div aria-hidden="true" className="timeTicks">
-              {choices.map(({ start, count }) => (
+              {hours.map(({ start, count }) => (
                 <span key={start} className={count ? 'freeTick' : 'busyTick'} />
               ))}
+              <i style={{ left: position(slot.start), width: width(duration) }} />
             </div>
-            <input
-              type="range"
-              aria-label="Start time"
-              min={choices[0].start}
-              max={choices.at(-1)!.start}
-              step="1"
-              value={slot.start}
-              aria-valuetext={hour(slot.start) + ' to ' + hour(slot.end) + ', ' + summary}
-              onChange={(e) => {
-                const start = e.currentTarget.valueAsNumber
-                change({ day: slot.day, start, end: start + duration })
-              }}
-            />
+            {controls.map(({ key, name, min, max }) => (
+              <input
+                key={key}
+                type="range"
+                aria-label={name}
+                style={{
+                  left: 'calc(' + position(slot[key]) + ' - 12px)',
+                }}
+                min={min}
+                max={max}
+                step="1"
+                value={slot[key]}
+                aria-valuetext={hour(slot[key]) + ', ' + duration + ' hr, ' + summary}
+                aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+                onChange={(e) => adjust(key, e.currentTarget.valueAsNumber)}
+                onKeyDown={(e) => {
+                  if (!e.shiftKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+                  e.preventDefault()
+                  const step = e.key === 'ArrowLeft' ? -1 : 1
+                  if (slot.start + step >= day.earliest && slot.end + step <= 18)
+                    change({ ...slot, start: slot.start + step, end: slot.end + step })
+                }}
+              />
+            ))}
           </div>
           <div className="tickLabels" aria-hidden="true">
-            {choices.map(({ start }) => (
-              <span key={start} className={start === slot.start ? 'chosen' : ''}>
-                {start === 12 ? '12p' : start % 12}
+            {boundaries.map((h) => (
+              <span key={h} className={h === slot.start || h === slot.end ? 'chosen' : ''}>
+                {h % 12 || 12}
               </span>
             ))}
           </div>
         </>
       ) : (
-        <small>Only one start fits this day. Change the date or duration above.</small>
+        <small>Only one hour left. Choose another date for a longer visit.</small>
       )}
     </div>
   )
