@@ -1,0 +1,449 @@
+/* Suggestions float above the artwork without moving the catalogue as you type. */
+main {
+  overflow-x: clip;
+}
+.hero:has(.matches) {
+  overflow: visible;
+}
+.intro:has(.matches) {
+  z-index: 4;
+}
+.intro:has(.matches) .hint {
+  visibility: hidden;
+}
+/* Keep the full-card focus ring, without a second outline around its title. */
+.tile h3 button:focus-visible {
+  outline: none;
+}
+.matches {
+  position: absolute;
+  inset-inline: 0;
+  margin-top: 8px;
+  padding: 7px;
+  background: white;
+  border: 1px solid #33230d16;
+  border-radius: 22px;
+  box-shadow:
+    0 12px 35px #3a220f20,
+    0 2px 6px #3a220f0d;
+}
+.matchesTitle,
+.matches [role='option'],
+.recent > div,
+.recent h2,
+.kitTitle,
+.kitPart,
+.timelineTitle,
+.timelineTitle strong,
+.tickLabels,
+.timeTicks {
+  display: flex;
+  align-items: center;
+}
+.matchesTitle,
+.timelineTitle,
+.recent > div:first-child {
+  justify-content: space-between;
+}
+.matchesTitle,
+.noMatch {
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: 680;
+}
+.matchesTitle span,
+.noMatch {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.matches [role='option'] {
+  cursor: pointer;
+  gap: 12px;
+  border-radius: 15px;
+  padding: 7px 11px 7px 7px;
+  line-height: 1.32;
+  font-size: 15px;
+  text-align: left;
+}
+.noMatch .link,
+.empty .link {
+  display: flex;
+  min-height: 44px;
+  margin: 4px auto 0;
+}
+.matches [role='option']:hover,
+.matches [aria-selected='true'] {
+  background: #fff1e6;
+}
+.matches [role='option'] > svg {
+  margin-left: auto;
+}
+.matches .yes,
+.matches .no {
+  display: block;
+  font-size: 12px;
+  font-weight: 590;
+  color: #206646;
+  margin-top: 2px;
+}
+.matches .no {
+  color: #844318;
+}
+.thumb {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--faint);
+  flex-shrink: 0;
+}
+.thumb img {
+  width: 92%;
+  height: 92%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.recent {
+  margin-bottom: 42px;
+  border-top: 1px solid var(--edge);
+  padding-top: 20px;
+}
+.recent h2 {
+  gap: 8px;
+  font-size: 20px;
+}
+.recent > div:first-child button {
+  min-height: 44px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.recent .recentList {
+  gap: 10px;
+  padding: 6px 4px 15px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.recentList button {
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  padding: 6px 14px 6px 6px;
+  flex: 0 0 196px;
+  font-size: 14px;
+  text-align: left;
+  justify-content: start;
+  gap: 11px;
+  scroll-snap-align: start;
+  outline-offset: -3px;
+}
+.recentList button:hover {
+  background: var(--faint);
+}
+footer .wrap {
+  flex-wrap: wrap;
+}
+footer button {
+  min-height: 44px;
+}
+footer button + button {
+  margin-left: 0;
+}
+
+.timeline {
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin: 10px 0 4px;
+  background: #f7f7f3;
+  font-size: 13px;
+}
+.timelineTitle {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.timelineTitle strong {
+  gap: 6px;
+}
+.timelineTitle span {
+  color: #51544d;
+  font-weight: 560;
+}
+.timeFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 9px;
+}
+.timeFields label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  color: var(--soft);
+  background: white;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.timeFields select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 44px;
+  padding-right: 26px;
+  text-align: right;
+  text-align-last: right;
+  appearance: none;
+  cursor: pointer;
+  border-radius: inherit;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+.timeFields svg {
+  margin: 0 8px 0 auto;
+  height: 44px;
+  pointer-events: none;
+}
+.timeTrack {
+  position: relative;
+  height: 44px;
+  margin: 1px 12px 0;
+  touch-action: pan-y;
+  user-select: none;
+  display: grid;
+  align-items: center;
+  cursor: ew-resize;
+}
+.timeTicks {
+  position: relative;
+  height: 9px;
+  pointer-events: none;
+}
+.timeTicks span {
+  flex: 1;
+  margin: 0 1px;
+  height: 100%;
+  border-radius: 4px;
+}
+.freeTick {
+  background: #87bea1;
+}
+.busyTick {
+  background: repeating-linear-gradient(120deg, #d4d1c8 0 3px, #ebe9e1 3px 6px);
+}
+.timeTicks i {
+  position: absolute;
+  inset-block: -5px;
+  border-block: 2px solid #e44e12;
+  background: #fc591b0d;
+}
+.timeTrack input {
+  position: absolute;
+  width: 24px;
+  height: 44px;
+  margin: 0;
+  pointer-events: none;
+  appearance: none;
+  touch-action: pan-y;
+  outline: none;
+  --ring: 0 1px 5px #38230c44;
+}
+.timeTrack input:focus-visible {
+  --ring: 0 0 0 2px #923000, 0 0 0 5px #fc591b24;
+  z-index: 1;
+}
+.timeTrack input::-webkit-slider-thumb {
+  appearance: none;
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: var(--accent);
+  box-shadow: var(--ring);
+}
+.timeTrack input::-moz-range-thumb {
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: var(--accent);
+  box-shadow: var(--ring);
+}
+.tickLabels {
+  color: var(--soft);
+  font-size: 12px;
+  margin-top: -6px;
+  justify-content: space-between;
+}
+.tickLabels span {
+  text-align: center;
+  width: 24px;
+}
+.tickLabels .chosen {
+  font-weight: 800;
+  color: #ad3700;
+}
+.kit {
+  margin: 14px 0 0;
+  padding: 15px;
+  border-radius: 18px;
+  background: #fff4e9;
+}
+.kitTitle {
+  gap: 7px;
+  font-size: 16px;
+  font-weight: 740;
+  letter-spacing: -0.025em;
+}
+.kitTitle svg {
+  color: #b63e0b;
+}
+.kitTime {
+  font-size: 13px;
+  color: #6c5848;
+  margin: 3px 0 9px;
+}
+.kitPart {
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 610;
+  padding-block: 4px;
+}
+.kitPart .thumb {
+  width: 36px;
+  height: 36px;
+  background: white;
+}
+.kitPart small {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #655548;
+  font-size: 12px;
+  font-weight: 520;
+}
+.kit button {
+  min-height: 44px;
+  font-size: 14px;
+  border: 1px solid #dbc4b2;
+  border-radius: 22px;
+  width: 100%;
+  margin-top: 8px;
+  background: #ffffffc9;
+}
+.kit button[aria-disabled='true'] {
+  color: #235b44;
+  cursor: default;
+  opacity: 1;
+}
+.installHelp,
+.grip {
+  display: none;
+}
+.installSteps {
+  padding-left: 21px;
+  line-height: 1.5;
+  font-size: 15px;
+}
+.installSteps li {
+  padding-left: 4px;
+  margin-block: 12px;
+}
+.installSteps li::marker {
+  font-weight: 750;
+  color: #b63c0b;
+}
+.installSteps svg {
+  vertical-align: -2px;
+}
+@media (max-width: 720px) {
+  .workshopRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin: -8px 0;
+  }
+  .workshopRow .place {
+    min-height: 44px;
+  }
+  .installHelp {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 5px;
+    color: #9b3409;
+    font-weight: 750;
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+  .matches [role='option'] {
+    font-size: 14px;
+    padding: 5px 7px;
+    gap: 9px;
+  }
+  .matchesTitle {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+  .matches .thumb {
+    width: 40px;
+    height: 40px;
+  }
+  footer .wrap {
+    justify-content: space-between;
+  }
+  footer button {
+    font-size: 13px;
+    margin-left: 0;
+  }
+  .panel.detailPanel {
+    padding-top: 0;
+    max-height: 94dvh;
+    scroll-padding-top: 48px;
+  }
+  .detailPanel .panelTop {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: white;
+    height: 44px;
+    margin-inline: -12px;
+  }
+  .grip {
+    display: grid;
+    height: 44px;
+    margin: 0 auto;
+    width: 50%;
+    place-items: center;
+    cursor: grab;
+    touch-action: none;
+    background: white;
+    border-radius: 0 0 20px 20px;
+  }
+  .grip::before {
+    content: '';
+    width: 42px;
+    height: 5px;
+    border-radius: 8px;
+    background: #d6d4ce;
+  }
+  .detailPanel .showpiece img {
+    pointer-events: none;
+    user-select: none;
+  }
+  .detailPanel .close {
+    top: 0;
+    right: 0;
+    background: white;
+    width: 44px;
+    height: 44px;
+  }
+  .detailPanel .close:focus-visible {
+    outline-offset: -5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .matches {
+    animation: settle 140ms var(--ease-out);
+  }
+}
