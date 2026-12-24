@@ -1,0 +1,362 @@
+'use client'
+
+import Image from 'next/image'
+import Link from 'next/link'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  Inbox,
+  MapPin,
+  RefreshCw,
+  Search,
+  UsersRound,
+} from 'lucide-react'
+import { gear, hour } from '../../lib/catalogue'
+import { times, type DemoAction, type DemoState } from '../../lib/demo'
+
+const camera = gear.CAM
+const tag = camera.codes[0]
+const span = (start: number) => hour(start) + ' – ' + hour(start + 2)
+function pickup(iso: string) {
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+function Camera({ reserved }: { reserved: boolean }) {
+  return (
+    <aside className={'demoPoster' + (reserved ? ' isReserved' : '')} aria-label="Demo equipment">
+      <div className="posterTop">
+        <MapPin size={17} /> Northfield Workshop
+      </div>
+      <Image
+        src="/gear/CAM.webp"
+        alt="Silver and black camera with zoom lens"
+        width={418}
+        height={418}
+        unoptimized
+        loading="eager"
+      />
+      <div className="posterCaption">
+        <span>{tag}</span>
+        <h2>{camera.name}</h2>
+        <p>
+          {camera.area} · {camera.storage}
+        </p>
+      </div>
+    </aside>
+  )
+}
+
+type SignedIn = Exclude<DemoState, { view: 'choose' }>
+type Act = (action: DemoAction, hour?: number) => void
+
+function Accounts({ act }: { act: Act }) {
+  return (
+    <>
+      <h1>
+        Choose an account<span>.</span>
+      </h1>
+      <p>
+        Reserve the camera as a Member, then switch to Admin to find the same booking at the desk.
+      </p>
+      <div className="accountChoices">
+        <button aria-label="Sign in as Member" onClick={() => act('member')}>
+          <b className="avatar">AB</b>
+          <span>
+            Member<small>Ada Baker</small>
+          </span>
+          <ArrowRight />
+        </button>
+        <button aria-label="Sign in as Admin" onClick={() => act('admin')}>
+          <b className="avatar admin">JR</b>
+          <span>
+            Admin<small>Jordan Reyes</small>
+          </span>
+          <ArrowRight />
+        </button>
+      </div>
+      <p className="demoNote">
+        Both fictional accounts share this browser’s demo. Other browsers start fresh. No emails or
+        texts are sent.
+      </p>
+    </>
+  )
+}
+
+function Member({
+  state,
+  act,
+  cancel,
+}: {
+  state: Extract<SignedIn, { view: 'member' }>
+  act: Act
+  cancel: () => void
+}) {
+  const [slot, select] = useState(state.hour ?? times[0])
+  return (
+    <>
+      <h1>My equipment</h1>
+      <div className="demoDate">
+        <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
+      </div>
+      {state.hour === null ? (
+        <>
+          <p>Choose two hours to borrow the camera.</p>
+          <div className="demoTimes" role="group" aria-label="Time of reservation">
+            {times.map((start) => (
+              <button key={start} aria-pressed={start === slot} onClick={() => select(start)}>
+                {span(start)}
+              </button>
+            ))}
+          </div>
+          <button className="demoPrimary" onClick={() => act('reserve', slot)}>
+            Reserve demo camera <ArrowRight size={19} />
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="demoConfirmed">
+            <b>
+              <Check size={18} /> Reserved
+            </b>
+            <strong>{span(state.hour)}</strong>
+            <p>
+              Collect {tag} at the front desk. Return it by {hour(state.hour + 2)}.
+            </p>
+          </div>
+          <button className="demoText" onClick={cancel}>
+            Cancel reservation
+          </button>
+        </>
+      )}
+      <section aria-label="Demo inbox" className="demoInbox" aria-live="polite">
+        <strong>
+          <Inbox size={17} /> Demo inbox
+        </strong>
+        <p>
+          {!state.notice
+            ? 'No messages yet.'
+            : state.notice === 'cancelled'
+              ? tag + ' reservation cancelled.'
+              : tag + ' reserved for ' + pickup(state.date) + ', ' + span(state.hour!) + '.'}
+        </p>
+      </section>
+    </>
+  )
+}
+
+function Admin({ state }: { state: Extract<SignedIn, { view: 'admin' }> }) {
+  const [query, search] = useState('')
+  return (
+    <>
+      <h1>Pickup desk</h1>
+      <div className="demoDate">
+        <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
+      </div>
+      <div className="deskCounts">
+        <span>{state.hour ? '1 reservation' : '0 reservations'}</span>
+        <span>0 checked out</span>
+      </div>
+      <label className="deskSearch">
+        <Search size={19} />
+        <input
+          type="search"
+          aria-label="Find by asset tag"
+          placeholder="Find by asset tag"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          autoComplete="off"
+        />
+      </label>
+      {!state.hour ? (
+        <div className="deskEmpty">
+          <strong>No reservations yet</strong>
+          <p>Switch to Member and reserve the camera to see it here.</p>
+        </div>
+      ) : !tag.includes(query.trim().toUpperCase()) ? (
+        <div className="deskEmpty">
+          <strong>No matching reservations</strong>
+          <button className="demoText" onClick={() => search('')}>
+            Clear search
+          </button>
+        </div>
+      ) : (
+        <article className="deskReservation">
+          <div>
+            <b>{tag}</b>
+            <strong>
+              <Check size={16} /> Reserved
+            </strong>
+          </div>
+          <h2>{state.borrower}</h2>
+          <p>
+            {pickup(state.date)} · {span(state.hour)}
+          </p>
+        </article>
+      )}
+    </>
+  )
+}
+
+export default function Workshop() {
+  const [state, setState] = useState<DemoState | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [confirm, ask] = useState<'reset' | 'cancel' | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLDivElement>(null)
+  const inFlight = useRef(false)
+  const channel = useRef<BroadcastChannel | null>(null)
+  const refresh = useCallback(async (action?: DemoAction, hour?: number, revision?: string) => {
+    if (inFlight.current) return
+    inFlight.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const load = () => fetch('/api/demo', { cache: 'no-store' })
+      // Two tabs opening for the first time should receive the same browser cookie.
+      const read = () => (navigator.locks ? navigator.locks.request('sharekit.demo', load) : load())
+      let res = action
+        ? await fetch('/api/demo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-ShareKit-Revision': revision! },
+            body: JSON.stringify({ action, hour }),
+          })
+        : await read()
+      if (res.status === 409) {
+        res = await read()
+        setError('Your demo changed. Check the latest details before trying again.')
+      }
+      if (!res.ok) throw new Error()
+      const updated: DemoState = await res.json()
+      // A confirmation belongs to the view that opened it. Never apply it to a
+      // reservation or account loaded by a later refresh from another tab.
+      ask(null)
+      setState(updated)
+      if (action) {
+        channel.current?.postMessage('refresh')
+        if (action !== 'reserve' && action !== 'cancel') heading.current?.focus()
+      }
+    } catch {
+      ask(null)
+      setError('Couldn’t open your demo. Check that cookies are allowed, then try again.')
+      setState(null)
+    } finally {
+      setBusy(false)
+      inFlight.current = false
+    }
+  }, [])
+  useEffect(() => {
+    function sync() {
+      dialog.current?.close()
+      void refresh()
+    }
+    const updates = 'BroadcastChannel' in window ? new BroadcastChannel('sharekit.reviewer') : null
+    channel.current = updates
+    if (updates) updates.onmessage = sync
+    window.addEventListener('pageshow', sync)
+    sync()
+    return () => {
+      window.removeEventListener('pageshow', sync)
+      updates?.close()
+    }
+  }, [refresh])
+  useEffect(() => {
+    if (confirm) dialog.current?.showModal()
+  }, [confirm])
+  const act: Act = (action, hour) => void refresh(action, hour, state?.revision)
+  return (
+    <main className="demoPage">
+      <header>
+        <Link className="demoHome" href="/">
+          <ArrowLeft size={18} /> Equipment
+        </Link>
+        <span>
+          ShareKit <b>Demo</b>
+        </span>
+      </header>
+      <div className="demoWorkspace">
+        <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />
+        <div className="demoBody" ref={heading} tabIndex={-1}>
+          <fieldset disabled={busy} aria-busy={busy}>
+            {state && state.view !== 'choose' && (
+              <div className="demoIdentity">
+                <b className={'avatar ' + state.view}>{state.view === 'member' ? 'AB' : 'JR'}</b>
+                <div>
+                  <strong>{state.name}</strong>
+                  <small>{state.view === 'member' ? 'Member' : 'Admin'}</small>
+                </div>
+                <button onClick={() => act('leave')}>
+                  <UsersRound size={16} /> Switch account
+                </button>
+              </div>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {!state &&
+              (error ? (
+                <button className="demoText" onClick={() => void refresh()}>
+                  Try again
+                </button>
+              ) : (
+                <p role="status">Opening your workshop…</p>
+              ))}
+            {state && (
+              <div className="demoView" key={state.view}>
+                {state.view === 'choose' ? (
+                  <Accounts act={act} />
+                ) : state.view === 'member' ? (
+                  <Member state={state} act={act} cancel={() => ask('cancel')} />
+                ) : (
+                  <Admin state={state} />
+                )}
+              </div>
+            )}
+            {state && (
+              <button className="demoReset" onClick={() => ask('reset')}>
+                <RefreshCw size={14} /> Reset demo
+              </button>
+            )}
+          </fieldset>
+        </div>
+      </div>
+      {confirm && (
+        <dialog
+          ref={dialog}
+          aria-labelledby="confirmTitle"
+          className="demoConfirm"
+          onClose={() => ask(null)}
+        >
+          <h2 id="confirmTitle">
+            {confirm === 'reset' ? 'Reset your demo?' : 'Cancel this reservation?'}
+          </h2>
+          <p>
+            {confirm === 'reset'
+              ? 'This clears the booking and inbox for both demo accounts in this browser.'
+              : 'The camera will be available again in your demo.'}
+          </p>
+          <div>
+            <button className="demoText" onClick={() => dialog.current?.close()}>
+              {confirm === 'reset' ? 'Keep demo' : 'Keep reservation'}
+            </button>
+            <button
+              className="demoPrimary"
+              onClick={() => {
+                dialog.current?.close()
+                act(confirm)
+              }}
+            >
+              {confirm === 'reset' ? 'Confirm reset' : 'Confirm cancellation'}
+            </button>
+          </div>
+        </dialog>
+      )}
+    </main>
+  )
+}

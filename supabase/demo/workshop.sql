@@ -1,0 +1,121 @@
+-- Optional rehearsal data for an empty, disposable PostgreSQL cluster only.
+-- This file lives outside migrations. It must never be applied to an operational project.
+begin;
+do $$
+begin
+  if current_setting('sharekit.test_run', true) is distinct from 'empty access test'
+    or exists (select from auth.users) or exists (select from sharekit.spaces)
+  then raise exception 'A fresh isolated demo database is required'; end if;
+end $$;
+
+create role review_gateway nologin;
+create schema review;
+revoke all on schema review from public;
+grant usage on schema review to review_gateway;
+
+-- A browser owns one example pickup, never a loan or an Auth identity.
+create table review.rooms (
+  digest text primary key check (digest ~ '^[0-9a-f]{64}$'),
+  revision uuid not null default gen_random_uuid(),
+  space_id uuid unique not null references sharekit.spaces,
+  member_id uuid not null,
+  admin_id uuid not null,
+  actor_id uuid check (actor_id in (member_id, admin_id)),
+  pickup date not null,
+  start_hour int check (start_hour in (12,14,16)),
+  notice text check (notice in ('reserved','cancelled')),
+  expires_at timestamptz not null default now() + interval '1 day',
+  foreign key (space_id, member_id) references sharekit.members,
+  foreign key (space_id, admin_id) references sharekit.members
+);
+alter table review.rooms enable row level security;
+create index on review.rooms (expires_at);
+
+-- Each command takes the digest of the server-issued cookie and no workshop or person ID.
+-- A revision belongs to one room. It changes after every successful action.
+create function review.step(key_hash text, expected uuid, action text, requested_hour int)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  room review.rooms;
+  actor sharekit.members;
+  borrower sharekit.members;
+  day_after date := (now() at time zone 'America/New_York')::date + 1;
+  expired uuid;
+  result jsonb;
+begin
+  if action = 'new' then
+    for expired in delete from review.rooms where expires_at <= now() returning space_id loop
+      delete from sharekit.members where space_id = expired;
+      delete from sharekit.spaces where id = expired;
+    end loop;
+    if (select count(*) from review.rooms) >= 512 then return '{"error":"full"}'; end if;
+    if extract(isodow from day_after) = 7 then day_after := day_after + 1; end if;
+    insert into sharekit.spaces default values returning id into room.space_id;
+    insert into sharekit.members(space_id, display_name, membership)
+      values (room.space_id, 'Ada Baker', 'active') returning id into room.member_id;
+    insert into sharekit.members(space_id, display_name, membership, role)
+      values (room.space_id, 'Jordan Reyes', 'active', 'admin') returning id into room.admin_id;
+    insert into review.rooms(digest, space_id, member_id, admin_id, pickup)
+      values (key_hash, room.space_id, room.member_id, room.admin_id, day_after) returning * into room;
+  else
+    select * into room from review.rooms where digest = key_hash and expires_at > now() for update;
+    if not found then return '{"error":"expired"}'; end if;
+    if action <> 'read' and room.revision is distinct from expected then return '{"error":"stale"}'; end if;
+  end if;
+
+  if action in ('member','admin') and room.actor_id is null then
+    room.actor_id := case action when 'member' then room.member_id else room.admin_id end;
+  elsif action in ('leave','reset') then
+    room.actor_id := null;
+    if action = 'reset' then
+      room.start_hour := null;
+      room.notice := null;
+    end if;
+  elsif action not in ('new','read','reserve','cancel') or action is null then
+    return '{"error":"denied"}';
+  end if;
+
+  select * into borrower from sharekit.members
+    where space_id = room.space_id and id = room.member_id;
+  if room.actor_id is not null then
+    select * into actor from sharekit.members
+      where space_id = room.space_id and id = room.actor_id and membership = 'active'
+        and auth_id is null
+        and role = case when room.actor_id = room.member_id then 'member' else 'admin' end;
+    if not found then return '{"error":"denied"}'; end if;
+  end if;
+
+  if action in ('reserve','cancel') then
+    if actor.role is distinct from 'member' then return '{"error":"denied"}'; end if;
+    if action = 'reserve' and room.start_hour is null and requested_hour in (12,14,16) then
+      room.start_hour := requested_hour;
+      room.notice := 'reserved';
+    elsif action = 'cancel' and room.start_hour is not null then
+      room.start_hour := null;
+      room.notice := 'cancelled';
+    else
+      return '{"error":"denied"}';
+    end if;
+  end if;
+
+  if action not in ('new','read') then
+    update review.rooms set actor_id = room.actor_id, start_hour = room.start_hour,
+      notice = room.notice, revision = gen_random_uuid()
+    where digest = key_hash returning * into room;
+  end if;
+
+  result := jsonb_build_object('revision',room.revision,'view',coalesce(actor.role,'choose'));
+  if room.actor_id is null then return result; end if;
+  result := result || jsonb_build_object('name',actor.display_name,'date',room.pickup,
+    'hour',room.start_hour);
+  if actor.role = 'member' then
+    result := result || jsonb_build_object('notice',room.notice);
+  elsif room.start_hour is not null then
+    result := result || jsonb_build_object('borrower',borrower.display_name);
+  end if;
+  return result;
+end $$;
+
+revoke all on function review.step(text,uuid,text,int) from public;
+grant execute on function review.step(text,uuid,text,int) to review_gateway;
+commit;

@@ -1,0 +1,96 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { type NextRequest, NextResponse } from 'next/server'
+import { Pool } from 'pg'
+import { command, type DemoState } from '../../../lib/demo'
+import { demoOrigin } from '../../../lib/demo-config'
+
+const cookie = 'sharekit_review'
+const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
+const failure = (status: number) =>
+  NextResponse.json({ error: 'Demo unavailable' }, { status, headers })
+let pool: Pool | undefined
+
+async function run(key: string, revision: string | null, action: string, hour: number | null) {
+  // The disposable login has permission to call one function, with no direct table access.
+  pool ??= new Pool({
+    connectionString: process.env.SHAREKIT_REVIEW_DSN,
+    max: 4,
+    connectionTimeoutMillis: 3000,
+    statement_timeout: 3000,
+  })
+  const digest = createHash('sha256').update(key).digest('hex')
+  const { rows } = await pool.query<{ result: DemoState | { error: string } }>(
+    'select review.step($1, $2, $3, $4) as result',
+    [digest, revision, action, hour],
+  )
+  return rows[0].result
+}
+
+function session(req: NextRequest) {
+  const key = req.cookies.get(cookie)?.value
+  return key && /^[a-f0-9]{64}$/.test(key) ? key : undefined
+}
+
+function local(req: NextRequest) {
+  const origin = demoOrigin()
+  return (
+    origin &&
+    'http://' + req.headers.get('host') === origin &&
+    (!req.headers.has('sec-fetch-site') || req.headers.get('sec-fetch-site') === 'same-origin')
+  )
+}
+
+export async function GET(req: NextRequest) {
+  if (!local(req)) return failure(404)
+  try {
+    const current = session(req)
+    if (current) {
+      const value = await run(current, null, 'read', null)
+      if (!('error' in value)) return NextResponse.json(value, { headers })
+      if (value.error !== 'expired') return failure(403)
+    }
+    const key = randomBytes(32).toString('hex')
+    const state = await run(key, null, 'new', null)
+    if ('error' in state) return failure(503)
+    const res = NextResponse.json(state, { headers })
+    res.cookies.set(cookie, key, {
+      path: '/api/demo',
+      httpOnly: true,
+      sameSite: 'strict',
+      maxAge: 86400,
+    })
+    return res
+  } catch {
+    return failure(503)
+  }
+}
+
+export async function POST(req: NextRequest) {
+  if (!local(req)) return failure(404)
+  const key = session(req)
+  const revision = req.headers.get('x-sharekit-revision')
+  if (!key) return failure(401)
+  // The unguessable, room-specific revision is also a single-use CSRF token.
+  if (
+    req.headers.get('origin') !== demoOrigin() ||
+    !revision ||
+    !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(revision)
+  )
+    return failure(403)
+  if (
+    req.headers.get('content-type') !== 'application/json' ||
+    !req.headers.has('content-length') ||
+    Number(req.headers.get('content-length')) > 256
+  )
+    return failure(400)
+  const input = command(await req.json().catch(() => null))
+  if (!input) return failure(400)
+  try {
+    const value = await run(key, revision, input.action, input.hour)
+    if ('error' in value)
+      return failure(value.error === 'stale' || value.error === 'expired' ? 409 : 403)
+    return NextResponse.json(value, { headers })
+  } catch {
+    return failure(503)
+  }
+}

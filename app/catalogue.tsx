@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import {
   ArrowRight,
   CalendarDays,
@@ -279,7 +280,7 @@ const panelNames: Record<Sheet, string> = {
   details: 'Equipment details',
   hours: 'Workshop hours',
 }
-export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
+export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; demo: boolean }) {
   const [searchText, setQuery] = useState<string | null>(null)
   const query = searchText ?? ''
   const [group, setGroup] = useState('')
@@ -532,6 +533,11 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
           </a>
           <nav>{nav}</nav>
           <div className="actions">
+            {demo && (
+              <Link href="/demo" className="demoLink" prefetch={false}>
+                Try demo
+              </Link>
+            )}
             <button
               ref={savedButton}
               className="saveNav"
@@ -875,6 +881,11 @@ export default function Catalogue({ initialDays }: { initialDays: Day[] }) {
           {panel === 'menu' && (
             <div className="menu">
               <h2>ShareKit</h2>
+              {demo && (
+                <Link href="/demo" className="demoLink" prefetch={false}>
+                  Try demo <ArrowUpRight size={17} />
+                </Link>
+              )}
               {nav}
               {!installation.standalone && (
                 <button onClick={() => navStack.open('install')}>

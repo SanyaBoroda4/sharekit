@@ -1,0 +1,446 @@
+.demoPage {
+  width: min(1100px, 90%);
+  margin: auto;
+  padding-bottom: 36px;
+}
+.demoPage header,
+.demoPage header span,
+.demoHome,
+.demoPage .posterTop,
+.demoIdentity,
+.demoIdentity button,
+.demoDate,
+.deskCounts,
+.deskSearch,
+.deskReservation div,
+.deskReservation strong,
+.demoInbox strong,
+.demoConfirmed b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.demoPage header {
+  height: 78px;
+  justify-content: space-between;
+}
+.demoHome {
+  text-decoration: none;
+  font-weight: 650;
+  color: var(--ink);
+  min-height: 44px;
+}
+.demoHome:hover,
+.demoText:hover,
+.demoIdentity button:hover,
+.demoReset:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.demoPage header span {
+  font: 800 22px var(--display);
+  letter-spacing: -0.05em;
+}
+.demoPage header b {
+  border-radius: 50px;
+  color: #a63808;
+  background: #ffecde;
+  padding: 5px 10px;
+  font:
+    700 13px 'DM Sans Variable',
+    sans-serif;
+  letter-spacing: 0;
+}
+.demoWorkspace {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  align-items: center;
+  gap: clamp(32px, 6vw, 78px);
+  margin-right: 2%;
+}
+.demoPoster {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: stretch;
+  background: radial-gradient(ellipse at 47% 44%, #fffaf4, #ffefdc 60%, #f8dfc1);
+  padding: clamp(24px, 3vw, 40px);
+  border-radius: 30px;
+}
+.posterTop {
+  font-weight: 670;
+  font-size: 15px;
+}
+.posterTop svg,
+.demoView h1 span {
+  color: var(--accent);
+}
+.demoPoster img {
+  width: min(100%, 40vh, 376px);
+  height: auto;
+  align-self: center;
+  mix-blend-mode: multiply;
+  margin: 18px auto;
+}
+.posterCaption span {
+  display: inline-block;
+  border-radius: 7px;
+  background: #ffffffad;
+  color: #574739;
+  font:
+    650 13px ui-monospace,
+    monospace;
+  letter-spacing: 0.045em;
+  padding: 5px 9px;
+}
+.posterCaption h2 {
+  text-wrap: balance;
+  margin: 11px 0 6px;
+  font-size: clamp(24px, 2.3vw, 32px);
+}
+.demoPoster .posterCaption p {
+  margin: 0;
+  color: #584637;
+}
+.demoBody {
+  min-width: 0;
+  padding: 28px 0 16px;
+  outline: none;
+}
+.demoBody fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.demoView h1 {
+  margin: 0 0 18px;
+  font-size: clamp(40px, 4.3vw, 58px);
+  line-height: 1.07;
+  text-wrap: balance;
+}
+.demoPage p {
+  color: #585952;
+  margin: 0;
+  line-height: 1.52;
+}
+.accountChoices {
+  display: grid;
+  gap: 12px;
+  margin: 27px 0 22px;
+}
+.accountChoices button {
+  padding: 19px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  gap: 15px;
+  text-align: left;
+  font: 800 21px/1.24 var(--display);
+  letter-spacing: -0.035em;
+}
+.accountChoices button:hover,
+.accountChoices button:focus-visible {
+  background: #fffbf6;
+  border-color: #f98c58;
+}
+.avatar {
+  background: #ffebd9;
+  color: #953600;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  letter-spacing: -0.01em;
+  font:
+    750 16px 'DM Sans Variable',
+    sans-serif;
+  flex-shrink: 0;
+}
+.avatar.admin {
+  background: #dfefe5;
+  color: #21563e;
+}
+.accountChoices small,
+.demoIdentity small {
+  display: block;
+  color: var(--soft);
+  font:
+    500 14px/1.5 'DM Sans Variable',
+    sans-serif;
+  letter-spacing: 0;
+}
+.accountChoices svg {
+  margin-left: auto;
+  width: 21px;
+}
+.demoNote,
+.demoInbox p,
+.demoReset {
+  font-size: 14px;
+}
+.demoReset {
+  min-height: 44px;
+  margin-top: 16px;
+  color: var(--soft);
+}
+.demoIdentity {
+  gap: 12px;
+  margin-bottom: 32px;
+}
+.demoIdentity button {
+  margin-left: auto;
+  min-height: 44px;
+  font-size: 14px;
+}
+.demoDate {
+  font-weight: 650;
+  margin-bottom: 20px;
+}
+.demoDate svg {
+  color: #b23f0a;
+}
+.demoTimes {
+  display: flex;
+  gap: 6px;
+  margin: 15px 0 20px;
+}
+.demoTimes button {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  min-height: 46px;
+  flex: 1;
+  font-size: 14px;
+}
+.demoTimes [aria-pressed='true'] {
+  color: #9a3300;
+  background: #fff3ea;
+  border-color: #d6470b;
+  box-shadow: inset 0 0 0 1px #d6470b;
+}
+.demoPrimary {
+  width: 100%;
+  padding: 12px 18px;
+  color: white;
+  background: var(--ink);
+  border-radius: 40px;
+  min-height: 50px;
+}
+.demoPrimary:hover {
+  background: #373732;
+}
+.demoText {
+  min-height: 44px;
+  font-size: 14px;
+  color: #963000;
+}
+.demoInbox,
+.deskEmpty {
+  border-top: 1px solid var(--edge);
+  padding-top: 20px;
+  margin-top: 24px;
+}
+.demoInbox p,
+.deskEmpty p {
+  margin-top: 5px;
+}
+.demoConfirmed,
+.deskReservation {
+  background: #eef7f0;
+  border-radius: 18px;
+  padding: 20px;
+}
+.demoConfirmed strong {
+  display: block;
+  margin: 9px 0 5px;
+  font: 800 24px var(--display);
+  letter-spacing: -0.04em;
+}
+.demoConfirmed b,
+.deskReservation strong {
+  color: #17583c;
+  font-size: 14px;
+}
+.deskCounts {
+  gap: 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.deskSearch {
+  border-radius: 40px;
+  border: 1px solid var(--edge);
+  padding: 0 17px;
+  margin: 14px 0;
+  height: 48px;
+}
+.deskSearch:focus-within {
+  outline: 2px solid #af3800;
+}
+.deskSearch input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  outline: none;
+}
+.deskReservation div {
+  justify-content: space-between;
+}
+.deskReservation h2 {
+  margin: 13px 0 5px;
+}
+.demoConfirm[open] {
+  background: white;
+  width: min(410px, 94vw);
+  margin: auto;
+  height: fit-content;
+  border-radius: 22px;
+  padding: 28px;
+  text-align: center;
+  max-height: 94dvh;
+  overflow: auto;
+}
+.demoConfirm::backdrop {
+  background: #1d180e85;
+}
+.demoConfirm p {
+  margin: 12px 0 24px;
+}
+.demoConfirm div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.demoConfirm .demoPrimary {
+  width: auto;
+  font-size: 14px;
+}
+.demoBody [role='alert'] {
+  color: #982c10;
+  margin-bottom: 16px;
+}
+@media (max-width: 820px) {
+  .demoPage {
+    width: min(92%, 520px);
+  }
+  .demoPage header {
+    height: 64px;
+    font-size: 14px;
+  }
+  .demoPage header span {
+    font-size: 19px;
+  }
+  .demoWorkspace {
+    display: block;
+    margin: 0;
+  }
+  .demoPoster {
+    display: grid;
+    grid-template-columns: 39% 1fr;
+    column-gap: 12px;
+    padding: 16px 13px;
+    border-radius: 20px;
+  }
+  .demoPoster img {
+    grid-area: 1/1/3/2;
+    margin: 0;
+    width: 100%;
+  }
+  .demoPoster .posterTop {
+    font-size: 12px;
+    gap: 4px;
+    align-self: end;
+  }
+  .posterTop svg {
+    width: 14px;
+  }
+  .posterCaption {
+    align-self: start;
+  }
+  .posterCaption span {
+    margin-top: 7px;
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .posterCaption h2 {
+    font-size: 20px;
+    margin: 5px 0;
+  }
+  .demoPoster .posterCaption p {
+    font-size: 12px;
+  }
+  .demoIdentity {
+    margin-bottom: 19px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .demoIdentity button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .demoIdentity small {
+    font-size: 12px;
+  }
+  .avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+  }
+  .demoBody {
+    padding: 22px 3px 0;
+  }
+  .demoView h1 {
+    font-size: clamp(32px, 8.8vw, 40px);
+    margin-bottom: 12px;
+  }
+  .accountChoices {
+    gap: 9px;
+    margin: 18px 0;
+  }
+  .accountChoices button {
+    padding: 14px;
+    font-size: 18px;
+    border-radius: 16px;
+  }
+  .demoPage p {
+    font-size: 15px;
+  }
+  .demoTimes button {
+    font-size: clamp(12px, 3.45vw, 14px);
+  }
+  .demoPage .demoNote {
+    font-size: 13px;
+  }
+  .demoReset {
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .demoPoster img,
+  .accountChoices svg {
+    transition: transform 0.28s var(--ease-out);
+  }
+  .isReserved img {
+    transform: scale(0.94);
+  }
+  .accountChoices button:hover svg {
+    transform: translateX(4px);
+  }
+  .demoView,
+  .demoConfirmed,
+  .deskReservation,
+  .demoConfirm[open] {
+    animation: revealDemo 0.22s var(--ease-out) both;
+  }
+  @keyframes revealDemo {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
