@@ -36,6 +36,8 @@ try {
     'tests/booking/calendar.sql',
     'supabase/migrations/20261229000200_equipment_schedule.sql',
     'tests/booking/schedule.sql',
+    'supabase/migrations/20261229000300_reservation_policy.sql',
+    'tests/booking/limits.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {

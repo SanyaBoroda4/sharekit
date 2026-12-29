@@ -44,6 +44,39 @@ export async function checkBookings(db) {
     console.log(
       'Independent connections · one winner for member vs member and member vs maintenance',
     )
+    const date = (await db.query("select booking.calendar($1,now())->'days'->1->>'date' as d", [w]))
+      .rows[0].d
+    const request = (tag, op = 'reserve') => ({
+      op,
+      tag,
+      key: randomUUID(),
+      date,
+      start: 10,
+      end: 12,
+    })
+    const run = async (i, p, actor = users[i]) =>
+      (await sessions[i].query('select booking.write($1,$2,$3) as r', [w, actor, p])).rows[0].r
+    const first = request('CAM-1')
+    // A forged actor is rejected. Now use two genuine sessions for the same member.
+    assert.equal((await run(1, first, users[0])).error, 'denied')
+    await sessions[1].query("select set_config('request.jwt.claim.sub',$1,false)", [users[0]])
+    const [a, b] = await Promise.all([run(0, first), run(1, first, users[0])])
+    assert.ok(a.id)
+    assert.deepEqual(b, a)
+    assert.equal((await run(0, { ...first, end: 13 })).error, 'key_reused')
+    assert.ok((await run(0, request('CAM-2'))).id)
+    const race = await Promise.all([run(0, request('CAM-3')), run(1, request('CAM-4'), users[0])])
+    assert.equal(race.filter((r) => r.id).length, 1)
+    assert.equal(race.filter((r) => r.error === 'limit').length, 1)
+    assert.equal(
+      (await db.query('select id from booking.slots where space_id=$1', [w])).rowCount,
+      3,
+    )
+    await sessions[1].query("select set_config('request.jwt.claim.sub',$1,false)", [users[1]])
+    const rival = await Promise.all([run(1, request('CAM-5')), run(2, request('CAM-5', 'block'))])
+    assert.equal(rival.filter((r) => r.id).length, 1)
+    assert.equal(rival.filter((r) => r.error === 'conflict').length, 1)
+    console.log('One receipt per retry, one final place at the limit, one winner against staff')
   } finally {
     await Promise.all(sessions.map((s) => s.end()))
     await db.query('delete from booking.units where space_id=$1', [w])
