@@ -512,7 +512,9 @@ export function Planner({ revision, peer, initialDate, requested, back, qualific
                                   ? 'Under maintenance'
                                   : 'Already booked'
                                 : warning
-                                  ? message[warning]
+                                  ? warning === 'training' && !editing
+                                    ? 'Training is required. No booking made.'
+                                    : message[warning]
                                   : unchanged
                                     ? 'Choose a different time'
                                     : !editing && !desk && schedule.used >= 3

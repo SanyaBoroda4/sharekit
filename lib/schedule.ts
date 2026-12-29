@@ -111,7 +111,7 @@ export const message: Record<string, string> = {
   limit: 'You have three active bookings. Move or cancel an existing one first.',
   hold: 'Safety hold. Contact the desk before using this item.',
   inactive: 'Membership is no longer active.',
-  training: 'Training is required. No booking made.',
+  training: 'Training is required before pickup.',
   session_busy: 'That training time is taken. Choose another time.',
   pending: 'The desk already has your training request.',
   licence: 'Staff must verify a driving licence valid through the return date.',

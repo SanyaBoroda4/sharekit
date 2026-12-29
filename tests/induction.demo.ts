@@ -53,7 +53,7 @@ test('a request is private, leaves the laser free and only a verified grant enab
   await p.getByLabel(/Everyone trained/).check()
   await button(p, 'Require new induction').click()
   await expect(p.getByRole('article').filter({ hasText: 'LSR-001' })).toContainText(
-    'Training is required',
+    'Training is required before pickup.',
   )
   await switchTo(p, false)
   await box(p, 'Equipment').selectOption('LSR')

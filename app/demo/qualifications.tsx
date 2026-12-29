@@ -35,11 +35,13 @@ export function Qualifications({
           </div>
           <p>
             Training version {q.revision}
-            {q.expires
+            {q.expires && q.state === 'valid'
               ? ' · Valid through ' + q.expires
-              : q.state === 'valid'
-                ? ' · No fixed expiry'
-                : ''}
+              : q.expires && q.state === 'expired'
+                ? ' · Expired ' + q.expires
+                : q.state === 'valid'
+                  ? ' · No fixed expiry'
+                  : ''}
           </p>
           <button className="deskLink" onClick={() => open(q.tag)}>
             View {q.tag} →
