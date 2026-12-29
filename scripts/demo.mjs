@@ -54,6 +54,7 @@ const port = test ? 33209 : Number(env.SHAREKIT_LOCAL_PORT ?? 3260)
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid demo port')
 childEnv.SHAREKIT_DEMO_ORIGIN = 'http://127.0.0.1:' + port
 if (test) delete childEnv.SHAREKIT_LOCAL_PORT
+else childEnv.SHAREKIT_LOCAL_PORT = String(port)
 childEnv.SHAREKIT_REVIEW_DSN =
   'postgresql://review_gateway:' + secret + '@127.0.0.1:' + env.PGPORT + '/postgres'
 childEnv.NEXT_TELEMETRY_DISABLED = '1'

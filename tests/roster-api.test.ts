@@ -35,7 +35,9 @@ test('staff preview sends parsed columns and confirmation requires the matching 
   assert.match(res.headers.get('cache-control') ?? '', /no-store/)
   assert.equal((await res.json()).token, proof)
   assert.equal((await apply(request())).status, 400)
-  await apply(request(clean, { 'x-sharekit-preview': proof }))
+  const saved = await apply(request(clean, { 'x-sharekit-preview': proof }))
+  assert.equal(saved.status, 200)
+  assert.equal((await saved.json()).ready, 1)
   assert.deepEqual(
     calls,
     [null, proof].map((expected) => [
