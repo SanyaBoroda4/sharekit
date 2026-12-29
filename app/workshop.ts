@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readDemo } from './demo/read-demo'
 import { defaultSlot, forDate, type Availability, type Day, type Slot } from '../lib/catalogue'
 
 export function useAvailability(enabled: boolean) {
@@ -15,8 +16,7 @@ export function useAvailability(enabled: boolean) {
       if (document.hidden) return
       const controller = new AbortController()
       request = controller
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
-      const lookup = async () => {
+      const lookup = async (signal: AbortSignal) => {
         const res = await fetch('/api/demo?catalogue=1', {
           cache: 'no-store',
           signal,
@@ -25,9 +25,7 @@ export function useAvailability(enabled: boolean) {
         return res.json()
       }
       try {
-        const data = navigator.locks
-          ? await navigator.locks.request('sharekit.demo', { signal }, lookup)
-          : await lookup()
+        const data = await readDemo(lookup, controller.signal)
         if (!stopped && !controller.signal.aborted) {
           set(data)
           fail(false)
