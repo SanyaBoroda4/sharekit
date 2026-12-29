@@ -15,3 +15,7 @@ The first schedule test lacked a units table. The exclusion constraint now rejec
 ## The last place and retries · #24
 
 The first limit test lacked the write command. A second connection impersonating a different person was rejected in the first race run. We kept that denial test, then tested two sessions with the same confirmed identity. They share the same three-place limit. Only one of two distinct requests can take the last place. Resubmitting a successful request with its original UUID and payload returns the same result, even if the first response was lost. Changing the payload requires a fresh key. Open loans count once, including overdue items. Expired, uncollected reservations free a place.
+
+## Training and driver clearance · #25
+
+The first clearance test stopped at the missing training grant. The [desk check](../tests/booking/clearance.sql) now covers the wrong unit, a mismatched driver, expiry before return, revocation, and a second check with the same request ID. Staff record a result for a member and unit. Licence verification includes the date through which it applies. Keys cannot be cleared without comparing the original licence and the named driver. Revocation keeps the reservation and changes its warning. This is a clearance check only. Actual transfer of custody belongs to #29 and must repeat the check in its transaction.

@@ -91,7 +91,8 @@ begin
   end if;
   -- READ COMMITTED gives this next statement a fresh view after waiting.
   result:=booking.dispatch(u,actor,p,clock_timestamp());
-  if not (result ? 'error') then
+  -- Never cache a read-only pickup decision. Staff must see any revocation immediately.
+  if op<>'check' and not (result ? 'error') then
     insert into booking.receipts(space_id,actor_id,nonce,request,result) values(w,actor,k,p,result);
   end if;
   return result;
