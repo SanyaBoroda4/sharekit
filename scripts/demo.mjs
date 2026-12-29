@@ -47,6 +47,8 @@ try {
     'tests/booking/changes.sql',
     'supabase/migrations/20261229000700_induction.sql',
     'tests/booking/induction.sql',
+    'supabase/migrations/20261229000800_training_requests.sql',
+    'tests/booking/induction_requests.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {

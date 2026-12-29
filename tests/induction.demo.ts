@@ -1,0 +1,71 @@
+import { test, expect, type Page } from '@playwright/test'
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const box = (p: Page, name: string) => p.getByRole('combobox', { name, exact: true })
+async function switchTo(p: Page, desk: boolean) {
+  for (const name of desk
+    ? ['My equipment', 'Switch account', 'Sign in as Admin', 'Schedule & training']
+    : ['Pickup desk', 'Switch account', 'Sign in as Member', 'Book equipment'])
+    await button(p, name).click()
+  await expect(box(p, 'Equipment')).toBeVisible()
+}
+async function ask(p: Page) {
+  await p.goto('/demo')
+  await button(p, 'Sign in as Member').click()
+  await button(p, 'Book equipment').click()
+  await box(p, 'Equipment').selectOption('LSR')
+  await box(p, 'Workshop date').selectOption({ index: 1 })
+  await box(p, 'From').selectOption('10')
+  await box(p, 'Until').selectOption('17')
+  await expect(button(p, 'Confirm booking')).toBeDisabled()
+  await button(p, 'Request induction').click()
+  await expect(p.getByText('Awaiting training', { exact: true })).toBeVisible()
+  await expect(button(p, 'Request induction')).toHaveCount(0)
+  await expect(p.getByRole('article')).toHaveCount(0)
+}
+test('a request is private, leaves the laser free and only a verified grant enables booking', async ({
+  page: p,
+}) => {
+  await ask(p)
+  await switchTo(p, true)
+  const tray = p.getByRole('region', { name: 'Induction updates' })
+  await expect(tray).toContainText('Ada Baker')
+  await expect(tray).toContainText('LSR-001')
+  await expect(tray).toContainText('10 am – 5 pm')
+  await expect(p.getByRole('article').filter({ hasText: 'LSR-001' })).toHaveCount(0)
+  await button(p, 'Record completed induction').click()
+  await button(p, 'Confirm training').click()
+  await expect(tray).toHaveCount(0)
+  await switchTo(p, false)
+  await box(p, 'Equipment').selectOption('LSR')
+  await expect(button(p, 'Confirm booking')).toBeEnabled()
+  await expect(p.getByRole('article')).toHaveCount(0)
+  await button(p, 'Confirm booking').click()
+  await expect(p.getByRole('article')).toContainText('LSR-001')
+  await switchTo(p, true)
+  await box(p, 'Equipment').selectOption('LSR')
+  await p.getByText('Model & renewal settings').click()
+  await p.getByLabel('New model or control change').fill('Nova 40')
+  await p.getByLabel(/Everyone trained/).check()
+  await button(p, 'Require new induction').click()
+  await expect(p.getByRole('article').filter({ hasText: 'LSR-001' })).toContainText(
+    'Training is required',
+  )
+  await switchTo(p, false)
+  await box(p, 'Equipment').selectOption('LSR')
+  await expect(p.getByText(/Equipment changed · new induction needed/)).toBeVisible()
+  await expect(button(p, 'Confirm booking')).toBeDisabled()
+})
+test('a staff decline explains the reason and the member can ask again', async ({ page: p }) => {
+  await ask(p)
+  await switchTo(p, true)
+  await button(p, 'Decline').click()
+  await box(p, 'Reason for the member').selectOption('capacity')
+  await button(p, 'Confirm decline').click()
+  await expect(p.getByRole('region', { name: 'Induction updates' })).toHaveCount(0)
+  await switchTo(p, false)
+  await expect(p.getByText(/No training places available/)).toBeVisible()
+  await box(p, 'Equipment').selectOption('LSR')
+  await button(p, 'Request induction').click()
+  await button(p, 'Cancel training request').click()
+  await expect(button(p, 'Request induction')).toBeVisible()
+})

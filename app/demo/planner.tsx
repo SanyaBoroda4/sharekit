@@ -1,3 +1,4 @@
+import { AskDesk, Requests } from './training-requests'
 import { TrainingPolicy, states } from './training-policy'
 import './induction.css'
 import { useState } from 'react'
@@ -282,6 +283,7 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
             </div>
           </div>
           <fieldset disabled={busy || !!retry}>
+            <Requests schedule={schedule} submit={submit} />
             <div className="planGrid">
               <div className="planItem">
                 <div className="planPhoto">
@@ -523,6 +525,14 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                     <UsersRound size={17} />
                     Another member is considering this time. It’s still available.
                   </p>
+                )}
+                {!desk && synced && warning === 'training' && !editing && (
+                  <AskDesk
+                    schedule={schedule}
+                    visit={visit}
+                    submit={submit}
+                    disabled={!ready || !valid}
+                  />
                 )}
                 <button className="planPrimary" disabled={!canSave} onClick={save}>
                   {desk ? <Wrench size={19} /> : <CalendarDays size={19} />}
