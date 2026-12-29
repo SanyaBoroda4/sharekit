@@ -41,7 +41,7 @@
 .unitResults h3 button {
   font-size: 18px;
   margin: 5px 0 8px;
-  padding-right: 19px;
+  padding-right: 48px;
   text-wrap: balance;
 }
 .unitResults h3 svg {
@@ -138,7 +138,7 @@
   }
   .unitResults h3 button {
     font-size: 16px;
-    padding-right: 15px;
+    padding-right: 44px;
   }
   .unitResults .heart {
     top: 4px;

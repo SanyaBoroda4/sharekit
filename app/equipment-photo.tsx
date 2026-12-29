@@ -6,7 +6,7 @@ import { gear, type Code } from '../lib/catalogue'
 export function EquipmentPhoto({ id, small = false }: { id: Code; small?: boolean }) {
   const [failed, setFailed] = useState<Code | null>(null)
   if (failed === id) {
-    if (small) return <ImageOff aria-hidden="true" size={20} />
+    if (small) return <ImageOff role="img" aria-label={gear[id].name + ' · Photo unavailable'} size={20} />
     return (
       <span
         className="photoFallback"
