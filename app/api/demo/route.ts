@@ -3,14 +3,26 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { Pool } from 'pg'
 import { command, type DemoState } from '../../../lib/demo'
 import { demoOrigin } from '../../../lib/demo-config'
+import { parseRoster, type RosterSample } from '../../../lib/roster'
+import { sampleCSV } from '../../../lib/roster-samples'
 
-const cookie = 'sharekit_review'
+const cookie =
+  process.env.SHAREKIT_LOCAL_PORT && process.env.SHAREKIT_LOCAL_PORT !== '3260'
+    ? 'sharekit_review_' + process.env.SHAREKIT_LOCAL_PORT
+    : 'sharekit_review'
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
 const failure = (status: number) =>
   NextResponse.json({ error: 'Demo unavailable' }, { status, headers })
 let pool: Pool | undefined
 
-async function run(key: string, revision: string | null, action: string, hour: number | null) {
+async function run(
+  key: string,
+  revision: string | null,
+  action: string,
+  hour: number | null,
+  sample?: RosterSample,
+  token?: string,
+) {
   // The disposable login has permission to call one function, with no direct table access.
   pool ??= new Pool({
     connectionString: process.env.SHAREKIT_REVIEW_DSN,
@@ -19,11 +31,24 @@ async function run(key: string, revision: string | null, action: string, hour: n
     statement_timeout: 3000,
   })
   const digest = createHash('sha256').update(key).digest('hex')
+  const parsed = sample ? parseRoster(sampleCSV(sample)) : null
   const { rows } = await pool.query<{ result: DemoState | { error: string } }>(
-    'select review.step($1, $2, $3, $4) as result',
-    [digest, revision, action, hour],
+    'select review.step($1, $2, $3, $4, $5, $6) as result',
+    [
+      digest,
+      revision,
+      action,
+      hour,
+      parsed && 'rows' in parsed ? JSON.stringify(parsed.rows) : null,
+      token ?? null,
+    ],
   )
-  return rows[0].result
+  const result = rows[0].result
+  if (sample && parsed && 'view' in result && result.view === 'admin') {
+    const report = 'errors' in parsed ? parsed : result.roster
+    if (report) result.roster = { ...report, sample }
+  }
+  return result
 }
 
 function session(req: NextRequest) {
@@ -86,7 +111,14 @@ export async function POST(req: NextRequest) {
   const input = command(await req.json().catch(() => null))
   if (!input) return failure(400)
   try {
-    const value = await run(key, revision, input.action, input.hour)
+    const value = await run(
+      key,
+      revision,
+      input.action,
+      input.hour,
+      'sample' in input ? input.sample : undefined,
+      'token' in input ? input.token : undefined,
+    )
     if ('error' in value)
       return failure(value.error === 'stale' || value.error === 'expired' ? 409 : 403)
     return NextResponse.json(value, { headers })

@@ -32,8 +32,9 @@ alter table review.rooms enable row level security;
 create index on review.rooms (expires_at);
 
 -- Each command takes the digest of the server-issued cookie and no workshop or person ID.
--- A revision belongs to one room. It changes after every successful action.
-create function review.step(key_hash text, expected uuid, action text, requested_hour int)
+-- A revision belongs to one room. It changes after every successful write.
+create function review.step(key_hash text, expected uuid, action text, requested_hour int,
+  batch jsonb default null, proof text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   room review.rooms;
@@ -42,6 +43,7 @@ declare
   day_after date := (now() at time zone 'America/New_York')::date + 1;
   expired uuid;
   result jsonb;
+  report jsonb;
 begin
   if action = 'new' then
     -- Serialize cleanup, the capacity check and creation across first visits.
@@ -53,10 +55,10 @@ begin
     if (select count(*) from review.rooms) >= 512 then return '{"error":"full"}'; end if;
     if extract(isodow from day_after) = 7 then day_after := day_after + 1; end if;
     insert into sharekit.spaces default values returning id into room.space_id;
-    insert into sharekit.members(space_id, display_name, membership)
-      values (room.space_id, 'Ada Baker', 'active') returning id into room.member_id;
-    insert into sharekit.members(space_id, display_name, membership, role)
-      values (room.space_id, 'Jordan Reyes', 'active', 'admin') returning id into room.admin_id;
+    insert into sharekit.members(space_id, display_name, membership, contact)
+      values (room.space_id, 'Ada Baker', 'active','ada.baker@example.org') returning id into room.member_id;
+    insert into sharekit.members(space_id, display_name, membership, role, contact)
+      values (room.space_id, 'Jordan Reyes', 'active', 'admin','jordan.reyes@example.org') returning id into room.admin_id;
     insert into review.rooms(digest, space_id, member_id, admin_id, pickup)
       values (key_hash, room.space_id, room.member_id, room.admin_id, day_after) returning * into room;
   else
@@ -70,10 +72,12 @@ begin
   elsif action in ('leave','reset') then
     room.actor_id := null;
     if action = 'reset' then
+      delete from sharekit.members where space_id=room.space_id
+        and membership='pending' and auth_id is null and role='member';
       room.start_hour := null;
       room.notice := null;
     end if;
-  elsif action not in ('new','read','reserve','cancel') or action is null then
+  elsif action not in ('new','read','reserve','cancel','preview','import','directory') or action is null then
     return '{"error":"denied"}';
   end if;
 
@@ -100,7 +104,19 @@ begin
     end if;
   end if;
 
-  if action not in ('new','read') then
+  if action in ('preview','import') then
+    if actor.role is distinct from 'admin' or (action='import') <> (proof is not null)
+      or (action='import' and batch is null) then return '{"error":"denied"}'; end if;
+    if batch is not null then
+      report := sharekit.roster(room.space_id,actor.id,batch,proof);
+      if report ? 'stale' then return '{"error":"stale"}'; end if;
+    end if;
+  end if;
+
+  if action='directory' and actor.role is distinct from 'admin' then
+    return '{"error":"denied"}';
+  end if;
+  if action not in ('new','read','preview','directory') and (action<>'import' or report ? 'added') then
     update review.rooms set actor_id = room.actor_id, start_hour = room.start_hour,
       notice = room.notice, revision = gen_random_uuid()
     where digest = key_hash returning * into room;
@@ -115,9 +131,25 @@ begin
   elsif room.start_hour is not null then
     result := result || jsonb_build_object('borrower',borrower.display_name);
   end if;
+  if actor.role='admin' then
+    result := result || jsonb_build_object('pending',(select count(*) from sharekit.members
+      where space_id=room.space_id and membership='pending'));
+    if report is not null then result := result || jsonb_build_object('roster',report); end if;
+    -- Only an explicit directory request returns the fictional profiles. Never return auth
+    -- identifiers, session keys or a history. This room has one bookable camera.
+    if action='directory' then
+      result := result || jsonb_build_object('people',(
+        select jsonb_agg(jsonb_build_object(
+          'name',m.display_name,'email',m.contact,'role',m.role,'status',m.membership,
+          'booked',m.id=room.member_id and room.start_hour is not null
+        ) order by (m.membership='active') desc,lower(m.display_name),m.id)
+        from sharekit.members m where m.space_id=room.space_id and m.auth_id is null
+      ));
+    end if;
+  end if;
   return result;
 end $$;
 
-revoke all on function review.step(text,uuid,text,int) from public;
-grant execute on function review.step(text,uuid,text,int) to review_gateway;
+revoke all on function review.step(text,uuid,text,int,jsonb,text) from public;
+grant execute on function review.step(text,uuid,text,int,jsonb,text) to review_gateway;
 commit;

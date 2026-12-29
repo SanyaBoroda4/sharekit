@@ -7,4 +7,7 @@ test('normal deployments have no demo entry point or role switching', async ({ p
   expect((await page.request.get('/demo')).status()).toBe(404)
   expect((await page.request.get('/api/demo')).status()).toBe(404)
   expect((await page.request.post('/api/demo', { data: { action: 'admin' } })).status()).toBe(404)
+  expect((await page.request.post('/api/demo', { data: { action: 'directory' } })).status()).toBe(
+    404,
+  )
 })

@@ -9,6 +9,7 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  FileSpreadsheet,
   Inbox,
   MapPin,
   RefreshCw,
@@ -16,7 +17,9 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { gear, hour } from '../../lib/catalogue'
-import { times, type DemoAction, type DemoState } from '../../lib/demo'
+import { times, type DemoAction, type DemoState, type RosterCommand } from '../../lib/demo'
+import { MemberImport } from './member-import'
+import { Directory } from './directory'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -153,7 +156,15 @@ function Member({
   )
 }
 
-function Admin({ state }: { state: Extract<SignedIn, { view: 'admin' }> }) {
+function Admin({
+  state,
+  open,
+  directory,
+}: {
+  state: Extract<SignedIn, { view: 'admin' }>
+  open: () => void
+  directory: () => void
+}) {
   const [query, search] = useState('')
   return (
     <>
@@ -202,6 +213,14 @@ function Admin({ state }: { state: Extract<SignedIn, { view: 'admin' }> }) {
           </p>
         </article>
       )}
+      <div className="deskActions">
+        <button className="openRoster" onClick={directory}>
+          <UsersRound size={20} /> Members <ArrowRight size={18} />
+        </button>
+        <button className="openRoster" onClick={open}>
+          <FileSpreadsheet size={20} /> Import members <ArrowRight size={18} />
+        </button>
+      </div>
     </>
   )
 }
@@ -210,60 +229,77 @@ export default function Workshop() {
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [members, showMembers] = useState(false)
+  const importing = members && state?.view === 'admin'
+  const people = state?.view === 'admin' ? state.people : undefined
   const [confirm, ask] = useState<'reset' | 'cancel' | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
   const resync = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
-  const refresh = useCallback(async (action?: DemoAction, hour?: number, revision?: string) => {
-    if (inFlight.current) {
-      if (!action) resync.current = true
-      return
-    }
-    resync.current = false
-    inFlight.current = true
-    setBusy(true)
-    setError('')
-    try {
-      const read = () => readDemo((signal) => fetch('/api/demo', { cache: 'no-store', signal }))
-      let res = action
-        ? await fetch('/api/demo', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-ShareKit-Revision': revision! },
-            body: JSON.stringify({ action, hour }),
-          })
-        : await read()
-      if (res.status === 409) {
-        res = await read()
-        setError('Your demo changed. Check the latest details before trying again.')
+  const refresh = useCallback(
+    async (action?: DemoAction, hour?: number, revision?: string, roster?: RosterCommand) => {
+      if (!action || action === 'leave' || action === 'reset') {
+        setState((prev) =>
+          prev?.view === 'admin' && prev.people ? { ...prev, people: undefined } : prev,
+        )
       }
-      if (!res.ok) throw new Error()
-      let updated: DemoState = await res.json()
-      // Another tab may have changed accounts while this answer was in flight.
-      while (resync.current) {
-        resync.current = false
-        const current = await read()
-        if (!current.ok) throw new Error()
-        updated = await current.json()
+      if (inFlight.current) {
+        if (!action) resync.current = true
+        return
       }
-      // A confirmation belongs to the view that opened it. Never apply it to a
-      // reservation or account loaded by a later refresh from another tab.
-      ask(null)
-      setState(updated)
-      if (action) {
-        channel.current?.postMessage('refresh')
-        if (action !== 'reserve' && action !== 'cancel') heading.current?.focus()
+      resync.current = false
+      inFlight.current = true
+      setBusy(true)
+      setError('')
+      try {
+        const read = () => readDemo((signal) => fetch('/api/demo', { cache: 'no-store', signal }))
+        let res = action
+          ? await fetch('/api/demo', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-ShareKit-Revision': revision! },
+              body: JSON.stringify({ action, hour, ...roster }),
+            })
+          : await read()
+        if (res.status === 409) {
+          res = await read()
+          setError('Your demo changed. Check the latest details before trying again.')
+        }
+        if (!res.ok) throw new Error()
+        let updated: DemoState = await res.json()
+        // A second tab can switch accounts while the directory is loading.
+        // Discard the old answer before it can render, then check the shared session again.
+        while (resync.current) {
+          resync.current = false
+          const current = await read()
+          if (!current.ok) throw new Error()
+          const latest: DemoState = await current.json()
+          if (action === 'import' && updated.view === 'admin' && latest.view === 'admin' &&
+              updated.revision === latest.revision) latest.roster = updated.roster
+          updated = latest
+        }
+        // A confirmation belongs to the view that opened it. Never apply it to a
+        // reservation or account loaded by a later refresh from another tab.
+        ask(null)
+        setState(updated)
+        if (updated.view !== 'admin' || action === 'directory') showMembers(false)
+        if (action && action !== 'preview') {
+          if (action !== 'directory') channel.current?.postMessage('refresh')
+          if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
+            heading.current?.focus()
+        }
+      } catch {
+        ask(null)
+        setError('Couldn’t open your demo. Check that cookies are allowed, then try again.')
+        setState(null)
+      } finally {
+        setBusy(false)
+        inFlight.current = false
       }
-    } catch {
-      ask(null)
-      setError('Couldn’t open your demo. Check that cookies are allowed, then try again.')
-      setState(null)
-    } finally {
-      setBusy(false)
-      inFlight.current = false
-    }
-  }, [])
+    },
+    [],
+  )
   useEffect(() => {
     function sync() {
       dialog.current?.close()
@@ -283,6 +319,13 @@ export default function Workshop() {
     if (confirm) dialog.current?.showModal()
   }, [confirm])
   const act: Act = (action, hour) => void refresh(action, hour, state?.revision)
+  function navigate(importList: boolean) {
+    setState((prev) =>
+      prev?.view === 'admin' ? { ...prev, people: undefined, roster: undefined } : prev,
+    )
+    showMembers(importList)
+    heading.current?.focus()
+  }
   return (
     <main className="demoPage">
       <header>
@@ -293,8 +336,18 @@ export default function Workshop() {
           ShareKit <b>Demo</b>
         </span>
       </header>
-      <div className="demoWorkspace">
-        <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />
+      <div
+        className={
+          people
+            ? 'rosterWorkspace directoryWorkspace'
+            : importing
+              ? 'rosterWorkspace'
+              : 'demoWorkspace'
+        }
+      >
+        {!people && !importing && (
+          <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />
+        )}
         <div className="demoBody" ref={heading} tabIndex={-1}>
           <fieldset disabled={busy} aria-busy={busy}>
             {state && state.view !== 'choose' && (
@@ -324,8 +377,35 @@ export default function Workshop() {
                   <Accounts act={act} />
                 ) : state.view === 'member' ? (
                   <Member state={state} act={act} cancel={() => ask('cancel')} />
+                ) : people ? (
+                  <Directory
+                    people={people}
+                    back={() => navigate(false)}
+                    openImport={() => navigate(true)}
+                    pickup={
+                      state.hour === null
+                        ? null
+                        : tag +
+                          ' · ' +
+                          pickup(state.date) +
+                          ' · ' +
+                          span(state.hour) +
+                          ' Eastern time'
+                    }
+                  />
+                ) : importing ? (
+                  <MemberImport
+                    state={state}
+                    back={() => navigate(false)}
+                    directory={() => act('directory')}
+                    run={(action, data) => void refresh(action, undefined, state.revision, data)}
+                  />
                 ) : (
-                  <Admin state={state} />
+                  <Admin
+                    state={state}
+                    open={() => navigate(true)}
+                    directory={() => act('directory')}
+                  />
                 )}
               </div>
             )}
@@ -349,7 +429,7 @@ export default function Workshop() {
           </h2>
           <p>
             {confirm === 'reset'
-              ? 'This clears the booking and inbox for both demo accounts in this browser.'
+              ? 'This clears the booking, inbox and imported profiles for both demo accounts in this browser.'
               : 'The camera will be available again in your demo.'}
           </p>
           <div>
