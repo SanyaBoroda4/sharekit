@@ -172,7 +172,7 @@ begin
   result := result || jsonb_build_object('name',actor.display_name,'date',room.pickup,
     'hour',start_hour,'bookings',(select coalesce(jsonb_agg(e),'[]') from jsonb_array_elements(bookings) e where e->>'state'<>'maintenance'));
   if actor.role = 'member' then
-    result := result || jsonb_build_object('notice',case when start_hour is null and room.notice='reserved' then null else room.notice end);
+    result := result || jsonb_build_object('notice',case when start_hour is not null then 'reserved' when room.notice='cancelled' then 'cancelled' end);
   elsif start_hour is not null then
     result := result || jsonb_build_object('borrower',borrower.display_name);
   end if;

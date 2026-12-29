@@ -6,6 +6,7 @@ export type Busy = Visit & { until: string; id?: string; state: 'reserved' | 'ma
 export type Entry = Busy & {
   id: string
   version: number
+  van: boolean
   tag: string
   future: boolean
   warning: string | null

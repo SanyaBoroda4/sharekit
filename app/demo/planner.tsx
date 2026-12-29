@@ -125,7 +125,7 @@ function Clearances({ schedule, submit }: { schedule: Schedule; submit: Submit }
 
 function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
   const [matched, confirm] = useState(false)
-  const van = gear[typeFor(entry.tag)].category === 'Vehicles'
+  const van = entry.van
   return (
     <div className="deskCheck">
       {van && (
