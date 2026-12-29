@@ -14,6 +14,10 @@ begin
     perform 1 from sharekit.members;
     raise exception 'Demo login can read private tables';
   exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from review.rooms;
+    raise exception 'The gateway could read another browser room';
+  exception when insufficient_privilege then null; end;
   first_view := review.step(a, null, 'new', null);
   assert first_view->>'view' = 'choose';
   assert review.step(a,(first_view->>'revision')::uuid,'directory',null)->>'error'='denied';

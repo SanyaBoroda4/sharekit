@@ -276,7 +276,10 @@ export default function Workshop() {
           resync.current = false
           const current = await read()
           if (!current.ok) throw new Error()
-          updated = await current.json()
+          const latest: DemoState = await current.json()
+          if (action === 'import' && updated.view === 'admin' && latest.view === 'admin' &&
+              updated.revision === latest.revision) latest.roster = updated.roster
+          updated = latest
         }
         // A confirmation belongs to the view that opened it. Never apply it to a
         // reservation or account loaded by a later refresh from another tab.

@@ -46,6 +46,8 @@ declare
   report jsonb;
 begin
   if action = 'new' then
+    -- Serialize cleanup, the capacity check and creation across first visits.
+    perform pg_advisory_xact_lock(730019);
     for expired in delete from review.rooms where expires_at <= now() returning space_id loop
       delete from sharekit.members where space_id = expired;
       delete from sharekit.spaces where id = expired;

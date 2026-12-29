@@ -12,7 +12,7 @@
 6. Choose **Admin → Import members** to [check a fictional member list](member-import.md). A reset also clears the pending profiles in this workshop.
 7. Choose **Admin → Members** or **View members** after importing. Search by name or email and select a row. Ada’s profile shows her current camera booking if she has one. Switch accounts in another tab and confirm that the directory closes in the first tab.
 
-This example uses the next open day and a single camera after its morning booking. The sample reservation exists only in this walkthrough. It cannot modify the public catalogue, release a camera, register a device or send email, SMS or push notifications. It does not verify a real identity.
+This example uses the next open day and a single camera with afternoon pickup choices. The sample reservation exists only in this walkthrough. It cannot modify the public catalogue, release a camera, register a device or send email, SMS or push notifications. It does not verify a real identity.
 
 ## Local setup
 
