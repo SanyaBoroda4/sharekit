@@ -48,7 +48,7 @@ try {
 
 // The app inherits only the temporary gateway login, never the bootstrap credentials.
 const childEnv = Object.fromEntries(
-  Object.entries(env).filter(([key]) => !/^(PG|DATABASE_|SUPABASE_)/i.test(key)),
+  Object.entries(env).filter(([key]) => !/^(PG|POSTGRES_|DATABASE_|SUPABASE_|NEON_)/i.test(key)),
 )
 const port = test ? 33209 : Number(env.SHAREKIT_LOCAL_PORT ?? 3260)
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid demo port')
