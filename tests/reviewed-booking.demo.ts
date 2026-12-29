@@ -19,7 +19,7 @@ test('a cargo bike pickup does not require a van driving licence', async ({ page
   await expect(page.getByText(/Original licence/)).toHaveCount(0)
 })
 
-test('a new camera reservation replaces the cancelled quick booking in the inbox', async ({ page }) => {
+test('a new camera reservation replaces the cancelled quick booking in both inboxes', async ({ page, context }) => {
   await page.goto('/demo')
   await button(page, 'Sign in as Member').click()
   await button(page, 'Reserve demo camera').click()
@@ -27,6 +27,10 @@ test('a new camera reservation replaces the cancelled quick booking in the inbox
   await button(page, 'Confirm cancellation').click()
   const inbox = page.getByRole('region', { name: 'Demo inbox' })
   await expect(inbox).toContainText('reservation cancelled')
+  const other = await context.newPage()
+  await other.goto('/demo')
+  const secondInbox = other.getByRole('region', { name: 'Demo inbox' })
+  await expect(secondInbox).toContainText('reservation cancelled')
   await button(page, 'Book equipment').click()
   await page.getByRole('combobox', { name: 'From', exact: true }).selectOption('14')
   await page.getByRole('combobox', { name: 'Until', exact: true }).selectOption('16')
@@ -36,4 +40,7 @@ test('a new camera reservation replaces the cancelled quick booking in the inbox
   await expect(button(page, 'Cancel reservation')).toBeVisible()
   await expect(inbox).toContainText('CAM-001 reserved for')
   await expect(inbox).not.toContainText('cancelled')
+  await expect(secondInbox).toContainText('CAM-001 reserved for')
+  await expect(secondInbox).toContainText('2 pm – 4 pm')
+  await expect(secondInbox).not.toContainText('cancelled')
 })

@@ -41,6 +41,7 @@ type Config = {
   qualifications?: boolean
   requested?: Selection
   back: () => void
+  onChange: () => void
 }
 
 function Clearances({ schedule, submit }: { schedule: Schedule; submit: Submit }) {
@@ -166,7 +167,7 @@ function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
   )
 }
 
-export function Planner({ revision, peer, initialDate, requested, back, qualifications }: Config) {
+export function Planner({ revision, peer, initialDate, requested, onChange, back, qualifications }: Config) {
   const [tag, setTag] = useState(requested?.tag ?? 'CAM-001')
   const [choice, select] = useState<Visit>({
     date: requested?.date ?? initialDate,
@@ -179,7 +180,7 @@ export function Planner({ revision, peer, initialDate, requested, back, qualific
   const item = gear[id]
   const visit = item.daily ? { date: choice.date, start: 9, end: 18 } : choice
   const { schedule, ready, busy, offline, expired, result, submit, clear, refresh, retry } =
-    useSchedule(revision, peer, tag, visit)
+    useSchedule(revision, peer, tag, visit, onChange)
   const desk = schedule?.desk
   const days = schedule?.calendar.days ?? []
   const first = days.find((d) => d.date === visit.date)?.first ?? 19
