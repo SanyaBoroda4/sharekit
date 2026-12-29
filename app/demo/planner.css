@@ -391,6 +391,24 @@
   color: var(--rust);
   margin-top: 5px;
 }
+.editOriginal {
+  background: var(--peach);
+  color: var(--rust);
+  margin-bottom: 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+}
+.editOriginal button {
+  flex: none;
+}
+.eventActions {
+  flex-wrap: wrap;
+}
 .planSecondary {
   padding: 9px 15px;
   border: 1px solid var(--edge);
@@ -510,6 +528,20 @@
   .clearance {
     margin-top: 20px;
     padding-top: 18px;
+  }
+}
+@media (max-width: 410px) {
+  .planSelectors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .planSelectors label:last-child {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .planSelectors label:last-child select {
+    flex: 1;
+    margin-top: 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

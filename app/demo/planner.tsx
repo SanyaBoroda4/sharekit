@@ -125,7 +125,7 @@ function Clearances({ schedule, submit }: { schedule: Schedule; submit: Submit }
 
 function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
   const [matched, confirm] = useState(false)
-  const van = gear[typeFor(entry.tag)].category === 'Vehicles'
+  const van = entry.van
   return (
     <div className="deskCheck">
       {van && (
@@ -157,6 +157,8 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
     start: requested?.start ?? 10,
     end: requested?.end ?? 12,
   })
+  const [editing, edit] = useState<Entry | null>(null)
+  const [cancelling, cancel] = useState<Entry | null>(null)
   const id = typeFor(tag)
   const item = gear[id]
   const visit = item.daily ? { date: choice.date, start: 9, end: 18 } : choice
@@ -167,18 +169,34 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
   const first = days.find((d) => d.date === visit.date)?.first ?? 19
   const valid = visit.start >= first && visit.end <= 18 && visit.start < visit.end
   const synced = schedule?.tag === tag
-  const blocks = synced ? schedule.busy : []
+  const blocks = synced ? schedule.busy.filter((s) => !editing || s.id !== editing.id) : []
+  const unchanged =
+    editing &&
+    editing.date === visit.date &&
+    editing.start === visit.start &&
+    editing.end === visit.end
+  const outdated =
+    editing &&
+    !schedule?.entries.some((e) => e.id === editing.id && e.version === editing.version && e.future)
   const blocked = conflict(visit, blocks)
   const own = !!blocked?.id && !desk
   const warning = synced ? schedule.warning : null
   const next =
-    !schedule?.held && (blocked || !valid) ? alternative(visit, days, blocks, item.daily) : null
+    !schedule?.held &&
+    !warning &&
+    (desk || editing || (schedule?.used ?? 0) < 3) &&
+    (blocked || !valid)
+      ? alternative(visit, days, blocks, item.daily)
+      : null
   const canSave =
     ready &&
     valid &&
     !blocked &&
     !warning &&
-    (desk || (schedule?.used !== undefined && schedule.used < 3))
+    !unchanged &&
+    !outdated &&
+    !schedule?.held &&
+    (desk || editing || (schedule?.used !== undefined && schedule.used < 3))
   function choose(next: Visit) {
     clear()
     select(next)
@@ -191,7 +209,30 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
       if (d) select({ ...choice, date: d.date })
     }
   }
-  const heading = desk ? 'Workshop schedule' : 'Book equipment'
+  function startEdit(entry: Entry) {
+    clear()
+    cancel(null)
+    setTag(entry.tag)
+    select({ date: entry.date, start: entry.start, end: entry.end })
+    edit(entry)
+    window.scrollTo({ top: 0 })
+    document.getElementById('visitDate')?.focus({ preventScroll: true })
+  }
+  async function save() {
+    const ok = await submit(
+      editing
+        ? { op: 'move', tag, id: editing.id, version: editing.version, ...visit }
+        : { op: desk ? 'block' : 'reserve', tag, ...visit },
+      (editing ? 'Booking moved' : desk ? 'Maintenance scheduled' : 'Booking confirmed') +
+        ' · ' +
+        tag +
+        ' · ' +
+        when(visit) +
+        ' Eastern time',
+    )
+    if (ok) edit(null)
+  }
+  const heading = desk ? 'Workshop schedule' : editing ? 'Move booking' : 'Book equipment'
   return (
     <main className="planner">
       <header className="planTop">
@@ -238,6 +279,7 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                   <label>
                     Equipment
                     <select
+                      disabled={!!editing}
                       value={id}
                       onChange={(e) => chooseTag(gear[e.target.value as Code].codes[0])}
                     >
@@ -250,7 +292,11 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                   </label>
                   <label>
                     Unit
-                    <select value={tag} onChange={(e) => chooseTag(e.target.value)}>
+                    <select
+                      disabled={!!editing}
+                      value={tag}
+                      onChange={(e) => chooseTag(e.target.value)}
+                    >
                       {item.codes.map((code) => (
                         <option key={code}>{code}</option>
                       ))}
@@ -264,6 +310,24 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                 {desk && synced && <Clearances key={tag} schedule={schedule} submit={submit} />}
               </div>
               <section className="planWhen">
+                {editing && (
+                  <div className="editOriginal">
+                    <b>
+                      {outdated
+                        ? 'This reservation changed. Check My bookings.'
+                        : 'Original time · ' + when(editing)}
+                    </b>
+                    <button
+                      className="deskLink"
+                      onClick={() => {
+                        clear()
+                        edit(null)
+                      }}
+                    >
+                      Stop editing
+                    </button>
+                  </div>
+                )}
                 <div className="planLine">
                   <h2>{desk ? 'Maintenance' : 'Choose a time'}</h2>
                   <span>Eastern time</span>
@@ -271,6 +335,7 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                 <label>
                   Workshop date
                   <select
+                    id="visitDate"
                     value={visit.date}
                     onChange={(e) => {
                       const day = days.find((d) => d.date === e.target.value)!
@@ -402,11 +467,13 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                                   : 'Already booked'
                                 : warning
                                   ? message[warning]
-                                  : !desk && schedule.used >= 3
-                                    ? 'Your three places are in use'
-                                    : item.daily
-                                      ? 'Full day available'
-                                      : visit.end - visit.start + ' hr available'}
+                                  : unchanged
+                                    ? 'Choose a different time'
+                                    : !editing && !desk && schedule.used >= 3
+                                      ? 'Your three places are in use'
+                                      : item.daily
+                                        ? 'Full day available'
+                                        : visit.end - visit.start + ' hr available'}
                   </strong>
                   <span>
                     {tag} · {when(visit)}
@@ -416,9 +483,14 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                       Next opening · {when(next)} <ArrowRight size={16} />
                     </button>
                   )}
-                  {blocked && !own && !next && !schedule.held && (
-                    <p>No later openings of this length in the booking window.</p>
-                  )}
+                  {blocked &&
+                    !own &&
+                    !next &&
+                    !schedule.held &&
+                    !warning &&
+                    (desk || editing || schedule.used < 3) && (
+                      <p>No later openings of this length in the booking window.</p>
+                    )}
                 </div>
                 {schedule.looking && ready && (
                   <p className="looking">
@@ -426,23 +498,15 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                     Another member is considering this time. It’s still available.
                   </p>
                 )}
-                <button
-                  className="planPrimary"
-                  disabled={!canSave}
-                  onClick={() =>
-                    submit(
-                      { op: desk ? 'block' : 'reserve', tag, ...visit },
-                      (desk ? 'Maintenance scheduled' : 'Booking confirmed') +
-                        ' · ' +
-                        tag +
-                        ' · ' +
-                        when(visit) +
-                        ' Eastern time',
-                    )
-                  }
-                >
+                <button className="planPrimary" disabled={!canSave} onClick={save}>
                   {desk ? <Wrench size={19} /> : <CalendarDays size={19} />}
-                  {desk ? 'Schedule maintenance' : own ? 'Reserved' : 'Confirm booking'}
+                  {editing
+                    ? 'Save new time'
+                    : desk
+                      ? 'Schedule maintenance'
+                      : own
+                        ? 'Reserved'
+                        : 'Confirm booking'}
                   <ArrowRight size={18} />
                 </button>
                 {desk && (
@@ -474,7 +538,18 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
             >
               {result.success && <Check size={18} />}
               {result.text}
-              {retry && <button onClick={retry}>Retry same request</button>}
+              {retry && (
+                <button
+                  onClick={async () => {
+                    if (await retry()) {
+                      edit(null)
+                      cancel(null)
+                    }
+                  }}
+                >
+                  Retry same request
+                </button>
+              )}
             </div>
           )}
           <section className="planEntries" aria-label={desk ? 'Schedule' : 'My bookings'}>
@@ -485,7 +560,7 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
             {!schedule.entries.length && <p>No upcoming reservations.</p>}
             <fieldset disabled={!ready || !!retry}>
               {schedule.entries.map((entry) => (
-                <article key={entry.id}>
+                <article key={entry.id + '-' + entry.version}>
                   <div className="eventPhoto">
                     <EquipmentPhoto id={typeFor(entry.tag)} small />
                   </div>
@@ -502,6 +577,49 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                     </span>
                     {entry.warning && <strong>{message[entry.warning]}</strong>}
                   </div>
+                  {!desk && entry.state === 'reserved' && entry.future && !editing && (
+                    <div className="eventActions">
+                      {cancelling?.id === entry.id && cancelling.version === entry.version ? (
+                        <>
+                          <button className="planSecondary" onClick={() => cancel(null)}>
+                            Keep booking
+                          </button>
+                          <button
+                            className="deskLink"
+                            onClick={async () => {
+                              await submit(
+                                {
+                                  op: 'cancel',
+                                  tag: entry.tag,
+                                  id: entry.id,
+                                  version: entry.version,
+                                },
+                                'Booking cancelled · ' + entry.tag + ' · ' + when(entry),
+                              )
+                              cancel(null)
+                            }}
+                          >
+                            Confirm cancellation
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="planSecondary" onClick={() => startEdit(entry)}>
+                            Move booking
+                          </button>
+                          <button
+                            className="deskLink"
+                            onClick={() => {
+                              clear()
+                              cancel(entry)
+                            }}
+                          >
+                            Cancel booking
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
                   {desk && entry.state === 'maintenance' && (
                     <button
                       className="planSecondary"

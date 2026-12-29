@@ -77,6 +77,20 @@ export async function checkBookings(db) {
     assert.equal(rival.filter((r) => r.id).length, 1)
     assert.equal(rival.filter((r) => r.error === 'conflict').length, 1)
     console.log('One receipt per retry, one final place at the limit, one winner against staff')
+    // Both requests start with the same version. One version must win.
+    await sessions[1].query("select set_config('request.jwt.claim.sub',$1,false)", [users[0]])
+    const changes = await Promise.all([
+      run(0, { ...request('CAM-1', 'move'), ...a, start: 12, end: 14 }),
+      run(1, { op: 'cancel', tag: 'CAM-1', key: randomUUID(), ...a }, users[0]),
+    ])
+    assert.equal(changes.filter((r) => r.version === 2).length, 1)
+    assert.equal(changes.filter((r) => r.error === 'stale').length, 1)
+    const saved = (await db.query('select state,version from booking.slots where id=$1', [a.id]))
+      .rows[0]
+    assert.equal(saved.version, 2)
+    const notices = await db.query('select version from booking.reminders where slot_id=$1', [a.id])
+    assert.deepEqual(notices.rows, saved.state === 'reserved' ? [{ version: 2 }] : [])
+    console.log('Concurrent move and cancellation preserve exactly one decision and its reminder')
   } finally {
     await Promise.all(sessions.map((s) => s.end()))
     await db.query('delete from booking.slots where space_id=$1', [w])

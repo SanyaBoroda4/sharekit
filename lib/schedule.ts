@@ -4,6 +4,7 @@ export type OpenDay = { date: string; first: number }
 export type Visit = { date: string; start: number; end: number }
 export type Busy = Visit & { until: string; id?: string; state: 'reserved' | 'maintenance' | 'out' }
 export type Entry = Busy & {
+  van: boolean
   id: string
   version: number
   tag: string

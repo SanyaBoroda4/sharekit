@@ -135,11 +135,14 @@ begin
         'tag','CAM-001','date',room.pickup,'start',requested_hour,'end',requested_hour+2));
       if result ? 'error' then return '{"error":"stale"}'; end if;
       start_hour := requested_hour;
+      quick.id:=(result->>'id')::uuid;
+      quick.version:=(result->>'version')::int;
       room.notice := 'reserved';
     elsif action = 'cancel' and start_hour is not null then
-      update booking.slots set state='cancelled',version=version+1 where id=quick.id and state='reserved'
-        and version=quick.version and lower(period)>clock_timestamp();
-      if not found then return '{"error":"stale"}'; end if;
+      if proof is distinct from (quick.id::text||'/'||quick.version::text) then return '{"error":"stale"}'; end if;
+      result:=booking.write(room.space_id,actor.id,jsonb_build_object('op','cancel','key',expected,
+        'tag','CAM-001','id',quick.id,'version',quick.version));
+      if result ? 'error' then return '{"error":"stale"}'; end if;
       start_hour := null;
       room.notice := 'cancelled';
     else
@@ -171,7 +174,16 @@ begin
   result := result || jsonb_build_object('name',actor.display_name,'date',room.pickup,
     'hour',start_hour,'bookings',(select coalesce(jsonb_agg(e),'[]') from jsonb_array_elements(bookings) e where e->>'state'<>'maintenance'));
   if actor.role = 'member' then
-    result := result || jsonb_build_object('notice',case when start_hour is null and room.notice='reserved' then null else room.notice end);
+    result := result || jsonb_build_object('notice',case when start_hour is not null then 'reserved' when room.notice='cancelled' then 'cancelled' end,
+      'quickTimes',(select coalesce(jsonb_agg(h order by h),'[]'::jsonb)
+        from unnest(array[12,14,16]) h
+        cross join lateral (select booking.period(room.space_id,room.pickup,h,h+2,false,clock_timestamp()) as span) candidate
+        where candidate.span is not null and booking.used(room.space_id,actor.id,clock_timestamp())<3
+        and exists(select from booking.units u where space_id=room.space_id and tag='CAM-001'
+          and booking.restriction(u,actor.id,upper(candidate.span)) is null)
+        and not exists(select from booking.slots where space_id=room.space_id and tag='CAM-001'
+          and state in ('reserved','out','maintenance') and protected && candidate.span)),
+      'quickToken',case when start_hour is not null then quick.id::text||'/'||quick.version::text end);
   elsif start_hour is not null then
     result := result || jsonb_build_object('borrower',borrower.display_name);
   end if;

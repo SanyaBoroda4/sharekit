@@ -22,7 +22,12 @@ export type RosterCommand = { sample: RosterSample; token?: string }
 export type DemoState = { revision: string } & (
   | { view: 'choose' }
   | ({ name: string; date: string; hour: number | null; bookings: Entry[] } & (
-      | { view: 'member'; notice: 'reserved' | 'cancelled' | null }
+      | {
+          view: 'member'
+          notice: 'reserved' | 'cancelled' | null
+          quickToken: string | null
+          quickTimes: number[]
+        }
       | {
           view: 'admin'
           borrower?: string
@@ -66,8 +71,16 @@ export function command(input: unknown) {
   )
     return { action, hour: input.hour }
   if (
+    action === 'cancel' &&
+    'token' in input &&
+    typeof input.token === 'string' &&
+    /^[a-f0-9-]{36}[/][0-9]+$/.test(input.token) &&
+    Object.keys(input).length === 2
+  )
+    return { action, hour: null, token: input.token }
+  if (
     typeof action === 'string' &&
-    ['member', 'admin', 'leave', 'cancel', 'reset', 'directory'].includes(action) &&
+    ['member', 'admin', 'leave', 'reset', 'directory'].includes(action) &&
     Object.keys(input).length === 1
   )
     return { action, hour: null }

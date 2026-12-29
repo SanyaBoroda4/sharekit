@@ -42,6 +42,8 @@ try {
     'tests/booking/clearance.sql',
     'supabase/migrations/20261229000500_booking_service.sql',
     'tests/booking/service.sql',
+    'supabase/migrations/20261229000600_change_reservation.sql',
+    'tests/booking/changes.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {

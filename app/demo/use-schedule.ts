@@ -110,8 +110,7 @@ export function useSchedule(revision: string, peer: boolean, tag: string, visit:
       }
       notify({
         success: true,
-        text:
-          success + (command.op === 'hold' ? ' Affected bookings: ' + saved.affected + '.' : ''),
+        text: success + (command.op === 'hold' ? ' ' + saved.affected + ' bookings affected.' : ''),
       })
       return true
     } catch {

@@ -29,6 +29,8 @@ begin
   assert review.step(a, stale, 'reserve', 8)->>'error' = 'denied';
   first_view := review.step(a, stale, 'reserve', 14);
   assert (first_view->>'hour')::int = 14;
+  assert first_view->'quickTimes'='[12,16]'::jsonb;
+  assert review.step(a,(first_view->>'revision')::uuid,'cancel',null,null,'old') ->>'error'='stale';
   assert review.step(a, stale, 'reset', null)->>'error' = 'stale';
   second_view := review.step(b, null, 'new', null);
   assert review.step(b, (first_view->>'revision')::uuid, 'reset', null)->>'error' = 'stale';

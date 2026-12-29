@@ -117,7 +117,8 @@ function Member({
   act: Act
   cancel: () => void
 }) {
-  const [slot, select] = useState(state.hour ?? times[0])
+  const [selected, select] = useState(state.quickTimes[0])
+  const slot = state.quickTimes.includes(selected) ? selected : state.quickTimes[0]
   return (
     <>
       <h1>My equipment</h1>
@@ -137,15 +138,24 @@ function Member({
       </div>
       {state.hour === null ? (
         <>
-          <p>Choose two hours to borrow the camera.</p>
+          <p>
+            {slot
+              ? 'Choose two hours to borrow the camera.'
+              : 'No quick bookings available. Open Book equipment for more options.'}
+          </p>
           <div className="demoTimes" role="group" aria-label="Time of reservation">
             {times.map((start) => (
-              <button key={start} aria-pressed={start === slot} onClick={() => select(start)}>
+              <button
+                key={start}
+                disabled={!state.quickTimes.includes(start)}
+                aria-pressed={start === slot}
+                onClick={() => select(start)}
+              >
                 {span(start)}
               </button>
             ))}
           </div>
-          <button className="demoPrimary" onClick={() => act('reserve', slot)}>
+          <button disabled={!slot} className="demoPrimary" onClick={() => act('reserve', slot)}>
             Reserve demo camera <ArrowRight size={19} />
           </button>
         </>
@@ -277,7 +287,12 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
   const resync = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
   const refresh = useCallback(
-    async (action?: DemoAction, hour?: number, revision?: string, roster?: RosterCommand) => {
+    async (
+      action?: DemoAction,
+      hour?: number,
+      revision?: string,
+      roster?: RosterCommand | { token: string },
+    ) => {
       if (!action || action === 'leave' || action === 'reset') {
         setState((prev) =>
           prev?.view === 'admin' && prev.people ? { ...prev, people: undefined } : prev,
@@ -360,7 +375,15 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
   useEffect(() => {
     if (confirm) dialog.current?.showModal()
   }, [confirm])
-  const act: Act = (action, hour) => void refresh(action, hour, state?.revision)
+  const act: Act = (action, hour) =>
+    void refresh(
+      action,
+      hour,
+      state?.revision,
+      action === 'cancel' && state?.view === 'member' && state.quickToken
+        ? { token: state.quickToken }
+        : undefined,
+    )
   function navigate(importList: boolean) {
     setState((prev) =>
       prev?.view === 'admin' ? { ...prev, people: undefined, roster: undefined } : prev,
