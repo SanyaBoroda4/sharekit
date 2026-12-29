@@ -117,5 +117,7 @@ jobs:
           path: |
             test-results/**/test-failed-*.png
             test-results/**/trace.zip
+            test-results-demo/**/test-failed-*.png
+            test-results-demo/**/trace.zip
           if-no-files-found: ignore
           retention-days: 3

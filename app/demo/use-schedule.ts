@@ -108,9 +108,11 @@ export function useSchedule(revision: string, peer: boolean, tag: string, visit:
         })
         return false
       }
+      const affected =
+        saved.affected === 1 ? '1 booking affected.' : saved.affected + ' bookings affected.'
       notify({
         success: true,
-        text: success + (command.op === 'hold' ? ' ' + saved.affected + ' bookings affected.' : ''),
+        text: command.op === 'hold' ? success + ' ' + affected : success,
       })
       return true
     } catch {

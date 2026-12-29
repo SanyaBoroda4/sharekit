@@ -19,6 +19,7 @@ test('a safety hold stops release, but a cargo bike never asks for a van driver 
   await expect(page.getByText(/Original licence/)).toHaveCount(0)
   await expect(button(page, 'Check pickup clearance')).toBeEnabled()
   await button(page, 'Place safety hold').click()
+  await expect(page.getByRole('status')).toContainText('1 booking affected.')
   await expect(page.getByRole('article').filter({ hasText: 'BIK-001' })).toContainText(
     'Safety hold',
   )
