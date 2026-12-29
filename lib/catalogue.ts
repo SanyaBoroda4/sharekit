@@ -1,7 +1,7 @@
 import data from './gear.json'
 
-export const gear = data
 export type Code = keyof typeof data
+type Product = Omit<(typeof data)[Code], 'retiredCodes'>
 export type Slot = { day: number; start: number; end: number }
 export type Day = { iso: string; label: string; long: string; earliest: number; today: boolean }
 export const groups = [
@@ -39,7 +39,19 @@ const featured: Code[] = [
   'KIT',
   'JIG',
 ]
-export const keys = [...new Set<Code>([...featured, ...(Object.keys(data) as Code[])])]
+// Keep the historical tags in the inventory source. Every visitor-facing
+// search, count, suggestion and kit uses the same active units.
+export function listedInventory(source: Record<Code, Product & { retiredCodes?: string[] }>) {
+  const gear = {} as Record<Code, Product>
+  const order = new Set<Code>([...featured, ...(Object.keys(source) as Code[])])
+  for (const id of order) {
+    const { retiredCodes = [], codes, ...product } = source[id]
+    gear[id] = { ...product, codes: codes.filter((code) => !retiredCodes.includes(code)) }
+  }
+  return { gear, keys: [...order].filter((id) => gear[id].codes.length > 0) }
+}
+export const { gear, keys } = listedInventory(data)
+const activeTags = new Set(keys.flatMap((id) => gear[id].codes))
 export const zone = 'America/New_York'
 export function hour(n: number) {
   return (n % 12 || 12) + (n < 12 ? ' am' : ' pm')
@@ -98,7 +110,7 @@ export function maintenance(unit: string, day: number) {
   )
 }
 export function blocks(unit: string, day: number): [number, number][] {
-  if (maintenance(unit, day) || unit === 'VID-003') return []
+  if (!activeTags.has(unit) || maintenance(unit, day) || unit === 'VID-003') return []
   const id = unit.slice(0, 3) as Code
   const i = Number(unit.slice(-3))
   if (id === 'CAM' && i === 1) return [[10, 12]]
@@ -125,9 +137,10 @@ export function blocks(unit: string, day: number): [number, number][] {
   return [sessions[pattern]]
 }
 export function isDaily(unit: string) {
-  return gear[unit.slice(0, 3) as Code].daily
+  return activeTags.has(unit) && gear[unit.slice(0, 3) as Code].daily
 }
 export function unitStatus(unit: string, s: Slot, days?: Day[]) {
+  if (!activeTags.has(unit)) return 'Unavailable'
   if (maintenance(unit, s.day)) return 'Maintenance'
   if (unit === 'VID-003') return 'Awaiting return'
   if (s.start < 9 || s.start >= s.end || s.end > 18) return 'Unavailable'

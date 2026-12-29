@@ -1,9 +1,19 @@
-import { assetTag, type Code, findGear } from './catalogue'
+import { assetTag, type Code, findGear, keys } from './catalogue'
 import { weekday } from './window'
 
 export type Match = { id: Code; score: number }
 export type Advice = { items: Code[]; message: string; ask?: 'camera' | 'cut' | 'bike' | 'more' }
 export function guide(input: string, ranked: Match[]): Advice {
+  const result = suggest(input, ranked)
+  if (result.items.some((id) => !keys.includes(id)))
+    return {
+      items: [],
+      message: 'That equipment is no longer listed. Ask the desk for an alternative.',
+    }
+  return result
+}
+
+function suggest(input: string, ranked: Match[]): Advice {
   const q = input.toLowerCase()
   if (/\b(weapons?|explosives?|bypass|disable guard|live mains|asbestos)\b/.test(q))
     return {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Image from 'next/image'
+import { EquipmentPhoto } from './equipment-photo'
 import { ArrowRight, ArrowUpRight, Sparkles } from 'lucide-react'
 import {
   gear,
@@ -141,7 +141,7 @@ export default function Adviser({ days, history, update, slot, stamp, open, setT
             {offer && <p className="note">Current selection</p>}
             {reply.items.map((k) => (
               <button className="suggest" key={k} onClick={() => open(k)}>
-                <Image src={'/gear/' + k + '.webp'} width={48} height={48} unoptimized alt="" />
+                <EquipmentPhoto id={k} small />
                 <span>
                   {gear[k].name}
                   <small>

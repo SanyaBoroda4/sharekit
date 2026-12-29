@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image'
+import { EquipmentPhoto } from './equipment-photo'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -132,18 +133,6 @@ function Panel({
         {children}
       </section>
     </dialog>
-  )
-}
-export function Photo({ id }: { id: Code }) {
-  return (
-    <Image
-      src={'/gear/' + id + '.webp'}
-      unoptimized
-      width={400}
-      height={400}
-      className="product"
-      alt={gear[id].name}
-    />
   )
 }
 function TimePicker({
@@ -318,11 +307,11 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
     rearrange.current?.()
     rearrange.current = undefined
   })
-  function open(id: Code, trigger: PanelTrigger) {
+  function open(id: Code, trigger: PanelTrigger, unit?: string) {
     suggest(false)
     search.current?.blur()
     remember(id)
-    navStack.open('details', id, trigger)
+    navStack.open('details', id, trigger, unit)
   }
   function showResults() {
     requestAnimationFrame(() => {
@@ -428,10 +417,16 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   }
   const tags = (id: Code) => matchCodes(id, query)
   const units = fromAdviser ? matchCodes(item, conversation.at(-1)?.question ?? '') : tags(item)
-  const shownUnits = units.length ? units : gear[item].codes
+  const chosenUnit = current?.unit ?? previous?.unit
+  const shownUnits = chosenUnit
+    ? gear[item].codes.filter((tag) => tag === chosenUnit)
+    : units.length
+      ? units
+      : gear[item].codes
   const opening = panel === 'details' ? nextOpening(shownUnits, days, slot) : null
   const count = (id: Code) => tags(id).filter((u) => free(u, slot, days)).length
   const found = findGear(query)
+  const showUnits = Boolean(query.trim() || group)
   const matches = found.filter(
     (id) =>
       (!savedOnly || saved.includes(id)) &&
@@ -468,6 +463,36 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   const showMatches = suggesting && (!showRecent || quick.length > 0) && !panel
   const stamp = days[slot.day].label + ' · ' + hour(slot.start) + ' – ' + hour(slot.end)
   const selected = gear[item]
+  const stock = panel === 'details' && (
+    <div className={'stock' + (shownUnits.length === 1 ? ' singleUnit' : '')}>
+      {shownUnits.map((code) => {
+        const status = unitStatus(code, slot, days)
+        return (
+          <div key={code}>
+            <strong>{code}</strong>
+            <span className={'status' + (status === 'Available' ? '' : ' busy')}>
+              <i />
+              {status}
+            </span>
+          </div>
+        )
+      })}
+      {opening && (
+        <button
+          className="link"
+          onClick={() => setSlot(selected.daily ? { ...slot, day: opening.day } : opening)}
+        >
+          <span>
+            <small>Next opening</small>
+            <u>
+              {days[opening.day].label}, {hour(opening.start)} – {hour(opening.end)}
+            </u>
+          </span>
+          <ArrowRight size={16} />
+        </button>
+      )}
+    </div>
+  )
   const detailStamp = selected.daily ? days[slot.day].label + ' · 9 am – 6 pm' : stamp
   const title = savedOnly ? 'Saved equipment' : query ? 'Search results' : 'Explore equipment'
   const nav = (
@@ -703,18 +728,20 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                 loading="eager"
                 fetchPriority="high"
               />
-              {(['DRL', 'SEW', 'CAM'] as Code[]).map((k) => (
-                <button
-                  type="button"
-                  className={'spot spot' + k}
-                  key={k}
-                  onClick={(e) => open(k, e.currentTarget)}
-                  aria-label={'Explore ' + gear[k].name}
-                >
-                  <Plus size={18} />
-                  <span>{gear[k].name}</span>
-                </button>
-              ))}
+              {(['DRL', 'SEW', 'CAM'] as Code[])
+                .filter((k) => gear[k].codes.length)
+                .map((k) => (
+                  <button
+                    type="button"
+                    className={'spot spot' + k}
+                    key={k}
+                    onClick={(e) => open(k, e.currentTarget)}
+                    aria-label={'Explore ' + gear[k].name}
+                  >
+                    <Plus size={18} />
+                    <span>{gear[k].name}</span>
+                  </button>
+                ))}
             </div>
           </div>
         </section>
@@ -792,17 +819,21 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
               <button onClick={() => reset()}>Clear all</button>
             </div>
           )}
-          <div className="grid">
+          <div className={showUnits ? 'grid unitResults' : 'grid'}>
             {matches.slice(0, limit).map((id) => {
               const n = count(id)
+              const codes = tags(id)
+              const product = gear[id]
               return (
                 <article className="tile" key={id}>
                   <div className="stage">
-                    <Photo id={id} />
-                    <span className={'status ' + (!n ? 'busy' : '')}>
-                      <i />
-                      {n ? 'Available' : 'Unavailable'}
-                    </span>
+                    <EquipmentPhoto id={id} />
+                    {!showUnits && (
+                      <span className={'status ' + (!n ? 'busy' : '')}>
+                        <i />
+                        {n ? 'Available' : 'Unavailable'}
+                      </span>
+                    )}
                     {fave(id)}
                   </div>
                   <div className="tileText">
@@ -816,10 +847,43 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                         <ArrowUpRight size={18} />
                       </button>
                     </h3>
-                    <span>
-                      {n} of {tags(id).length} available
+                    <span className={showUnits ? 'status' + (!n ? ' busy' : '') : undefined}>
+                      {showUnits && <i />}
+                      {n} of {codes.length} available
                     </span>
                   </div>
+                  {showUnits && (
+                    <div className="unitInfo">
+                      <p>{product.description}</p>
+                      <div className="unitLocation">
+                        <MapPin aria-hidden="true" size={15} /> {product.area} · {product.storage}
+                      </div>
+                      <div
+                        className="unitChoices"
+                        role="group"
+                        aria-label={product.name + ' by tag'}
+                      >
+                        {codes.map((code) => {
+                          const status = unitStatus(code, slot, days)
+                          const available = status === 'Available'
+                          if (filters.only && !available) return null
+                          const Icon = available ? Check : Clock3
+                          return (
+                            <button
+                              key={code}
+                              title={status}
+                              aria-label={'View ' + code + ', ' + status}
+                              className={available ? 'readyUnit' : 'waitingUnit'}
+                              onClick={(e) => open(id, e.currentTarget, code)}
+                            >
+                              <Icon size={14} aria-hidden="true" />
+                              {code}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </article>
               )
             })}
@@ -933,7 +997,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                 </button>
               )}
               <div className="showpiece">
-                <Photo id={item} />
+                <EquipmentPhoto id={item} />
               </div>
               <div className="eyeline">
                 {shortCategory(item)} · {selected.daily ? 'Full day' : 'Hourly'}
@@ -953,6 +1017,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                 </span>
               </div>
               {selected.training && <p className="training">{selected.training}</p>}
+              {shownUnits.length === 1 && stock}
               <button className="secondary full" onClick={() => navStack.open('time')}>
                 <CalendarDays size={18} />
                 <span key={detailStamp} className="timeStamp">
@@ -972,27 +1037,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                 saved={saved}
                 save={save}
               />
-              <div className="stock">
-                {shownUnits.map((code) => (
-                  <div key={code}>
-                    <strong>{code}</strong>
-                    <span className={'status ' + (!free(code, slot, days) ? 'busy' : '')}>
-                      <i />
-                      {unitStatus(code, slot, days)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {opening && (
-                <button
-                  className="link"
-                  onClick={() => setSlot(selected.daily ? { ...slot, day: opening.day } : opening)}
-                >
-                  Next opening — {days[opening.day].label}, {hour(opening.start)} –{' '}
-                  {hour(opening.end)}
-                  <ArrowRight size={16} />
-                </button>
-              )}
+              {shownUnits.length !== 1 && stock}
               <p className="note">
                 Sample times only. Saving an item does not reserve it. Check any fees at the desk.
               </p>

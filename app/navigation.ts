@@ -6,6 +6,7 @@ export type PanelTrigger = HTMLButtonElement | HTMLInputElement | null
 type Frame = {
   name: Sheet
   item?: Code
+  unit?: string
   trigger: PanelTrigger
   scroll: number
 }
@@ -71,13 +72,13 @@ export function useNavigation() {
     return () => window.removeEventListener('popstate', restore)
   }, [])
 
-  function open(name: Sheet, item?: Code, trigger: PanelTrigger = null) {
+  function open(name: Sheet, item?: Code, trigger: PanelTrigger = null, unit?: string) {
     afterClose.current = null
     const depthBefore = depth.current
     const frames = stack.current.slice(0, depthBefore)
     const parent = frames.at(-1)
     if (parent) parent.scroll = document.querySelector('dialog .panel')?.scrollTop ?? 0
-    frames.push({ name, item, trigger, scroll: 0 })
+    frames.push({ name, item, trigger, unit, scroll: 0 })
     if (returningTo.current === null) push(frames.length)
     stack.current = frames
     depth.current = frames.length

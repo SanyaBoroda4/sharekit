@@ -87,6 +87,14 @@ for (const [index, label] of labels.entries()) {
     for (const item of items) {
       await test.step(item.name, async () => {
         const open = cards.getByRole('button', { name: item.name, exact: true })
+        const card = cards.filter({
+          has: page.getByRole('button', { name: item.name, exact: true }),
+        })
+        await expect(card).toContainText(item.description)
+        await expect(card).toContainText(item.area + ' · ' + item.storage)
+        await expect(
+          card.getByRole('group', { name: item.name + ' by tag' }).getByRole('button'),
+        ).toHaveText(item.codes)
         await open.click()
         const panel = page.getByRole('dialog')
         await expect(panel.getByRole('heading', { name: item.name, exact: true })).toBeVisible()
