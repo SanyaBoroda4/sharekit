@@ -7,3 +7,7 @@
 A Wednesday request may use the Wednesday two weeks later, even across a daylight-saving change. If that day is closed, the last selectable day moves earlier. The deadline never rolls forward to compensate. The database computes the clock after waiting for locks. Only the internal [calendar](../supabase/migrations/20261229000100_workshop_calendar.sql) takes a reference instant for testing.
 
 The first [calendar rehearsal](../tests/booking/calendar.sql) failed because the booking schema was missing. Tests cover both clock changes, different database and workshop dates, the 14th and 15th days, Sundays, a closure, the current hour and incorrect units. Run the booking rehearsals in a new disposable cluster with `pg_virtualenv npm run test:demo` after building the app.
+
+## One schedule · #23
+
+The first schedule test lacked a units table. The exclusion constraint now rejects overlaps for a physical unit in a workshop, including maintenance and the protected inspection hour on a weekend van fixture. Pricing and creating a weekend package belong to #57–58. A hold blocks use while keeping existing reservations visible. The independent PostgreSQL [race checks](../tests/booking/races.mjs) exercise simultaneous requests and count committed rows. Only staff get maintenance conflict references.

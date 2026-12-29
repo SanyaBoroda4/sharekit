@@ -34,6 +34,8 @@ try {
     'tests/access/roster.sql',
     'supabase/migrations/20261229000100_workshop_calendar.sql',
     'tests/booking/calendar.sql',
+    'supabase/migrations/20261229000200_equipment_schedule.sql',
+    'tests/booking/schedule.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {
@@ -42,6 +44,8 @@ try {
   if (test) {
     const { checkRosterRace } = await import('../tests/access/roster-race.mjs')
     await checkRosterRace(db)
+    const { checkBookings } = await import('../tests/booking/races.mjs')
+    await checkBookings(db)
   }
   await db.query('alter role review_gateway login password ' + pg.escapeLiteral(secret))
 } finally {
