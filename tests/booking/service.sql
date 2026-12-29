@@ -34,6 +34,18 @@ begin
   assert r->'entries'='[]' and position(a::text in r::text)=0;
   assert public.workshop_booking((q-'client')||jsonb_build_object('op','reserve','key',gen_random_uuid())) = '{"error":"conflict"}'::jsonb;
   assert public.workshop_booking(q||jsonb_build_object('member',a))->>'error'='invalid';
+  -- A loan may predate the schedule. The borrower stays private and a missing
+  -- slot must never make the physical equipment look free.
+  insert into sharekit.loan_history(space_id,borrower_id,tag,checked_out_at)
+    values(w,a,'B',now()-interval '2 days');
+  q:=q||'{"tag":"B"}';
+  r:=public.workshop_booking(q);
+  assert r->>'warning'='awaiting_return' and r->>'looking'='false';
+  assert position(a::text in r::text)=0;
+  p:=(q-'client')||jsonb_build_object('op','reserve','key',gen_random_uuid());
+  assert public.workshop_booking(p)->>'error'='awaiting_return';
+  update sharekit.loan_history set returned_at=now() where space_id=w and tag='B';
+  assert public.workshop_booking(p) ? 'id';
 end $$;
 select set_config('request.jwt.claim.sub','',true);
 set local role authenticated;

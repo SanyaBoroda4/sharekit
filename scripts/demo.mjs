@@ -41,6 +41,7 @@ try {
     'supabase/migrations/20261229000400_equipment_clearance.sql',
     'tests/booking/clearance.sql',
     'supabase/migrations/20261229000500_booking_service.sql',
+    'supabase/migrations/20261229000510_unreturned.sql',
     'tests/booking/service.sql',
     'supabase/migrations/20261229000600_change_reservation.sql',
     'tests/booking/changes.sql',

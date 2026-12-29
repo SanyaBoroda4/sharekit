@@ -149,6 +149,8 @@ export async function POST(req: NextRequest) {
       'sample' in input ? input.sample : undefined,
       'token' in input ? input.token : undefined,
     )
+    if ('error' in value && ['conflict', 'limit', 'hold', 'awaiting_return'].includes(value.error))
+      return bookingReply({ error: value.error }, 409)
     if ('error' in value)
       return failure(value.error === 'stale' || value.error === 'expired' ? 409 : 403)
     return NextResponse.json(value, { headers })

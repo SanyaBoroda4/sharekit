@@ -7,7 +7,7 @@ export type Slot = { day: number; start: number; end: number }
 export type Availability = {
   role: 'choose' | 'member' | 'admin'
   days: { date: string; first: number }[]
-  units: Record<string, { held: boolean; busy: Busy[] }>
+  units: Record<string, { held: boolean; awaiting?: boolean; busy: Busy[] }>
 }
 export type Day = {
   iso: string
@@ -163,6 +163,7 @@ export function statusOn(unit: string, s: Slot, day?: Day) {
     const open = day.live.days.find((d) => d.date === day.iso)
     if (!open || !equipment) return 'Unavailable'
     if (equipment.held) return 'Safety hold'
+    if (equipment.awaiting) return 'Awaiting return'
     const { start, end } = isDaily(unit) ? { start: 9, end: 18 } : s
     if (start < open.first) return 'Pickup passed'
     if (start >= end || end > 18) return 'Unavailable'

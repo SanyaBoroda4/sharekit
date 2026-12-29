@@ -133,6 +133,7 @@ begin
     if action = 'reserve' and start_hour is null and requested_hour in (12,14,16) then
       result:=booking.write(room.space_id,actor.id,jsonb_build_object('op','reserve','key',expected,
         'tag','CAM-001','date',room.pickup,'start',requested_hour,'end',requested_hour+2));
+      if result->>'error' in ('conflict','limit','hold','awaiting_return') then return result; end if;
       if result ? 'error' then return '{"error":"stale"}'; end if;
       start_hour := requested_hour;
       quick.id:=(result->>'id')::uuid;
@@ -196,7 +197,7 @@ begin
     if action='directory' then
       result := result || jsonb_build_object('people',(
         select jsonb_agg(jsonb_build_object(
-          'name',m.display_name,'email',m.contact,'role',m.role,'status',m.membership,
+          'id',m.id,'name',m.display_name,'email',m.contact,'role',m.role,'status',m.membership,
           'booked',exists(select from booking.slots s where s.space_id=room.space_id and s.owner_id=m.id
             and s.state='reserved' and upper(s.period)>clock_timestamp())
         ) order by (m.membership='active') desc,lower(m.display_name),m.id)
@@ -242,7 +243,7 @@ returns jsonb language sql stable security definer set search_path='' as $$
     'role', case when r.actor_id=r.admin_id then 'admin'
                  when r.actor_id=r.member_id then 'member' else 'choose' end,
     'units', (select jsonb_object_agg(u.tag, jsonb_build_object(
-      'held', u.held, 'busy', coalesce((
+      'held', u.held, 'awaiting', booking.unreturned(u.space_id,u.tag), 'busy', coalesce((
         select jsonb_agg(booking.window_info(s.protected) || jsonb_build_object('state',s.state))
         from booking.slots s where s.space_id=u.space_id and s.tag=u.tag
           and s.state in ('reserved','out','maintenance') and upper(s.protected)>now()

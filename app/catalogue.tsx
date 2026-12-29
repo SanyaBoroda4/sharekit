@@ -440,7 +440,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
     (id) =>
       (!savedOnly || saved.includes(id)) &&
       (!group || gear[id].category === group) &&
-      (!filters.only || count(id) > 0),
+      (!filters.only || loading || count(id) > 0),
   )
   const tag = assetTag(query)
   const hiddenTag =
@@ -895,7 +895,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                         {codes.map((code) => {
                           const status = unitStatus(code, slot, days)
                           const available = status === 'Available'
-                          if (filters.only && !available) return null
+                          if (filters.only && !loading && !available) return null
                           const Icon = available ? Check : Clock3
                           return (
                             <button
@@ -1057,7 +1057,14 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                 </span>
                 <ChevronDown size={16} />
               </button>
-              {!selected.daily && (
+              {loading && (
+                <p role="status">
+                  {failed
+                    ? 'Could not check availability. Reconnecting…'
+                    : 'Checking the workshop schedule…'}
+                </p>
+              )}
+              {!selected.daily && !loading && (
                 <Timeline units={shownUnits} days={days} slot={slot} change={setSlot} />
               )}
               {demo && target && (

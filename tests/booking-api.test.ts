@@ -13,7 +13,7 @@ test('authenticated requests use the verified identity, private responses and ac
       method: 'POST',
       body,
       headers: {
-        'content-type': 'application/json',
+        'content-type': 'application/json; charset=utf-8',
         'content-length': String(body.length),
         authorization: token ?? '',
       },

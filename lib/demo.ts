@@ -12,6 +12,7 @@ export type DemoAction =
   | 'import'
   | 'directory'
 export type DemoPerson = {
+  id: string
   name: string
   email: string | null
   role: 'member' | 'staff' | 'admin'
