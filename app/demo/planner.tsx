@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import Link from 'next/link'
+import type { Selection } from '../../lib/booking-link'
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,7 +30,13 @@ import { useSchedule, type Submit } from './use-schedule'
 const hours = Array.from({ length: 9 }, (_, i) => i + 9)
 const options = [...keys].sort((a, b) => gear[a].name.localeCompare(gear[b].name))
 const typeFor = (tag: string) => keys.find((id) => gear[id].codes.includes(tag))!
-type Config = { revision: string; peer: boolean; initialDate: string; back: () => void }
+type Config = {
+  revision: string
+  peer: boolean
+  initialDate: string
+  requested?: Selection
+  back: () => void
+}
 
 function Clearances({ schedule, submit }: { schedule: Schedule; submit: Submit }) {
   const [person, pick] = useState('')
@@ -142,9 +150,13 @@ function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
   )
 }
 
-export function Planner({ revision, peer, initialDate, back }: Config) {
-  const [tag, setTag] = useState('CAM-001')
-  const [choice, select] = useState<Visit>({ date: initialDate, start: 10, end: 12 })
+export function Planner({ revision, peer, initialDate, requested, back }: Config) {
+  const [tag, setTag] = useState(requested?.tag ?? 'CAM-001')
+  const [choice, select] = useState<Visit>({
+    date: requested?.date ?? initialDate,
+    start: requested?.start ?? 10,
+    end: requested?.end ?? 12,
+  })
   const id = typeFor(tag)
   const item = gear[id]
   const visit = item.daily ? { date: choice.date, start: 9, end: 18 } : choice
@@ -187,9 +199,9 @@ export function Planner({ revision, peer, initialDate, back }: Config) {
           <ArrowLeft size={18} />
           {desk ? 'Pickup desk' : 'My equipment'}
         </button>
-        <b>
-          ShareKit <span>Demo</span>
-        </b>
+        <Link href="/" className="deskLink">
+          Browse equipment <ArrowUpRight size={15} />
+        </Link>
       </header>
       {expired ? (
         <p role="alert">This session has changed. Go back to sign in again.</p>

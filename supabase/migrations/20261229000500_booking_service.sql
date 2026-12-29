@@ -22,7 +22,7 @@ $$;
 create function booking.entries(w uuid, who uuid, desk boolean, t timestamptz)
 returns jsonb language sql stable set search_path='' as $$
   select coalesce(jsonb_agg(booking.window_info(s.period) ||
-    jsonb_build_object('id',s.id,'version',s.version,'tag',s.tag,'state',s.state,
+    jsonb_build_object('id',s.id,'version',s.version,'tag',s.tag,'state',s.state,'van',u.van,
        'future',lower(s.period)>t,'warning',case when s.owner_id is not null then
          booking.restriction(u,s.owner_id,upper(s.period)) end) ||
     case when desk then jsonb_build_object('member',m.id,'name',m.display_name)

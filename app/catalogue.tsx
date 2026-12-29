@@ -54,7 +54,7 @@ import { useNavigation, type PanelTrigger, type Sheet } from './navigation'
 import { panelGestures, resultsGestures } from './gesture'
 import { Matches, Recent, Timeline, Bundle } from './discovery'
 import { useSaved, useRecent } from './lists'
-import { onDate, useWorkshop } from './workshop'
+import { onDate, useWorkshop, useAvailability } from './workshop'
 import { useInstallation, Install } from './install'
 
 const icons = [Drill, Camera, Box, Scissors, AudioLines, Laptop, Hammer, Truck]
@@ -182,7 +182,7 @@ function TimePicker({
           }}
         >
           {days.map((d, i) => (
-            <option key={d.iso} value={i} disabled={daily && d.earliest > 9}>
+            <option key={d.iso} data-date={d.iso} value={i} disabled={daily && d.earliest > 9}>
               {d.long}
               {daily && d.earliest > 9 ? ' (pickup passed)' : d.today ? ' (today)' : ''}
             </option>
@@ -276,7 +276,16 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   const [filters, setFilters] = useState<Filters>(defaults)
   const { saved, save, toggle } = useSaved()
   const [savedOnly, showSaved] = useState(false)
-  const { days, slot, setSlot, expired } = useWorkshop(initialDays)
+  const { days: dates, slot, setSlot, expired } = useWorkshop(initialDays)
+  const { snapshot, failed } = useAvailability(demo)
+  const days = demo ? dates.map((day) => ({ ...day, live: snapshot })) : dates
+  const loading = demo && !snapshot
+  const account =
+    snapshot?.role === 'admin'
+      ? 'Pickup desk'
+      : snapshot?.role === 'member'
+        ? 'My equipment'
+        : 'Try demo'
   const navStack = useNavigation()
   const { current, previous, close } = navStack
   const panel = current?.name
@@ -463,6 +472,16 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   const showMatches = suggesting && (!showRecent || quick.length > 0) && !panel
   const stamp = days[slot.day].label + ' · ' + hour(slot.start) + ' – ' + hour(slot.end)
   const selected = gear[item]
+  const target = shownUnits.find((code) => free(code, slot, days)) ?? shownUnits[0]
+  const destination =
+    '/demo?' +
+    new URLSearchParams({
+      unit: target,
+      date: days[slot.day].iso,
+      from: String(selected.daily ? 9 : slot.start),
+      until: String(selected.daily ? 18 : slot.end),
+    })
+  const action = snapshot?.role === 'admin' ? 'Manage' : free(target, slot, days) ? 'Book' : 'Check'
   const stock = panel === 'details' && (
     <div className={'stock' + (shownUnits.length === 1 ? ' singleUnit' : '')}>
       {shownUnits.map((code) => {
@@ -560,7 +579,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
           <div className="actions">
             {demo && (
               <Link href="/demo" className="demoLink" prefetch={false}>
-                Try demo
+                {account}
               </Link>
             )}
             <button
@@ -831,7 +850,13 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                     {!showUnits && (
                       <span className={'status ' + (!n ? 'busy' : '')}>
                         <i />
-                        {n ? 'Available' : 'Unavailable'}
+                        {loading
+                          ? failed
+                            ? 'Offline'
+                            : 'Checking'
+                          : n
+                            ? 'Available'
+                            : 'Unavailable'}
                       </span>
                     )}
                     {fave(id)}
@@ -849,7 +874,11 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                     </h3>
                     <span className={showUnits ? 'status' + (!n ? ' busy' : '') : undefined}>
                       {showUnits && <i />}
-                      {n} of {codes.length} available
+                      {loading
+                        ? failed
+                          ? 'Schedule unavailable'
+                          : 'Checking times…'
+                        : n + ' of ' + codes.length + ' available'}
                     </span>
                   </div>
                   {showUnits && (
@@ -921,7 +950,10 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
       <footer>
         <div className="wrap">
           <strong>ShareKit</strong>
-          <span>Northfield Community Makerspace · Demo catalogue · Sample availability</span>
+          <span>
+            Northfield Community Makerspace ·{' '}
+            {demo ? 'Fictional workshop schedule' : 'Demo catalogue · Sample availability'}
+          </span>
           {!installation.standalone && (
             <button onClick={() => navStack.open('install')}>
               <SquarePlus size={16} /> Add to Home Screen
@@ -947,7 +979,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
               <h2>ShareKit</h2>
               {demo && (
                 <Link href="/demo" className="demoLink" prefetch={false}>
-                  Try demo <ArrowUpRight size={17} />
+                  {account} <ArrowUpRight size={17} />
                 </Link>
               )}
               {nav}
@@ -1028,6 +1060,20 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
               {!selected.daily && (
                 <Timeline units={shownUnits} days={days} slot={slot} change={setSlot} />
               )}
+              {demo && target && (
+                <div className="bookingAction">
+                  <Link prefetch={false} href={destination} className="primary full">
+                    <CalendarDays size={18} /> {action} {target} <ArrowRight size={18} />
+                  </Link>
+                  <p>
+                    {failed
+                      ? 'Schedule unavailable. Check again before booking.'
+                      : snapshot?.role === 'admin'
+                        ? 'Open this unit in the workshop schedule.'
+                        : 'Review your time before confirming. No equipment is held yet.'}
+                  </p>
+                </div>
+              )}
               <Bundle
                 key={[item, days[slot.day].iso, slot.start, slot.end, ...shownUnits].join('/')}
                 item={item}
@@ -1039,7 +1085,8 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
               />
               {shownUnits.length !== 1 && stock}
               <p className="note">
-                Sample times only. Saving an item does not reserve it. Check any fees at the desk.
+                {demo ? 'Fictional bookings only. ' : 'Sample times only. '}Saving an item does not
+                reserve it. Check any fees at the desk.
               </p>
               <div className="row">
                 {fave(item, true)}
@@ -1082,7 +1129,10 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
               <p>
                 Northfield Community Makerspace is a fictional nonprofit workshop for 180 members,
                 with six part-time staff and volunteers. Members can have up to three active
-                bookings and plan up to 14 days ahead. Reservations are off during this preview.
+                bookings and plan up to 14 days ahead.{' '}
+                {demo
+                  ? 'Choose a unit to try a fictional booking.'
+                  : 'Reservations are off during this preview.'}
               </p>
               <button
                 className="primary full"

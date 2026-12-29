@@ -629,3 +629,23 @@ footer button + button {
     animation: settle 140ms var(--ease-out);
   }
 }
+.bookingAction {
+  margin: 16px 0;
+}
+.bookingAction a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+  min-height: 50px;
+}
+.bookingAction a svg:last-child {
+  color: #ff8653;
+}
+.bookingAction p {
+  text-align: center;
+  color: #625f59;
+  font-size: 13px;
+  margin: 8px 0;
+}

@@ -59,31 +59,40 @@ function session(req: NextRequest) {
   return key && /^[a-f0-9]{64}$/.test(key) ? key : undefined
 }
 
-function local(req: NextRequest) {
-  const origin = demoOrigin()
+function allowed(req: NextRequest) {
+  const origin = demoOrigin(req.headers.get('host'))
   return (
     origin &&
-    'http://' + req.headers.get('host') === origin &&
     (!req.headers.has('sec-fetch-site') || req.headers.get('sec-fetch-site') === 'same-origin')
   )
 }
 
+async function catalogue(key: string) {
+  const digest = createHash('sha256').update(key).digest('hex')
+  const { rows } = await gateway().query('select review.catalogue($1) as result', [digest])
+  return rows[0].result
+}
+
 export async function GET(req: NextRequest) {
-  if (!local(req)) return failure(404)
+  if (!allowed(req)) return failure(404)
   try {
+    const browsing = req.nextUrl.searchParams.get('catalogue') === '1'
     const current = session(req)
     if (current) {
-      const value = await run(current, null, 'read', null)
+      const value = browsing
+        ? ((await catalogue(current)) ?? { error: 'expired' })
+        : await run(current, null, 'read', null)
       if (!('error' in value)) return NextResponse.json(value, { headers })
       if (value.error !== 'expired') return failure(403)
     }
     const key = randomBytes(32).toString('hex')
     const state = await run(key, null, 'new', null)
     if ('error' in state) return failure(503)
-    const res = NextResponse.json(state, { headers })
+    const res = NextResponse.json(browsing ? await catalogue(key) : state, { headers })
     res.cookies.set(cookie, key, {
       path: '/api/demo',
       httpOnly: true,
+      secure: Boolean(process.env.VERCEL),
       sameSite: 'strict',
       maxAge: 86400,
     })
@@ -94,13 +103,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!local(req)) return failure(404)
+  if (!allowed(req)) return failure(404)
   const key = session(req)
   const revision = req.headers.get('x-sharekit-revision')
   if (!key) return failure(401)
   // The revision binds requests to the current sign-in. Individual bookings use their own keys.
   if (
-    req.headers.get('origin') !== demoOrigin() ||
+    req.headers.get('origin') !== demoOrigin(req.headers.get('host')) ||
     !revision ||
     !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(revision)
   )

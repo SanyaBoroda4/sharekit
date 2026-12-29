@@ -61,6 +61,7 @@ declare
 begin
   if action = 'new' then
     for expired in delete from review.rooms where expires_at <= now() returning space_id loop
+      delete from booking.slots where space_id=expired;
       delete from booking.units where space_id=expired;
       delete from sharekit.members where space_id = expired;
       delete from sharekit.spaces where id = expired;
@@ -91,6 +92,7 @@ begin
     if action = 'reset' then
       delete from sharekit.members where space_id=room.space_id
         and membership='pending' and auth_id is null and role='member';
+      delete from booking.slots where space_id=room.space_id;
       delete from booking.units where space_id=room.space_id;
       delete from booking.receipts where space_id=room.space_id;
       if room.peer_id is not null then
@@ -216,4 +218,23 @@ end $$;
 revoke all on function review.book(text,uuid,jsonb,boolean) from public;
 grant execute on function review.book(text,uuid,jsonb,boolean) to review_gateway;
 grant execute on function review.step(text,uuid,text,int,jsonb,text) to review_gateway;
+
+-- A catalogue may see busy times in this browser's workshop, never a borrower,
+-- reservation key, contact detail, or another browser's room.
+create function review.catalogue(key_hash text)
+returns jsonb language sql stable security definer set search_path='' as $$
+  select jsonb_build_object(
+    'pickup', r.pickup, 'days', booking.calendar(r.space_id, now())->'days',
+    'role', case when r.actor_id=r.admin_id then 'admin'
+                 when r.actor_id=r.member_id then 'member' else 'choose' end,
+    'units', (select jsonb_object_agg(u.tag, jsonb_build_object(
+      'held', u.held, 'busy', coalesce((
+        select jsonb_agg(booking.window_info(s.protected) || jsonb_build_object('state',s.state))
+        from booking.slots s where s.space_id=u.space_id and s.tag=u.tag
+          and s.state in ('reserved','out','maintenance') and upper(s.protected)>now()
+      ),'[]'))) from booking.units u where u.space_id=r.space_id and not u.retired))
+  from review.rooms r where r.digest=key_hash and r.expires_at>now()
+$$;
+revoke all on function review.catalogue(text) from public;
+grant execute on function review.catalogue(text) to review_gateway;
 commit;

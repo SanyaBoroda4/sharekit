@@ -21,6 +21,7 @@ import { MemberImport } from './member-import'
 import { Directory } from './directory'
 import { Planner } from './planner'
 import { when } from '../../lib/schedule'
+import type { Selection } from '../../lib/booking-link'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -34,25 +35,27 @@ function pickup(iso: string) {
   })
 }
 
-function Camera({ reserved }: { reserved: boolean }) {
+function Poster({ reserved, requested }: { reserved: boolean; requested?: Selection }) {
+  const code = requested?.item ?? 'CAM'
+  const product = gear[code]
   return (
     <aside className={'demoPoster' + (reserved ? ' isReserved' : '')} aria-label="Demo equipment">
       <div className="posterTop">
         <MapPin size={17} /> Northfield Workshop
       </div>
       <Image
-        src="/gear/CAM.webp"
-        alt="Silver and black camera with zoom lens"
+        src={'/gear/' + code + '.webp'}
+        alt={product.name}
         width={418}
         height={418}
         unoptimized
         loading="eager"
       />
       <div className="posterCaption">
-        <span>{tag}</span>
-        <h2>{camera.name}</h2>
+        <span>{requested?.tag ?? tag}</span>
+        <h2>{product.name}</h2>
         <p>
-          {camera.area} · {camera.storage}
+          {product.area} · {product.storage}
         </p>
       </div>
     </aside>
@@ -62,13 +65,23 @@ function Camera({ reserved }: { reserved: boolean }) {
 type SignedIn = Exclude<DemoState, { view: 'choose' }>
 type Act = (action: DemoAction, hour?: number) => void
 
-function Accounts({ act }: { act: Act }) {
+function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
   return (
     <>
       <h1>
         Choose an account<span>.</span>
       </h1>
-      <p>Book equipment as a Member, then switch to Admin to manage the workshop schedule.</p>
+      {requested ? (
+        <>
+          <strong>{gear[requested.item].name}</strong>
+          <p>
+            {requested.tag} · {when(requested)} Eastern time
+          </p>
+          <p>Choose Member to review your booking or Admin to manage this unit.</p>
+        </>
+      ) : (
+        <p>Book equipment as a Member, then switch to Admin to manage the workshop schedule.</p>
+      )}
       <div className="accountChoices">
         <button aria-label="Sign in as Member" onClick={() => act('member')}>
           <b className="avatar">AB</b>
@@ -248,7 +261,8 @@ function Admin({
   )
 }
 
-export default function Workshop({ peer }: { peer: boolean }) {
+export default function Workshop({ peer, requested }: { peer: boolean; requested?: Selection }) {
+  const [intent, setIntent] = useState(requested)
   const [planning, plan] = useState(peer)
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
@@ -351,14 +365,19 @@ export default function Workshop({ peer }: { peer: boolean }) {
     showMembers(importList)
     heading.current?.focus()
   }
-  if (planning && state && state.view !== 'choose')
+  if ((planning || intent) && state && state.view !== 'choose')
     return (
       <Planner
         key={state.revision}
         initialDate={state.date}
+        requested={intent}
         revision={state.revision}
         peer={peer && state.view === 'member'}
         back={() => {
+          if (intent) {
+            setIntent(undefined)
+            window.history.replaceState(null, '', '/demo')
+          }
           plan(false)
           void refresh()
         }}
@@ -384,7 +403,10 @@ export default function Workshop({ peer }: { peer: boolean }) {
         }
       >
         {!people && !importing && (
-          <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />
+          <Poster
+            requested={intent}
+            reserved={!!(state && state.view !== 'choose' && state.hour)}
+          />
         )}
         <div className="demoBody" ref={heading} tabIndex={-1}>
           <fieldset disabled={busy} aria-busy={busy}>
@@ -412,7 +434,7 @@ export default function Workshop({ peer }: { peer: boolean }) {
             {state && (
               <div className="demoView" key={state.view}>
                 {state.view === 'choose' ? (
-                  <Accounts act={act} />
+                  <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
                   <Member
                     state={state}

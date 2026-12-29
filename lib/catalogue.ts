@@ -1,9 +1,22 @@
 import data from './gear.json'
+import { conflict, type Busy } from './schedule'
 
 export type Code = keyof typeof data
 type Product = Omit<(typeof data)[Code], 'retiredCodes'>
 export type Slot = { day: number; start: number; end: number }
-export type Day = { iso: string; label: string; long: string; earliest: number; today: boolean }
+export type Availability = {
+  role: 'choose' | 'member' | 'admin'
+  days: { date: string; first: number }[]
+  units: Record<string, { held: boolean; busy: Busy[] }>
+}
+export type Day = {
+  iso: string
+  label: string
+  long: string
+  earliest: number
+  today: boolean
+  live?: Availability | null
+}
 export const groups = [
   'Power tools',
   'Photography',
@@ -140,13 +153,29 @@ export function isDaily(unit: string) {
   return activeTags.has(unit) && gear[unit.slice(0, 3) as Code].daily
 }
 export function unitStatus(unit: string, s: Slot, days?: Day[]) {
+  return statusOn(unit, s, days?.[s.day])
+}
+export function statusOn(unit: string, s: Slot, day?: Day) {
   if (!activeTags.has(unit)) return 'Unavailable'
+  if (day && day.live !== undefined) {
+    if (!day.live) return 'Checking'
+    const equipment = day.live.units[unit]
+    const open = day.live.days.find((d) => d.date === day.iso)
+    if (!open || !equipment) return 'Unavailable'
+    if (equipment.held) return 'Safety hold'
+    const { start, end } = isDaily(unit) ? { start: 9, end: 18 } : s
+    if (start < open.first) return 'Pickup passed'
+    if (start >= end || end > 18) return 'Unavailable'
+    const hit = conflict({ date: day.iso, start, end }, equipment.busy)
+    if (!hit) return 'Available'
+    return hit.state === 'maintenance' ? 'Maintenance' : hit.state === 'out' ? 'On loan' : 'Booked'
+  }
   if (maintenance(unit, s.day)) return 'Maintenance'
   if (unit === 'VID-003') return 'Awaiting return'
   if (s.start < 9 || s.start >= s.end || s.end > 18) return 'Unavailable'
   const daily = isDaily(unit)
   if (blocks(unit, s.day).some(([a, b]) => daily || (a < s.end && s.start < b))) return 'Booked'
-  if (days && daily && days[s.day].earliest > 9) return 'Pickup passed'
+  if (day && daily && day.earliest > 9) return 'Pickup passed'
   return 'Available'
 }
 export function free(unit: string, s: Slot, days?: Day[]) {

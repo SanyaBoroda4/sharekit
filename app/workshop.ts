@@ -1,5 +1,60 @@
 import { useEffect, useState } from 'react'
-import { defaultSlot, forDate, type Day, type Slot } from '../lib/catalogue'
+import { defaultSlot, forDate, type Availability, type Day, type Slot } from '../lib/catalogue'
+
+export function useAvailability(enabled: boolean) {
+  const [snapshot, set] = useState<Availability | null>(null)
+  const [failed, fail] = useState(false)
+  useEffect(() => {
+    if (!enabled) return
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    let request: AbortController | undefined
+    async function load() {
+      clearTimeout(timer)
+      request?.abort()
+      if (document.hidden) return
+      const controller = new AbortController()
+      request = controller
+      const lookup = async () => {
+        const res = await fetch('/api/demo?catalogue=1', {
+          cache: 'no-store',
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+        })
+        if (!res.ok) throw new Error()
+        return res.json()
+      }
+      try {
+        const data = navigator.locks
+          ? await navigator.locks.request('sharekit.demo', lookup)
+          : await lookup()
+        if (!stopped && !controller.signal.aborted) {
+          set(data)
+          fail(false)
+        }
+      } catch {
+        if (!stopped && !controller.signal.aborted) {
+          set(null)
+          fail(true)
+        }
+      } finally {
+        if (!stopped && !controller.signal.aborted) timer = setTimeout(load, 15000)
+      }
+    }
+    void load()
+    document.addEventListener('visibilitychange', load)
+    window.addEventListener('online', load)
+    window.addEventListener('pageshow', load)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      request?.abort()
+      document.removeEventListener('visibilitychange', load)
+      window.removeEventListener('online', load)
+      window.removeEventListener('pageshow', load)
+    }
+  }, [enabled])
+  return { snapshot, failed }
+}
 
 // Indexes move when the workshop closes. Carry an actual calendar date across
 // refreshes and never leave a selection pointing into a different day.
