@@ -1,0 +1,82 @@
+import { hour } from './catalogue'
+
+export type OpenDay = { date: string; first: number }
+export type Visit = { date: string; start: number; end: number }
+export type Busy = Visit & { until: string; id?: string; state: 'reserved' | 'maintenance' | 'out' }
+export type Entry = Busy & {
+  id: string
+  version: number
+  tag: string
+  future: boolean
+  warning: string | null
+  member?: string
+  name?: string
+}
+export type Profile = { id: string; name: string; trained: boolean; through: string | null }
+export type Schedule = {
+  name: string
+  desk: boolean
+  tag: string
+  held: boolean
+  training: boolean
+  van: boolean
+  daily: boolean
+  used: number
+  looking: boolean
+  warning: string | null
+  members?: Profile[]
+  calendar: { days: OpenDay[]; last: string | null; zone: string }
+  busy: Busy[]
+  entries: Entry[]
+}
+export function shortDate(date: string) {
+  return new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+export const when = (v: Visit) => shortDate(v.date) + ' · ' + hour(v.start) + ' – ' + hour(v.end)
+export function conflict(v: Visit, blocks: Busy[]) {
+  return blocks.find(
+    (s) =>
+      (s.date < v.date || (s.date === v.date && s.start < v.end)) &&
+      (s.until > v.date || (s.until === v.date && s.end > v.start)),
+  )
+}
+export function alternative(
+  current: Visit,
+  days: OpenDay[],
+  blocks: Busy[],
+  daily: boolean,
+): Visit | null {
+  const length = current.end - current.start
+  if (length <= 0 || length > 9) return null
+  for (const { date, first } of days) {
+    if (date < current.date) continue
+    const earliest = Math.max(first, date === current.date ? current.start + 1 : 9)
+    if (daily && earliest !== 9) continue
+    for (let start = earliest; start + length <= 18; start++) {
+      const choice = { date, start, end: start + length }
+      if (!conflict(choice, blocks)) return choice
+    }
+  }
+  return null
+}
+export const message: Record<string, string> = {
+  denied: 'Your account does not have access. Return to the demo and sign in again.',
+  stale_session: 'This demo changed. Return to the account screen and sign in again.',
+  invalid: 'Choose whole hours within an open workshop day.',
+  stale: 'This booking has changed. Check the latest times before trying again.',
+  missing: 'This unit is no longer available.',
+  conflict: 'That time was just taken. Check the updated schedule.',
+  limit: 'You have three active bookings. Move or cancel an existing one first.',
+  hold: 'Safety hold. Contact the desk before using this item.',
+  inactive: 'Membership is no longer active.',
+  training: 'Training is required for this unit. Ask the desk.',
+  licence: 'Staff must verify a driving licence valid through the return date.',
+  identity: 'Check the original licence against the named driver.',
+  key_reused: 'This request changed. Check your reservations before starting again.',
+  started: 'Only future reservations can be changed.',
+}

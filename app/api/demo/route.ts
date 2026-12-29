@@ -5,6 +5,7 @@ import { command, type DemoState } from '../../../lib/demo'
 import { demoOrigin } from '../../../lib/demo-config'
 import { parseRoster, type RosterSample } from '../../../lib/roster'
 import { sampleCSV } from '../../../lib/roster-samples'
+import { bookingReply } from '../../../lib/booking-http'
 
 const cookie =
   process.env.SHAREKIT_LOCAL_PORT && process.env.SHAREKIT_LOCAL_PORT !== '3260'
@@ -15,6 +16,15 @@ const failure = (status: number) =>
   NextResponse.json({ error: 'Demo unavailable' }, { status, headers })
 let pool: Pool | undefined
 
+function gateway() {
+  return (pool ??= new Pool({
+    connectionString: process.env.SHAREKIT_REVIEW_DSN,
+    max: 4,
+    connectionTimeoutMillis: 3000,
+    statement_timeout: 3000,
+  }))
+}
+
 async function run(
   key: string,
   revision: string | null,
@@ -23,16 +33,9 @@ async function run(
   sample?: RosterSample,
   token?: string,
 ) {
-  // The disposable login has permission to call one function, with no direct table access.
-  pool ??= new Pool({
-    connectionString: process.env.SHAREKIT_REVIEW_DSN,
-    max: 4,
-    connectionTimeoutMillis: 3000,
-    statement_timeout: 3000,
-  })
   const digest = createHash('sha256').update(key).digest('hex')
   const parsed = sample ? parseRoster(sampleCSV(sample)) : null
-  const { rows } = await pool.query<{ result: DemoState | { error: string } }>(
+  const { rows } = await gateway().query<{ result: DemoState | { error: string } }>(
     'select review.step($1, $2, $3, $4, $5, $6) as result',
     [
       digest,
@@ -95,7 +98,7 @@ export async function POST(req: NextRequest) {
   const key = session(req)
   const revision = req.headers.get('x-sharekit-revision')
   if (!key) return failure(401)
-  // The unguessable, room-specific revision is also a single-use CSRF token.
+  // The revision binds requests to the current sign-in. Individual bookings use their own keys.
   if (
     req.headers.get('origin') !== demoOrigin() ||
     !revision ||
@@ -105,10 +108,28 @@ export async function POST(req: NextRequest) {
   if (
     req.headers.get('content-type') !== 'application/json' ||
     !req.headers.has('content-length') ||
-    Number(req.headers.get('content-length')) > 256
+    Number(req.headers.get('content-length')) > 2048
   )
     return failure(400)
-  const input = command(await req.json().catch(() => null))
+  const body = await req.json().catch(() => null)
+  if (body?.action === 'booking') {
+    if (typeof body.peer !== 'boolean' || !body.request || Object.keys(body).length !== 3)
+      return failure(400)
+    try {
+      const digest = createHash('sha256').update(key).digest('hex')
+      const { rows } = await gateway().query('select review.book($1,$2,$3,$4) as result', [
+        digest,
+        revision,
+        JSON.stringify(body.request),
+        body.peer,
+      ])
+      return bookingReply(rows[0].result)
+    } catch {
+      return failure(503)
+    }
+  }
+  if (Number(req.headers.get('content-length')) > 256) return failure(400)
+  const input = command(body)
   if (!input) return failure(400)
   try {
     const value = await run(

@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { message, type Schedule, type Visit } from '../../lib/schedule'
+
+type Command = { op: string; tag: string; [key: string]: unknown }
+type Result = { error?: string; affected?: number; conflicts?: unknown[] }
+export type Submit = (action: Command, success: string) => Promise<boolean>
+
+// One request key per user decision, retained if the first response is lost.
+export function useSchedule(revision: string, peer: boolean, tag: string, visit: Visit | null) {
+  const [snapshot, setSnapshot] = useState<{ query: string; data: Schedule; tick: number } | null>(
+    null,
+  )
+  const [offline, setOffline] = useState(false)
+  const [expired, expire] = useState(false)
+  const [result, notify] = useState<{ success: boolean; text: string } | null>(null)
+  const [busy, lock] = useState(false)
+  const [retry, setRetry] = useState<{ command: Command; success: string } | null>(null)
+  const [tick, refresh] = useState(0)
+  const writing = useRef(false)
+  const current = useRef(0)
+  const [client] = useState(() => crypto.randomUUID())
+  const query = JSON.stringify({ op: 'view', client, tag, ...visit })
+  const request = useCallback(
+    async (command: Command, keepalive = false) => {
+      const res = await fetch('/api/demo', {
+        method: 'POST',
+        cache: 'no-store',
+        keepalive,
+        headers: { 'content-type': 'application/json', 'x-sharekit-revision': revision },
+        body: JSON.stringify({ action: 'booking', peer, request: command }),
+        signal: AbortSignal.timeout(6500),
+      })
+      if (res.status >= 500) throw new Error('Network')
+      const body = await res.json()
+      if (
+        res.status === 401 ||
+        body.error === 'stale_session' ||
+        (res.status === 403 && command.op === 'view')
+      )
+        expire(true)
+      return body
+    },
+    [revision, peer],
+  )
+
+  useEffect(() => {
+    if (expired || busy) return
+    let closed = false
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      const sequence = ++current.current
+      try {
+        const data = await request(JSON.parse(query))
+        if (closed || sequence !== current.current) return
+        if (data.error) throw new Error(data.error)
+        setSnapshot({ query, data, tick })
+        setOffline(false)
+      } catch {
+        if (!closed && sequence === current.current) setOffline(true)
+      } finally {
+        if (!closed && sequence === current.current) timer = setTimeout(poll, 1750)
+      }
+    }
+    function resume() {
+      clearTimeout(timer)
+      void poll()
+    }
+    void poll()
+    window.addEventListener('online', resume)
+    window.addEventListener('pageshow', resume)
+    return () => {
+      closed = true
+      clearTimeout(timer)
+      window.removeEventListener('online', resume)
+      window.removeEventListener('pageshow', resume)
+    }
+  }, [request, query, expired, busy, tick])
+
+  useEffect(() => {
+    function leave() {
+      void request({ op: 'view', client, tag }, true).catch(() => {})
+    }
+    window.addEventListener('pagehide', leave)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      leave()
+    }
+  }, [request, client, tag])
+
+  const submit: Submit = async (command, success) => {
+    if (writing.current) return false
+    writing.current = true
+    current.current++
+    lock(true)
+    notify(null)
+    const payload = { ...command, key: command.key ?? crypto.randomUUID() }
+    try {
+      const saved: Result = await request(payload)
+      setRetry(null)
+      if (saved.error) {
+        notify({
+          success: false,
+          text: saved.conflicts?.length
+            ? 'Maintenance overlaps ' +
+              saved.conflicts.length +
+              ' scheduled visit(s). Review the schedule below. No bookings changed.'
+            : (message[saved.error] ?? 'Could not save. Review the updated schedule.'),
+        })
+        return false
+      }
+      notify({
+        success: true,
+        text:
+          success + (command.op === 'hold' ? ' Affected bookings: ' + saved.affected + '.' : ''),
+      })
+      return true
+    } catch {
+      setRetry({ command: payload, success })
+      notify({
+        success: false,
+        text: 'Confirmation interrupted. Retry this request to check whether it was saved.',
+      })
+      return false
+    } finally {
+      writing.current = false
+      lock(false)
+      refresh((v) => v + 1)
+    }
+  }
+  return {
+    schedule: snapshot?.data,
+    ready: !busy && !expired && !offline && snapshot?.query === query && snapshot.tick === tick,
+    busy,
+    offline,
+    expired,
+    result,
+    submit,
+    clear: () => notify(null),
+    refresh: () => refresh((v) => v + 1),
+    retry: retry ? () => submit(retry.command, retry.success) : null,
+  }
+}

@@ -19,6 +19,8 @@ import { gear, hour } from '../../lib/catalogue'
 import { times, type DemoAction, type DemoState, type RosterCommand } from '../../lib/demo'
 import { MemberImport } from './member-import'
 import { Directory } from './directory'
+import { Planner } from './planner'
+import { when } from '../../lib/schedule'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -66,9 +68,7 @@ function Accounts({ act }: { act: Act }) {
       <h1>
         Choose an account<span>.</span>
       </h1>
-      <p>
-        Reserve the camera as a Member, then switch to Admin to find the same booking at the desk.
-      </p>
+      <p>Book equipment as a Member, then switch to Admin to manage the workshop schedule.</p>
       <div className="accountChoices">
         <button aria-label="Sign in as Member" onClick={() => act('member')}>
           <b className="avatar">AB</b>
@@ -95,10 +95,12 @@ function Accounts({ act }: { act: Act }) {
 
 function Member({
   state,
+  plan,
   act,
   cancel,
 }: {
   state: Extract<SignedIn, { view: 'member' }>
+  plan: () => void
   act: Act
   cancel: () => void
 }) {
@@ -106,6 +108,17 @@ function Member({
   return (
     <>
       <h1>My equipment</h1>
+      <button className="openPlan" onClick={plan}>
+        <CalendarDays size={20} />
+        Book equipment
+        <ArrowRight size={19} />
+      </button>
+      {state.bookings.length > 0 && (
+        <button className="demoText" onClick={plan}>
+          My bookings ({state.bookings.length})<ArrowRight size={16} />
+        </button>
+      )}
+      <h2 className="quickTitle">Quick camera booking</h2>
       <div className="demoDate">
         <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
       </div>
@@ -157,22 +170,32 @@ function Member({
 
 function Admin({
   state,
+  plan,
   open,
   directory,
 }: {
   state: Extract<SignedIn, { view: 'admin' }>
+  plan: () => void
   open: () => void
   directory: () => void
 }) {
   const [query, search] = useState('')
+  const matches = state.bookings.filter((b) => b.tag.includes(query.trim().toUpperCase()))
   return (
     <>
       <h1>Pickup desk</h1>
+      <button className="openPlan" onClick={plan}>
+        <CalendarDays size={20} />
+        Schedule &amp; training
+        <ArrowRight size={19} />
+      </button>
       <div className="demoDate">
         <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
       </div>
       <div className="deskCounts">
-        <span>{state.hour ? '1 reservation' : '0 reservations'}</span>
+        <span>
+          {state.bookings.length} {state.bookings.length === 1 ? 'reservation' : 'reservations'}
+        </span>
         <span>0 checked out</span>
       </div>
       <label className="deskSearch">
@@ -186,12 +209,12 @@ function Admin({
           autoComplete="off"
         />
       </label>
-      {!state.hour ? (
+      {!state.bookings.length ? (
         <div className="deskEmpty">
           <strong>No reservations yet</strong>
           <p>Switch to Member and reserve the camera to see it here.</p>
         </div>
-      ) : !tag.includes(query.trim().toUpperCase()) ? (
+      ) : !matches.length ? (
         <div className="deskEmpty">
           <strong>No matching reservations</strong>
           <button className="demoText" onClick={() => search('')}>
@@ -199,18 +222,19 @@ function Admin({
           </button>
         </div>
       ) : (
-        <article className="deskReservation">
-          <div>
-            <b>{tag}</b>
-            <strong>
-              <Check size={16} /> Reserved
-            </strong>
-          </div>
-          <h2>{state.borrower}</h2>
-          <p>
-            {pickup(state.date)} · {span(state.hour)}
-          </p>
-        </article>
+        matches.map((entry) => (
+          <article key={entry.id} className="deskReservation">
+            <div>
+              <b>{entry.tag}</b>
+              <strong>
+                <Check size={16} /> Reserved
+              </strong>
+            </div>
+            <h2>{entry.name}</h2>
+            <p>{when(entry)}</p>
+            {entry.warning && <p>Check before pickup · {entry.warning}</p>}
+          </article>
+        ))
       )}
       <div className="deskActions">
         <button className="openRoster" onClick={directory}>
@@ -224,7 +248,8 @@ function Admin({
   )
 }
 
-export default function Workshop() {
+export default function Workshop({ peer }: { peer: boolean }) {
+  const [planning, plan] = useState(peer)
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -282,6 +307,7 @@ export default function Workshop() {
         // reservation or account loaded by a later refresh from another tab.
         ask(null)
         setState(updated)
+        if (updated.view === 'choose' || action === 'leave') plan(false)
         if (updated.view !== 'admin' || action === 'directory') showMembers(false)
         if (action && action !== 'preview') {
           if (action !== 'directory') channel.current?.postMessage('refresh')
@@ -325,6 +351,19 @@ export default function Workshop() {
     showMembers(importList)
     heading.current?.focus()
   }
+  if (planning && state && state.view !== 'choose')
+    return (
+      <Planner
+        key={state.revision}
+        initialDate={state.date}
+        revision={state.revision}
+        peer={peer && state.view === 'member'}
+        back={() => {
+          plan(false)
+          void refresh()
+        }}
+      />
+    )
   return (
     <main className="demoPage">
       <header>
@@ -375,22 +414,18 @@ export default function Workshop() {
                 {state.view === 'choose' ? (
                   <Accounts act={act} />
                 ) : state.view === 'member' ? (
-                  <Member state={state} act={act} cancel={() => ask('cancel')} />
+                  <Member
+                    state={state}
+                    act={act}
+                    plan={() => plan(true)}
+                    cancel={() => ask('cancel')}
+                  />
                 ) : people ? (
                   <Directory
                     people={people}
                     back={() => navigate(false)}
                     openImport={() => navigate(true)}
-                    pickup={
-                      state.hour === null
-                        ? null
-                        : tag +
-                          ' · ' +
-                          pickup(state.date) +
-                          ' · ' +
-                          span(state.hour) +
-                          ' Eastern time'
-                    }
+                    bookings={state.bookings}
                   />
                 ) : importing ? (
                   <MemberImport
@@ -402,6 +437,7 @@ export default function Workshop() {
                 ) : (
                   <Admin
                     state={state}
+                    plan={() => plan(true)}
                     open={() => navigate(true)}
                     directory={() => act('directory')}
                   />

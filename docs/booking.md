@@ -19,3 +19,11 @@ The first limit test lacked the write command. A second connection impersonating
 ## Training and driver clearance · #25
 
 The first clearance test stopped at the missing training grant. The [desk check](../tests/booking/clearance.sql) now covers the wrong unit, a mismatched driver, expiry before return, revocation, and a second check with the same request ID. Staff record a result for a member and unit. Licence verification includes the date through which it applies. Keys cannot be cleared without comparing the original licence and the named driver. Revocation keeps the reservation and changes its warning. This is a clearance check only. Actual transfer of custody belongs to #29 and must repeat the check in its transaction.
+
+## Book a unit · #26
+
+Sign in as Member in the isolated demo and choose **Book equipment**. Pick a type, unit and date. From and Until set the interval. The timeline shows reservations and maintenance. CAM-002 has a sample maintenance block on the initial date from 10 am to noon. Select **Next opening** for another time of the same length. Daily items take a full workshop day. The member list, pickup desk and quick camera example use the same saved reservations. The public visitor catalogue retains its labelled example times.
+
+**Try a second member in another tab** creates Sam Ellis only inside this demo workshop while the first Member is signed in. Each tab has a separate selection. Visible overlap is a boolean. The viewer record expires after six seconds without refresh. No other viewer’s identity or exact choice is returned. A fresh read follows every change. The staff view supports maintenance, safety holds, per-unit training and driver checks. Reset clears the test workshop.
+
+The first service rehearsal failed on the missing function. A second caught an ambiguous SQL column. An initial browser check also confused the framework route announcer with the training warning. The [browser tests](../tests/booking.demo.ts) now use the named controls in the relevant view. Regular accounts use bearer-only POST /api/bookings and the owner-scoped public.workshop_booking RPC. The local demo has its own isolated gateway and no real identity provider. Neither gateway accepts an actor or workshop from the request body. Hosted account and deployment checks are outstanding.
