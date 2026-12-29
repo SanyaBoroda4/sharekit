@@ -22,6 +22,8 @@ test('a protected preview needs the exact preview branch, gateway and deployment
     assert.equal(demoOrigin('branch.vercel.app'), 'https://branch.vercel.app')
     assert.equal(demoOrigin('other.vercel.app'), null)
     assert.equal(demoOrigin(null), null)
+    process.env.SHAREKIT_REVIEW_DSN = 'postgresql://induction_gateway:example@db.invalid/db'
+    assert.equal(demoOrigin(), 'https://example.vercel.app')
     for (const [name, value] of Object.entries({
       VERCEL_ENV: 'production',
       VERCEL_GIT_COMMIT_REF: 'other',

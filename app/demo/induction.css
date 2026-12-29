@@ -26,12 +26,50 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.indTimes [aria-pressed='true'] {
+.planner .indTray .indTimes button[aria-pressed='true'] {
   background: var(--pine);
   color: white;
 }
 .indSession .planPrimary {
   margin: 10px 0;
+}
+.indOther {
+  background: var(--faint);
+  padding: 10px 14px;
+  border-radius: 16px;
+  margin: 14px 0;
+  font-size: 14px;
+}
+.indOther button,
+.indQualifications button {
+  display: block;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.planner .indQualifications {
+  padding: 6px 16px;
+  background: #fff;
+  border-color: var(--edge);
+}
+.indQualifications > summary {
+  color: var(--pine);
+  font-size: 16px;
+}
+.indQualifications svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.indQualifications small {
+  margin-left: 8px;
+  background: var(--mint);
+  border-radius: 18px;
+  padding: 3px 7px;
+}
+.indQualifications p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 10px;
 }
 .indTray {
   margin: 0 0 22px;

@@ -20,7 +20,7 @@ export type DemoPerson = {
   booked: boolean
 }
 export type RosterCommand = { sample: RosterSample; token?: string }
-export type DemoState = { revision: string } & (
+export type DemoState = { revision: string; requests?: number; renewals?: number } & (
   | { view: 'choose' }
   | ({ name: string; date: string; hour: number | null; bookings: Entry[] } & (
       | {

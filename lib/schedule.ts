@@ -35,6 +35,15 @@ export type TrainingRequest = Visit & {
   status: 'waiting' | 'offered' | 'scheduled' | 'ready' | 'declined' | 'changed'
 }
 export type Schedule = {
+  qualifications?: {
+    tag: string
+    revision: number
+    state: TrainingState
+    expires?: string
+    soon: boolean
+  }[]
+  history?: { tag: string; revision: number; date: string; granted: boolean }[]
+  similar?: string
   requests?: TrainingRequest[]
   model?: string
   months?: number

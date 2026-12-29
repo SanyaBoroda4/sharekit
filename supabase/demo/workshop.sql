@@ -171,6 +171,13 @@ begin
 
   result := jsonb_build_object('revision',room.revision,'view',coalesce(actor.role,'choose'));
   if room.actor_id is null then return result; end if;
+  result:=result||jsonb_build_object('requests',jsonb_array_length(
+    booking.request_list(room.space_id,actor.id,actor.role='admin')));
+  if actor.role='member' then
+    result:=result||jsonb_build_object('renewals',(select count(*) from
+      jsonb_array_elements(booking.qualifications(room.space_id,actor.id)) q
+      where q->>'soon'='true' or q->>'state' in ('expired','changed')));
+  end if;
   bookings:=booking.entries(room.space_id,actor.id,actor.role='admin',clock_timestamp());
   result := result || jsonb_build_object('name',actor.display_name,'date',room.pickup,
     'hour',start_hour,'bookings',(select coalesce(jsonb_agg(e),'[]') from jsonb_array_elements(bookings) e where e->>'state'<>'maintenance'));

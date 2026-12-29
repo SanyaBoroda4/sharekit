@@ -1,3 +1,4 @@
+import { Qualifications } from './qualifications'
 import { AskDesk, Requests } from './training-requests'
 import { TrainingPolicy, states } from './training-policy'
 import './induction.css'
@@ -37,6 +38,7 @@ type Config = {
   revision: string
   peer: boolean
   initialDate: string
+  qualifications?: boolean
   requested?: Selection
   back: () => void
 }
@@ -164,7 +166,7 @@ function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
   )
 }
 
-export function Planner({ revision, peer, initialDate, requested, back }: Config) {
+export function Planner({ revision, peer, initialDate, requested, back, qualifications }: Config) {
   const [tag, setTag] = useState(requested?.tag ?? 'CAM-001')
   const [choice, select] = useState<Visit>({
     date: requested?.date ?? initialDate,
@@ -222,6 +224,14 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
       const d = days.find((day) => day.first === 9)
       if (d) select({ ...choice, date: d.date })
     }
+  }
+  function restore(unit: string, preferred?: Visit) {
+    edit(null)
+    cancel(null)
+    clear()
+    setTag(unit)
+    if (preferred) select({ date: preferred.date, start: preferred.start, end: preferred.end })
+    requestAnimationFrame(() => document.getElementById('visitDate')?.focus())
   }
   function startEdit(entry: Entry) {
     clear()
@@ -283,7 +293,15 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
             </div>
           </div>
           <fieldset disabled={busy || !!retry}>
-            <Requests schedule={schedule} submit={submit} />
+            <Requests schedule={schedule} submit={submit} resume={(row) => restore(row.tag, row)} />
+            {!desk && (
+              <Qualifications
+                expanded={qualifications}
+                schedule={schedule}
+                open={(unit) => restore(unit)}
+              />
+            )}
+
             <div className="planGrid">
               <div className="planItem">
                 <div className="planPhoto">
@@ -526,13 +544,30 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                     Another member is considering this time. It’s still available.
                   </p>
                 )}
-                {!desk && synced && warning === 'training' && !editing && (
-                  <AskDesk
-                    schedule={schedule}
-                    visit={visit}
-                    submit={submit}
-                    disabled={!ready || !valid}
-                  />
+                {!desk &&
+                  synced &&
+                  (warning === 'training' ||
+                    (schedule.state === 'valid' &&
+                      schedule.qualifications?.some((q) => q.tag === tag && q.soon))) &&
+                  !editing && (
+                    <AskDesk
+                      schedule={schedule}
+                      visit={visit}
+                      submit={submit}
+                      disabled={!ready || !valid}
+                    />
+                  )}
+                {synced && schedule.similar && !desk && !editing && (
+                  <div className="indOther">
+                    <b>
+                      {schedule.similar.startsWith('VIN-')
+                        ? 'Cutting vinyl?'
+                        : 'Another unit is free at this time'}
+                    </b>
+                    <button className="deskLink" onClick={() => restore(schedule.similar!)}>
+                      View {gear[typeFor(schedule.similar)].name} · {schedule.similar} →
+                    </button>
+                  </div>
                 )}
                 <button className="planPrimary" disabled={!canSave} onClick={save}>
                   {desk ? <Wrench size={19} /> : <CalendarDays size={19} />}

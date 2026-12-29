@@ -109,11 +109,13 @@ function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
 function Member({
   state,
   plan,
+  qualifications,
   act,
   cancel,
 }: {
   state: Extract<SignedIn, { view: 'member' }>
   plan: () => void
+  qualifications: () => void
   act: Act
   cancel: () => void
 }) {
@@ -126,6 +128,14 @@ function Member({
         <CalendarDays size={20} />
         Book equipment
         <ArrowRight size={19} />
+      </button>
+      <button className="demoText" onClick={qualifications}>
+        My qualifications
+        {state.requests
+          ? ' · ' + state.requests + ' training update' + (state.requests === 1 ? '' : 's')
+          : ''}
+        {state.renewals ? ' · ' + state.renewals + ' due for renewal' : ''}
+        <ArrowRight size={16} />
       </button>
       {state.bookings.length > 0 && (
         <button className="demoText" onClick={plan}>
@@ -215,6 +225,11 @@ function Admin({
       <div className="demoDate">
         <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
       </div>
+      {!!state.requests && (
+        <button className="demoText" onClick={plan}>
+          Training requests ({state.requests}) <ArrowRight size={16} />
+        </button>
+      )}
       <div className="deskCounts">
         <span>
           {state.bookings.length} {state.bookings.length === 1 ? 'reservation' : 'reservations'}
@@ -274,6 +289,7 @@ function Admin({
 export default function Workshop({ peer, requested }: { peer: boolean; requested?: Selection }) {
   const [intent, setIntent] = useState(requested)
   const [planning, plan] = useState(peer)
+  const [expanded, expand] = useState(false)
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -402,6 +418,7 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
   if ((planning || intent) && state && state.view !== 'choose')
     return (
       <Planner
+        qualifications={expanded}
         key={state.revision}
         initialDate={state.date}
         requested={intent}
@@ -413,6 +430,7 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
             window.history.replaceState(null, '', '/demo')
           }
           plan(false)
+          expand(false)
           void refresh()
         }}
       />
@@ -471,6 +489,10 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
                   <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
                   <Member
+                    qualifications={() => {
+                      expand(true)
+                      plan(true)
+                    }}
                     state={state}
                     act={act}
                     plan={() => plan(true)}

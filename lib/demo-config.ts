@@ -8,7 +8,7 @@ export function demoOrigin(host?: string | null) {
       env.VERCEL_ENV !== 'preview' ||
       !env.SHAREKIT_REVIEW_BRANCH ||
       env.VERCEL_GIT_COMMIT_REF !== env.SHAREKIT_REVIEW_BRANCH ||
-      !env.SHAREKIT_REVIEW_DSN.startsWith('postgresql://review_gateway:')
+      !/^postgresql:\/\/(review_gateway|induction_gateway):/.test(env.SHAREKIT_REVIEW_DSN)
     )
       return null
     const name = host ?? env.VERCEL_URL

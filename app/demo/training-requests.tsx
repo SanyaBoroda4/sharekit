@@ -56,19 +56,20 @@ export function AskDesk({
         }
       >
         <GraduationCap size={20} />
-        {s.state === 'expired' ? 'Request renewal' : 'Request induction'}
+        {s.state === 'expired' || s.state === 'valid' ? 'Request renewal' : 'Request induction'}
         <ArrowRight size={19} />
       </button>
     </div>
   )
 }
 type Props = {
+  resume: (row: TrainingRequest) => void
   days: Schedule['calendar']['days']
   row: TrainingRequest
   desk: boolean
   submit: Submit
 }
-function RequestCard({ row: r, desk, submit, days }: Props) {
+function RequestCard({ row: r, desk, submit, days, resume }: Props) {
   const [reason, choose] = useState<keyof typeof reasons>('contact')
   const [action, set] = useState<'grant' | 'decline' | null>(null)
   const tag = r.tag
@@ -86,7 +87,20 @@ function RequestCard({ row: r, desk, submit, days }: Props) {
         {r.model ? ' · ' + r.model : ''}
       </p>
       <p>Preferred use · {when(r)} Eastern</p>
-      {!desk && <p>{r.reason ? reasons[r.reason] + '. ' : ''}Equipment is not reserved.</p>}
+      {!desk && (
+        <p>
+          {r.reason ? reasons[r.reason] + '. ' : ''}
+          {r.status === 'ready'
+            ? 'Check your preferred time and confirm to book.'
+            : 'This request does not reserve equipment.'}
+        </p>
+      )}
+      {!desk && (r.status === 'ready' || r.status === 'changed') && (
+        <button className="planPrimary" onClick={() => resume(r)}>
+          {r.status === 'ready' ? 'Continue booking' : 'Review new model'}
+          <ArrowRight size={18} />
+        </button>
+      )}
       <LessonTimes row={r} desk={desk} days={days} submit={submit} />
       {desk ? (
         <div className="indActions">
@@ -171,7 +185,15 @@ function RequestCard({ row: r, desk, submit, days }: Props) {
     </div>
   )
 }
-export function Requests({ schedule, submit }: { schedule: Schedule; submit: Submit }) {
+export function Requests({
+  schedule,
+  submit,
+  resume,
+}: {
+  schedule: Schedule
+  submit: Submit
+  resume: Props['resume']
+}) {
   const rows = schedule.requests ?? []
   if (!rows.length) return null
   return (
@@ -184,6 +206,7 @@ export function Requests({ schedule, submit }: { schedule: Schedule; submit: Sub
         <RequestCard
           key={row.id + row.status}
           row={row}
+          resume={resume}
           days={schedule.calendar.days}
           desk={schedule.desk}
           submit={submit}
