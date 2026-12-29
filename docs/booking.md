@@ -10,4 +10,4 @@ The first [calendar rehearsal](../tests/booking/calendar.sql) failed because the
 
 ## One schedule · #23
 
-The first schedule test lacked a units table. The exclusion constraint now rejects overlaps for a physical unit in a workshop, including maintenance and the protected inspection hour on a weekend van fixture. Pricing and creating a weekend package belong to #57–58. A hold blocks use while keeping existing reservations visible. The independent PostgreSQL [race checks](../tests/booking/races.mjs) exercise simultaneous requests and count committed rows. Only staff get maintenance conflict references.
+The first schedule test lacked a units table. The exclusion constraint now rejects overlaps for a physical unit in a workshop, including maintenance and the protected inspection hour on a weekend van fixture. Pricing and creating a weekend package belong to #57–58. A hold blocks use while keeping existing reservations visible. The independent PostgreSQL [race checks](../tests/booking/races.mjs) exercise simultaneous requests and count committed rows. Only staff and admins get maintenance conflict references. Retire a unit to preserve its visit history.
