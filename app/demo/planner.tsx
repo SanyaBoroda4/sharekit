@@ -346,7 +346,7 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                     const status =
                       h < first
                         ? 'Closed'
-                        : schedule.held
+                        : schedule.held || warning === 'awaiting_return'
                           ? 'Hold'
                           : !taken
                             ? 'Free'

@@ -65,6 +65,7 @@ export function alternative(
   return null
 }
 export const message: Record<string, string> = {
+  awaiting_return: 'Awaiting return. Check with the desk before booking this unit.',
   denied: 'Your account does not have access. Return to the demo and sign in again.',
   stale_session: 'This demo changed. Return to the account screen and sign in again.',
   invalid: 'Choose whole hours within an open workshop day.',

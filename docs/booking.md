@@ -22,6 +22,8 @@ The first clearance test stopped at the missing training grant. The [desk check]
 
 ## Book a unit · #26
 
+A loan recorded before the calendar existed can lack a corresponding slot. The [unreturned equipment check](../supabase/migrations/20261229000510_unreturned.sql) keeps the tag unavailable during that gap or when checkout is overdue. It runs on the calendar and again during confirmation. The [service test](../tests/booking/service.sql) first reproduced a missing warning, then verified refusal and a successful retry after return. Physical checkout must take the same tag lock.
+
 Sign in as Member in the isolated demo and choose **Book equipment**. Pick a type, unit and date. From and Until set the interval. The timeline shows reservations and maintenance. CAM-002 has a sample maintenance block on the initial date from 10 am to noon. Select **Next opening** for another time of the same length. Daily items take a full workshop day. The member list, pickup desk and quick camera example use the same saved reservations. The public catalogue retains its labelled example times. In a demo, the homepage uses its browser’s workshop calendar. A booking link contains the active tag, local date and interval. Only explicit confirmation after sign-in can reserve it.
 
 **Try a second member in another tab** creates Sam Ellis only inside this demo workshop while the first Member is signed in. Each tab has a separate selection. Visible overlap is a boolean. The viewer record expires after six seconds without refresh. No other viewer’s identity or exact choice is returned. A fresh read follows every change. The staff view supports maintenance, safety holds, per-unit training and driver checks. Reset clears the test workshop.

@@ -83,7 +83,7 @@ export function useSchedule(revision: string, peer: boolean, tag: string, visit:
     window.addEventListener('pagehide', leave)
     return () => {
       window.removeEventListener('pagehide', leave)
-      leave()
+      // A late cleanup on tag change can erase the next selection. Unmounted clients expire within six seconds.
     }
   }, [request, client, tag])
 

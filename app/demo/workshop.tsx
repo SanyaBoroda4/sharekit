@@ -20,7 +20,7 @@ import { times, type DemoAction, type DemoState, type RosterCommand } from '../.
 import { MemberImport } from './member-import'
 import { Directory } from './directory'
 import { Planner } from './planner'
-import { when } from '../../lib/schedule'
+import { when, message } from '../../lib/schedule'
 import type { Selection } from '../../lib/booking-link'
 
 const camera = gear.CAM
@@ -304,8 +304,11 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
             })
           : await read()
         if (res.status === 409) {
+          const { error } = await res.json()
           res = await read()
-          setError('Your demo changed. Check the latest details before trying again.')
+          setError(
+            message[error] ?? 'Your demo changed. Check the latest details before trying again.',
+          )
         }
         if (!res.ok) throw new Error()
         let updated: DemoState = await res.json()
@@ -316,8 +319,13 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
           const current = await read()
           if (!current.ok) throw new Error()
           const latest: DemoState = await current.json()
-          if (action === 'import' && updated.view === 'admin' && latest.view === 'admin' &&
-              updated.revision === latest.revision) latest.roster = updated.roster
+          if (
+            action === 'import' &&
+            updated.view === 'admin' &&
+            latest.view === 'admin' &&
+            updated.revision === latest.revision
+          )
+            latest.roster = updated.roster
           updated = latest
         }
         // A confirmation belongs to the view that opened it. Never apply it to a

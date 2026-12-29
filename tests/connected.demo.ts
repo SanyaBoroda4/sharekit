@@ -2,6 +2,19 @@ import { expect, test, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) => p.getByRole('combobox', { name, exact: true })
+
+test('when the schedule cannot load, the catalogue does not report every hour as booked', async ({
+  page,
+}) => {
+  await page.route('**/api/demo?catalogue=1', (route) => route.abort())
+  const dialog = await details(page, 'CAM-003')
+  await expect(dialog.getByText(/Could not check availability/)).toBeVisible()
+  await expect(dialog.getByRole('slider')).toHaveCount(0)
+  await expect(dialog.getByText('Unavailable', { exact: true })).toHaveCount(0)
+  await page.unroute('**/api/demo?catalogue=1')
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(dialog.getByRole('link', { name: 'Book CAM-003' })).toBeVisible()
+})
 async function details(page: Page, tag: string) {
   await page.goto('/')
   const search = page.getByRole('searchbox')

@@ -152,7 +152,7 @@ export function Directory({
                     <dd>
                       {person.booked
                         ? bookings
-                            .filter((b) => b.name === person.name)
+                            .filter((b) => b.state === 'reserved' && b.member === person.id)
                             .map((b) => (
                               <strong key={b.id}>
                                 <CalendarDays size={16} />

@@ -6,7 +6,8 @@ export async function POST(request: Request) {
   if (process.env.SHAREKIT_REVIEW_DSN || process.env.VERCEL_ENV === 'preview')
     return bookingReply({ error: 'missing' }, 404)
   if (
-    request.headers.get('content-type') !== 'application/json' ||
+    request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !==
+      'application/json' ||
     !request.headers.has('content-length') ||
     Number(request.headers.get('content-length')) > 2048
   )

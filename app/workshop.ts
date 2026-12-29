@@ -15,17 +15,18 @@ export function useAvailability(enabled: boolean) {
       if (document.hidden) return
       const controller = new AbortController()
       request = controller
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
       const lookup = async () => {
         const res = await fetch('/api/demo?catalogue=1', {
           cache: 'no-store',
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+          signal,
         })
         if (!res.ok) throw new Error()
         return res.json()
       }
       try {
         const data = navigator.locks
-          ? await navigator.locks.request('sharekit.demo', lookup)
+          ? await navigator.locks.request('sharekit.demo', { signal }, lookup)
           : await lookup()
         if (!stopped && !controller.signal.aborted) {
           set(data)
