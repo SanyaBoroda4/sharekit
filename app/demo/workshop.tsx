@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import { readDemo } from './read-demo'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -213,16 +214,19 @@ export default function Workshop() {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
+  const resync = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
   const refresh = useCallback(async (action?: DemoAction, hour?: number, revision?: string) => {
-    if (inFlight.current) return
+    if (inFlight.current) {
+      if (!action) resync.current = true
+      return
+    }
+    resync.current = false
     inFlight.current = true
     setBusy(true)
     setError('')
     try {
-      const load = () => fetch('/api/demo', { cache: 'no-store' })
-      // Two tabs opening for the first time should receive the same browser cookie.
-      const read = () => (navigator.locks ? navigator.locks.request('sharekit.demo', load) : load())
+      const read = () => readDemo((signal) => fetch('/api/demo', { cache: 'no-store', signal }))
       let res = action
         ? await fetch('/api/demo', {
             method: 'POST',
@@ -235,7 +239,14 @@ export default function Workshop() {
         setError('Your demo changed. Check the latest details before trying again.')
       }
       if (!res.ok) throw new Error()
-      const updated: DemoState = await res.json()
+      let updated: DemoState = await res.json()
+      // Another tab may have changed accounts while this answer was in flight.
+      while (resync.current) {
+        resync.current = false
+        const current = await read()
+        if (!current.ok) throw new Error()
+        updated = await current.json()
+      }
       // A confirmation belongs to the view that opened it. Never apply it to a
       // reservation or account loaded by a later refresh from another tab.
       ask(null)
