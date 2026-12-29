@@ -42,7 +42,7 @@ try {
 
 // The app inherits only the temporary gateway login, never the bootstrap credentials.
 const childEnv = Object.fromEntries(
-  Object.entries(env).filter(([key]) => !/^(PG|DATABASE_|SUPABASE_)/i.test(key)),
+  Object.entries(env).filter(([key]) => !/^(PG|POSTGRES_|DATABASE_|SUPABASE_|NEON_)/i.test(key)),
 )
 const port = test ? 33209 : 3260
 childEnv.SHAREKIT_DEMO_ORIGIN = 'http://127.0.0.1:' + port
