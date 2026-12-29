@@ -23,6 +23,8 @@ export type Profile = {
   through: string | null
 }
 export type TrainingRequest = Visit & {
+  offers?: Visit[]
+  lesson?: Visit
   tag: string
   id: string
   name?: string
@@ -101,6 +103,7 @@ export const message: Record<string, string> = {
   hold: 'Safety hold. Contact the desk before using this item.',
   inactive: 'Membership is no longer active.',
   training: 'Training is required. No booking made.',
+  session_busy: 'That training time is taken. Choose another time.',
   pending: 'The desk already has your training request.',
   licence: 'Staff must verify a driving licence valid through the return date.',
   identity: 'Check the original licence against the named driver.',
