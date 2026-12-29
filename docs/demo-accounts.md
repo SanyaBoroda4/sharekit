@@ -10,7 +10,7 @@
 4. Switch back to Ada. Reload, cancel the booking and check the desk again. A reset asks for confirmation and clears the booking and inbox for both fictional accounts in this browser.
 5. Open a fresh browser profile. Its own workshop starts empty. Try resetting it while the first profile has a booking. Tabs in a single profile share the same sign-in.
 
-This example uses the next open day and a single camera after its morning booking. The sample reservation exists only in this walkthrough. It cannot modify the public catalogue, release a camera, register a device or send email, SMS or push notifications. It does not verify a real identity.
+This example uses the next open day and a single camera with afternoon pickup choices. The sample reservation exists only in this walkthrough. It cannot modify the public catalogue, release a camera, register a device or send email, SMS or push notifications. It does not verify a real identity.
 
 ## Local setup
 

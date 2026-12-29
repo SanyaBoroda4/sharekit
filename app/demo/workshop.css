@@ -105,7 +105,10 @@
 .demoBody {
   min-width: 0;
   padding: 28px 0 16px;
-  outline: none;
+}
+.demoBody:focus-visible {
+  outline: 2px solid #af3800;
+  outline-offset: 4px;
 }
 .demoBody fieldset {
   border: 0;
