@@ -53,6 +53,9 @@ test('a request is private, leaves the laser free and only a verified grant enab
   await switchTo(p, false)
   await box(p, 'Equipment').selectOption('LSR')
   await expect(p.getByText(/Equipment changed · new induction needed/)).toBeVisible()
+  await expect(button(p, 'Reserved')).toBeDisabled()
+  await box(p, 'Workshop date').selectOption({ index: 2 })
+  await expect(button(p, 'Request induction')).toBeEnabled()
   await expect(button(p, 'Confirm booking')).toBeDisabled()
 })
 test('a staff decline explains the reason and the member can ask again', async ({ page: p }) => {
