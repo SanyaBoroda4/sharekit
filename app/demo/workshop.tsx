@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import { readDemo } from './read-demo'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -323,10 +324,7 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
       setBusy(true)
       setError('')
       try {
-        const load = () => fetch('/api/demo', { cache: 'no-store' })
-        // Two tabs opening for the first time should receive the same browser cookie.
-        const read = () =>
-          navigator.locks ? navigator.locks.request('sharekit.demo', load) : load()
+        const read = () => readDemo((signal) => fetch('/api/demo', { cache: 'no-store', signal }))
         let res = action
           ? await fetch('/api/demo', {
               method: 'POST',
