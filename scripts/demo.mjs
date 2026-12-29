@@ -38,6 +38,8 @@ try {
     'tests/booking/schedule.sql',
     'supabase/migrations/20261229000300_reservation_policy.sql',
     'tests/booking/limits.sql',
+    'supabase/migrations/20261229000400_equipment_clearance.sql',
+    'tests/booking/clearance.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {
