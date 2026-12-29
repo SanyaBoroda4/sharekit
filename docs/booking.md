@@ -11,3 +11,7 @@ The first [calendar rehearsal](../tests/booking/calendar.sql) failed because the
 ## One schedule · #23
 
 The first schedule test lacked a units table. The exclusion constraint now rejects overlaps for a physical unit in a workshop, including maintenance and the protected inspection hour on a weekend van fixture. Pricing and creating a weekend package belong to #57–58. A hold blocks use while keeping existing reservations visible. The independent PostgreSQL [race checks](../tests/booking/races.mjs) exercise simultaneous requests and count committed rows. Only staff get maintenance conflict references.
+
+## The last place and retries · #24
+
+The first limit test lacked the write command. A second connection impersonating a different person was rejected in the first race run. We kept that denial test, then tested two sessions with the same confirmed identity. They share the same three-place limit. Only one of two distinct requests can take the last place. Resubmitting a successful request with its original UUID and payload returns the same result, even if the first response was lost. Changing the payload requires a fresh key. Open loans count once, including overdue items. Expired, uncollected reservations free a place.
