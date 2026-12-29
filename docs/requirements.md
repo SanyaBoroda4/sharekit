@@ -23,7 +23,7 @@ The [business brief (§§1–4)](https://modern-engineering-pathway.vercel.app/e
 
 **One workshop, one mobile-friendly website.** A member can reserve a tool with confidence. A volunteer can see who holds it, which pickup is at risk and who needs a call. A monthly report tells the board which tools people actually use.
 
-**Stage 1 approved by the project lead on 21 December 2026.** The MVP includes 40 product requirements and 46 tasks. With the later voice agent, the full plan contains 45 product requirements and 51 tasks. The task total includes delivery work. The eight DLV references track engineering work separately from product requirements.
+**Stage 1 approved by the project lead on 21 December 2026.** The MVP includes 40 product requirements and 46 tasks. With the later voice agent, the original plan contained 45 product requirements and 51 tasks, including delivery work. Five unscheduled engineering follow-ups under EP-10 bring the task count to 56. DLV-01 through DLV-13 track engineering work separately. EP-11 adds four product requirements for a total of 49 and brings the task count to 60.
 
 | Priority | What a reviewer should see | References |
 |---|---|---|
@@ -403,6 +403,38 @@ As a volunteer, I want evidence of each handoff and a controlled way to follow u
 **Accept when** Record asset, accessories, condition, due time, terms version, member acknowledgement, staff and timestamp. Record returns and corrections. On overdue equipment, flag staff, pause further lending pending review and retain contact attempts. Only authorised staff can prepare an incident report. Never classify a late borrower as a thief. Keep the separate REQ-015 alert on return over 24 hours late.
 
 SK-037 · §2, 4, 6, 7 · A6 · 20 Dec product extension
+
+### REQ-046 · Check training dates and equipment changes automatically
+
+As a member, I want my existing induction recognised automatically for the equipment I learnt on.
+
+**Accept when** Reuse current training for the exact unit at booking, on changes and at pickup. Require validity through the entire visit. Support a configurable period by equipment type including no fixed expiry. A staff-recorded change of model or operating controls invalidates earlier training for the affected unit immediately. Keep affected bookings visible with a warning. Preserve separate licence verification for the van.
+
+Planned work SK-057.
+
+### REQ-047 · Request induction or renewal and track the staff response
+
+As a member, I want to send my preferred equipment and time to the desk when training is missing.
+
+**Accept when** An explicit request appears once in a separate staff queue, consumes no booking allowance and leaves equipment available. Show status to the member. Staff can record verified training or decline with a reason. Prevent duplicate requests and keep workshops and members isolated. Revoked access must go through staff.
+
+Planned work SK-058.
+
+### REQ-048 · Offer induction appointments and let members choose a time
+
+As a member, I want to select an induction time offered by the workshop.
+
+**Accept when** Allow staff to propose staffed times. Let the requesting member choose one, show the same appointment at the desk and prevent overlapping appointments for one trainer, unit or learner. Keep induction appointments separate from equipment reservations. Choosing a time never grants training.
+
+Planned work SK-059.
+
+### REQ-049 · Show qualifications, reminders and a return to booking
+
+As a member, I want to see my qualifications and finish booking after training without starting over.
+
+**Accept when** Show in-app status updates, renewal reminders within 30 days and training history. Restore the preferred visit after a grant. Recheck available times and offer an alternative if the original has gone. Suggest eligible similar equipment where possible. Require explicit confirmation. Keep messaging in the demo and use fictional accounts.
+
+Planned work SK-060.
 
 ## Critique of the draft
 

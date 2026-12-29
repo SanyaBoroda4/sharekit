@@ -51,13 +51,45 @@ class SyncTests(unittest.TestCase):
         sync.apply(self.s, existing, changes[:limit], self.fake, lambda _: None)
         return changes
 
+    def test_induction_additions(self):
+        children = [f"SK-{n:03d}" for n in range(57, 61)]
+        existing, changes = sync.prepare(self.plan, self.s)
+        old = [c for c in changes if c[0] not in ["EP-11", *children]]
+        self.assertEqual(66, len(old))
+        sync.apply(self.s, existing, old, self.fake, lambda _: None)
+        self.assertEqual([(key, "create") for key in ["EP-11", *children]],
+                         [(k, action) for k, action, _, _ in self.run_sync()])
+        parent, *tasks = self.s["issues"][-5:]
+        for task in tasks:
+            self.assertEqual(parent["id"], task["parent"]["id"])
+        self.assertEqual([], self.run_sync())
+
+    def test_engineering_followups_add_only_one_parent_and_five_unscheduled_tasks(self):
+        full = deepcopy(self.plan)
+        children = [f"SK-{n:03d}" for n in range(52, 57)]
+        expected = ["EP-10", *children]
+        refs = [f"DLV-{n:02d}" for n in range(9, 14)]
+        for field, keys in (("items", refs), ("epics", ["EP-10"]), ("tickets", children)):
+            self.plan[field] = [row for row in self.plan[field] if row["id"] not in keys]
+        self.assertEqual(65, len(self.run_sync()))
+        self.plan = full
+        self.assertEqual([(key, "create") for key in expected],
+                         [(k, action) for k, action, _, _ in self.run_sync()])
+        parent, *tasks = self.s["issues"][-6:]
+        for task, ref in zip(tasks, refs, strict=True):
+            self.assertEqual(parent["id"], task["parent"]["id"])
+            self.assertIn("EP-10 · Unscheduled", task["body"])
+            self.assertIn("### " + ref + " · ", task["body"])
+        self.assertEqual(71, len(self.s["members"]))
+        self.assertEqual([], self.run_sync())
+
     def test_interrupted_sync_resumes_without_duplicate_issues(self):
         first = self.run_sync(17)
-        self.assertEqual(60, len(first))
-        self.assertEqual(43, len(self.run_sync()))
+        self.assertEqual(71, len(first))
+        self.assertEqual(54, len(self.run_sync()))
         self.assertEqual([], self.run_sync())
-        self.assertEqual(60, len(self.s["members"]))
-        self.assertEqual(51, sum(bool(i["parent"]) for i in self.s["issues"]))
+        self.assertEqual(71, len(self.s["members"]))
+        self.assertEqual(60, sum(bool(i["parent"]) for i in self.s["issues"]))
 
     def test_missing_card_is_restored_without_recreating_closed_issue(self):
         self.run_sync()
@@ -78,8 +110,8 @@ class SyncTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             sync.apply(self.s, existing, changes, timeout, lambda _: None)
         self.assertEqual(1, len(self.s["issues"]))
-        self.assertEqual(59, len(self.run_sync()))
-        self.assertEqual(60, len(self.s["issues"]))
+        self.assertEqual(70, len(self.run_sync()))
+        self.assertEqual(71, len(self.s["issues"]))
         self.assertEqual([], self.run_sync())
 
     def test_keep_human_notes_and_change_only_one_issue(self):

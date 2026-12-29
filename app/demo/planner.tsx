@@ -1,3 +1,5 @@
+import { TrainingPolicy, states } from './training-policy'
+import './induction.css'
 import { useState } from 'react'
 import Link from 'next/link'
 import type { Selection } from '../../lib/booking-link'
@@ -69,13 +71,19 @@ function Clearances({ schedule, submit }: { schedule: Schedule; submit: Submit }
       </label>
       <div className="planLine">
         <span>
-          {tag} · {selected.trained ? 'Trained' : 'No training'}
+          {tag} · {states[selected.state]}{' '}
+          {selected.trained && selected.expires && 'through ' + selected.expires}
         </span>
         <button
           className="planSecondary"
           onClick={() =>
             submit(
-              { op: selected.trained ? 'untrain' : 'train', tag, member },
+              {
+                op: selected.trained ? 'untrain' : 'train',
+                tag,
+                member,
+                revision: schedule.revision,
+              },
               selected.trained ? 'Training revoked.' : 'Training recorded for ' + tag + '.',
             )
           }
@@ -83,6 +91,11 @@ function Clearances({ schedule, submit }: { schedule: Schedule; submit: Submit }
           {selected.trained ? 'Revoke training' : 'Grant training'}
         </button>
       </div>
+      <TrainingPolicy
+        key={[tag, schedule.months, schedule.revision].join('/')}
+        schedule={schedule}
+        submit={submit}
+      />
       {schedule.van && (
         <>
           <p>
@@ -306,7 +319,20 @@ export function Planner({ revision, peer, initialDate, requested, back }: Config
                 <p>
                   {item.area} · {item.storage} · {item.daily ? 'Full day' : 'Hourly'}
                 </p>
-                {item.training && <p className="planRule">{item.training}</p>}
+                {item.training && (desk || schedule.state !== 'valid') && (
+                  <p className="planRule">{item.training}</p>
+                )}
+                {synced && !desk && schedule.state && (
+                  <p className={'indStatus' + (schedule.state === 'valid' ? '' : ' needs')}>
+                    {schedule.model && schedule.model + ' · '}
+                    {states[schedule.state]}
+                    {schedule.state === 'valid' &&
+                      (schedule.expires ? ' through ' + schedule.expires : ' · no fixed expiry')}
+                    {id === 'LSR' &&
+                      schedule.state === 'valid' &&
+                      '. Staff must approve your material.'}
+                  </p>
+                )}
                 {desk && synced && <Clearances key={tag} schedule={schedule} submit={submit} />}
               </div>
               <section className="planWhen">

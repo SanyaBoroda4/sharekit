@@ -13,8 +13,21 @@ export type Entry = Busy & {
   member?: string
   name?: string
 }
-export type Profile = { id: string; name: string; trained: boolean; through: string | null }
+export type TrainingState = 'missing' | 'valid' | 'expired' | 'changed' | 'revoked'
+export type Profile = {
+  state: TrainingState
+  expires: string | null
+  id: string
+  name: string
+  trained: boolean
+  through: string | null
+}
 export type Schedule = {
+  model?: string
+  months?: number
+  revision?: number
+  state?: TrainingState
+  expires?: string | null
   name: string
   desk: boolean
   tag: string

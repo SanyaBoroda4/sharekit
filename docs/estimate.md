@@ -130,8 +130,31 @@ The four-hour expanded incident report remains unscheduled. Basic receipts and f
 |---|---|---|---:|:---:|---|
 | SK-037 | EP-08 | Issue a receipt and prepare an incident record | 4 | M | REQ-031 |
 
+## Engineering follow-ups
+
+These five unscheduled tasks share one parent. The provisional 16 hours sit outside the approved 215-hour estimate. The parent summarises the same hours. Existing work on tests, automated reviews and deployments stays with its original tickets.
+
+| Key | Epic | Task | Hours | Confidence | Covers |
+|---|---|---|---:|:---:|---|
+| SK-052 | EP-10 | Compare guided and AI equipment advice on repeatable examples | 4 | M | DLV-09 |
+| SK-053 | EP-10 | Verify each change against the revision that was actually tested | 3 | M | DLV-10 |
+| SK-054 | EP-10 | Turn confirmed bugs into permanent regression tests | 2 | M | DLV-11 |
+| SK-055 | EP-10 | Track AI usage and enforce the zero-spend limit | 3 | M | DLV-12 |
+| SK-056 | EP-10 | Generate a trace from each requirement to its release evidence | 4 | M | DLV-13 |
+
 ## Baseline and actual time
 
 On 22 December 2026 the project lead accepted the 215-hour estimate. The 46 MVP task estimates total 180 hours. Keep the 35-hour reserve separate. Stage 4 reads the same backlog. Compare actuals with the frozen figures and record the reason for any later forecast change.
 
 The six planning hours are a prior allowance for SK-001 through SK-003. The time log has no verified historical duration for that work. Leave it unknown. Do not turn commit timestamps or model runtimes into active work. From the first implementation ticket, log actual active minutes, waiting minutes, work performed and variance by ticket. After SK-004 through SK-006 compare the measured work with the 8.5 hours allocated and revisit the remaining forecast. Record the variance by epic, costs and significant misses in the review manifest.
+
+## Equipment induction follow-up
+
+These 21 hours are a separate planning estimate outside the approved MVP and its reserve.
+
+| Task | Epic | Summary | Hours | Confidence | Requirement |
+|---|---|---|---:|---|---|
+| SK-057 | EP-11 | Check training dates and equipment changes automatically | 6 | M | REQ-046 |
+| SK-058 | EP-11 | Request induction or renewal and track the staff response | 5 | M | REQ-047 |
+| SK-059 | EP-11 | Offer induction appointments and let members choose a time | 5 | M | REQ-048 |
+| SK-060 | EP-11 | Show qualifications, reminders and a return to booking | 5 | M | REQ-049 |
