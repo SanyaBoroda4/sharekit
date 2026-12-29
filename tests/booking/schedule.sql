@@ -10,6 +10,10 @@ begin
   result:=booking.allocate(w,a,'A',t,false);
   id1:=(result->>'id')::uuid;
   assert id1 is not null;
+  begin
+    delete from booking.units where space_id=w and tag='A';
+    raise exception 'Deletion discarded a visit. Retire equipment instead.';
+  exception when foreign_key_violation then null; end;
   assert booking.allocate(w,b,'A',t,false)='{"error":"conflict"}'::jsonb;
   assert booking.allocate(w,a,'A',t,true)->>'error'='denied';
   assert booking.allocate(w,b,'A',t,true)->'conflicts'->0->>'id'=id1::text;

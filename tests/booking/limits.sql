@@ -21,6 +21,11 @@ begin
   assert booking.used(w,a,t)=2;
   insert into sharekit.loan_history(space_id,borrower_id,tag,checked_out_at) values(w,a,'B',t-interval '2 days');
   assert booking.used(w,a,t)=2;
+  assert booking.write(w,a,p||jsonb_build_object('tag','D','key',gen_random_uuid())) ? 'id';
+  assert booking.used(w,a,t)=3;
+  assert booking.write(w,a,p||jsonb_build_object('tag','C','key',gen_random_uuid()))->>'error'='limit';
+  assert booking.write(w,a,p)=r;
+  update booking.slots set state='cancelled' where space_id=w and tag='D';
   update booking.slots set state='returned' where space_id=w and tag='B';
   update sharekit.loan_history set returned_at=t where space_id=w;
   assert booking.used(w,a,t)=1;

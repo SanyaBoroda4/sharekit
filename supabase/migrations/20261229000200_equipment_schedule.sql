@@ -21,7 +21,7 @@ create table booking.slots(
   protected tstzrange not null,
   weekend boolean not null default false,
   version int not null default 1,
-  foreign key(space_id,tag) references booking.units on delete cascade,
+  foreign key(space_id,tag) references booking.units on delete restrict,
   foreign key(space_id,owner_id) references sharekit.members,
   check ((state in ('maintenance','released')) = (owner_id is null)),
   check (not isempty(period) and lower_inc(period) and not upper_inc(period)

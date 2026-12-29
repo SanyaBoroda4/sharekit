@@ -60,6 +60,8 @@ declare
   bookings jsonb;
 begin
   if action = 'new' then
+    -- Serialize cleanup, the capacity check and creation across first visits.
+    perform pg_advisory_xact_lock(730019);
     for expired in delete from review.rooms where expires_at <= now() returning space_id loop
       delete from booking.slots where space_id=expired;
       delete from booking.units where space_id=expired;
