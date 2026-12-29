@@ -6,7 +6,13 @@ type Result = { error?: string; affected?: number; conflicts?: unknown[] }
 export type Submit = (action: Command, success: string) => Promise<boolean>
 
 // One request key per user decision, retained if the first response is lost.
-export function useSchedule(revision: string, peer: boolean, tag: string, visit: Visit | null) {
+export function useSchedule(
+  revision: string,
+  peer: boolean,
+  tag: string,
+  visit: Visit | null,
+  onChange: () => void,
+) {
   const [snapshot, setSnapshot] = useState<{ query: string; data: Schedule; tick: number } | null>(
     null,
   )
@@ -113,6 +119,9 @@ export function useSchedule(revision: string, peer: boolean, tag: string, visit:
         text:
           success + (command.op === 'hold' ? ' Affected bookings: ' + saved.affected + '.' : ''),
       })
+      // Other tabs can still be showing the quick booking or the desk inbox.
+      // Only signal a change. Each tab reloads its own authorised state.
+      if (command.op !== 'check') onChange()
       return true
     } catch {
       setRetry({ command: payload, success })

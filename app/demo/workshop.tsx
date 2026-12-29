@@ -360,6 +360,7 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
     sync()
     return () => {
       window.removeEventListener('pageshow', sync)
+      channel.current = null
       updates?.close()
     }
   }, [refresh])
@@ -377,6 +378,7 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
   if ((planning || intent) && state && state.view !== 'choose')
     return (
       <Planner
+        onChange={() => channel.current?.postMessage('refresh')}
         key={state.revision}
         initialDate={state.date}
         requested={intent}
