@@ -8,6 +8,7 @@
 \ir ../../supabase/migrations/20261229000400_equipment_clearance.sql
 \ir clearance.sql
 \ir ../../supabase/migrations/20261229000500_booking_service.sql
+\ir ../../supabase/migrations/20261229000510_unreturned.sql
 \ir service.sql
 \ir ../../supabase/migrations/20261229000600_change_reservation.sql
 \ir changes.sql
