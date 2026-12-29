@@ -32,6 +32,8 @@ try {
     'supabase/migrations/20261224000100_member_access.sql',
     'supabase/migrations/20261224000200_member_import.sql',
     'tests/access/roster.sql',
+    'supabase/migrations/20261229000100_workshop_calendar.sql',
+    'tests/booking/calendar.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {
