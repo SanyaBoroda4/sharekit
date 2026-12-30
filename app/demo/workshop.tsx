@@ -407,7 +407,11 @@ export default function Workshop({
     showMembers(importList)
     heading.current?.focus()
   }
-  if (state && state.view !== 'choose' && (planning || intent || (list && state.view === 'member')))
+  if (
+    state &&
+    state.view !== 'choose' &&
+    (planning || intent || ((peer || list) && state.view === 'member'))
+  )
     return (
       <Planner
         onChange={() => channel.current?.postMessage('refresh')}
@@ -420,7 +424,7 @@ export default function Workshop({
         back={() => {
           setIntent(undefined)
           showList(false)
-          window.history.replaceState(null, '', '/demo')
+          if (!peer) window.history.replaceState(null, '', '/demo')
           plan(false)
           void refresh()
         }}
@@ -482,7 +486,7 @@ export default function Workshop({
                   <Member
                     bookings={() => {
                       showList(true)
-                      window.history.replaceState(null, '', '/demo?bookings=1')
+                      if (!peer) window.history.replaceState(null, '', '/demo?bookings=1')
                     }}
                     state={state}
                     act={act}
