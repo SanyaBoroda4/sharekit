@@ -81,6 +81,11 @@
   font-size: 14px;
   min-height: 44px;
 }
+.planTop .deskLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .planTop button:hover,
 .deskLink:hover,
 .tryPeer:hover {
@@ -294,6 +299,9 @@
   background: #87c7a4;
   margin-right: 5px;
 }
+.planSummary[hidden] {
+  display: none;
+}
 .planSummary {
   display: grid;
   gap: 3px;
@@ -346,7 +354,12 @@
   background: #fff1ea;
   color: #962800;
 }
+.planResult span {
+  flex: 1;
+  min-width: min(196px, 100%);
+}
 .planResult button {
+  min-height: 44px;
   text-decoration: underline;
 }
 .planEntries,
@@ -390,6 +403,17 @@
   font-size: 14px;
   color: var(--rust);
   margin-top: 5px;
+}
+.bookMore {
+  margin-top: 20px;
+}
+.planner .autoHint {
+  margin: -4px 0 14px;
+  color: var(--pine);
+}
+.editOriginal b {
+  display: block;
+  font-size: 15px;
 }
 .editOriginal {
   background: var(--peach);
@@ -451,6 +475,17 @@
 @media (max-width: 800px) {
   .planner {
     width: min(520px, 91%);
+  }
+  .moving .planItem {
+    display: none;
+  }
+  .planResult {
+    gap: 6px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .planResult button {
+    margin-left: auto;
   }
   .planGrid {
     grid-template-columns: 1fr;

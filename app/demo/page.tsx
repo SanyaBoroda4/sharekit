@@ -13,5 +13,12 @@ export default async function Demo({ searchParams }: { searchParams: Promise<Que
   if (!demoOrigin()) notFound()
   const query = await searchParams
   const peer = query.peer === '1'
-  return <Workshop peer={peer} requested={peer ? undefined : selection(query)} />
+  const bookings = !peer && query.bookings === '1'
+  return (
+    <Workshop
+      peer={peer}
+      bookings={bookings}
+      requested={peer || bookings ? undefined : selection(query)}
+    />
+  )
 }

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { message, type Schedule, type Visit } from '../../lib/schedule'
 
 type Command = { op: string; tag: string; [key: string]: unknown }
-type Result = { error?: string; affected?: number; conflicts?: unknown[] }
-export type Submit = (action: Command, success: string) => Promise<boolean>
+type Result = { error?: string; affected?: number; conflicts?: unknown[]; version?: number }
+type Saved = (receipt: Result) => void
+export type Submit = (action: Command, success: string, saved?: Saved) => Promise<boolean>
 
 // One request key per user decision, retained if the first response is lost.
 export function useSchedule(
@@ -20,7 +21,11 @@ export function useSchedule(
   const [expired, expire] = useState(false)
   const [result, notify] = useState<{ success: boolean; text: string } | null>(null)
   const [busy, lock] = useState(false)
-  const [retry, setRetry] = useState<{ command: Command; success: string } | null>(null)
+  const [retry, setRetry] = useState<{
+    command: Command
+    success: string
+    onSaved?: Saved
+  } | null>(null)
   const [tick, refresh] = useState(0)
   const writing = useRef(false)
   const current = useRef(0)
@@ -93,7 +98,7 @@ export function useSchedule(
     }
   }, [request, client, tag])
 
-  const submit: Submit = async (command, success) => {
+  const submit: Submit = async (command, success, onSaved) => {
     if (writing.current) return false
     writing.current = true
     current.current++
@@ -101,7 +106,7 @@ export function useSchedule(
     notify(null)
     const payload = { ...command, key: command.key ?? crypto.randomUUID() }
     try {
-      const saved: Result = await request(payload)
+      const saved: Result = await request(payload, command.op === 'move')
       setRetry(null)
       if (saved.error) {
         notify({
@@ -114,6 +119,27 @@ export function useSchedule(
         })
         return false
       }
+      // A member can reopen the list before the follow-up read finishes.
+      // Apply only the acknowledged version, never a guess or an older retry.
+      const { date, start, end } = command
+      const version = saved.version
+      if (
+        command.op === 'move' &&
+        version !== undefined &&
+        typeof date === 'string' &&
+        typeof start === 'number' &&
+        typeof end === 'number'
+      ) {
+        setSnapshot((snapshot) => {
+          if (!snapshot) return snapshot
+          const entries = snapshot.data.entries.map((entry) =>
+            entry.id === command.id && entry.version === command.version
+              ? { ...entry, date, until: date, start, end, version, warning: null }
+              : entry,
+          )
+          return { ...snapshot, data: { ...snapshot.data, entries } }
+        })
+      }
       const affected =
         saved.affected === 1 ? '1 booking affected.' : saved.affected + ' bookings affected.'
       notify({
@@ -123,9 +149,10 @@ export function useSchedule(
       // Other tabs can still be showing the quick booking or the desk inbox.
       // Only signal a change. Each tab reloads its own authorised state.
       if (command.op !== 'check') onChange()
+      onSaved?.(saved)
       return true
     } catch {
-      setRetry({ command: payload, success })
+      setRetry({ command: payload, success, onSaved })
       notify({
         success: false,
         text: 'Confirmation interrupted. Retry this request to check whether it was saved.',
@@ -147,6 +174,6 @@ export function useSchedule(
     submit,
     clear: () => notify(null),
     refresh: () => refresh((v) => v + 1),
-    retry: retry ? () => submit(retry.command, retry.success) : null,
+    retry: retry ? () => submit(retry.command, retry.success, retry.onSaved) : null,
   }
 }

@@ -110,11 +110,13 @@ function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
 function Member({
   state,
   plan,
+  bookings,
   act,
   cancel,
 }: {
   state: Extract<SignedIn, { view: 'member' }>
   plan: () => void
+  bookings: () => void
   act: Act
   cancel: () => void
 }) {
@@ -128,11 +130,9 @@ function Member({
         Book equipment
         <ArrowRight size={19} />
       </button>
-      {state.bookings.length > 0 && (
-        <button className="demoText" onClick={plan}>
-          My bookings ({state.bookings.length})<ArrowRight size={16} />
-        </button>
-      )}
+      <button className="demoText" onClick={bookings}>
+        My bookings ({state.bookings.length})<ArrowRight size={16} />
+      </button>
       <h2 className="quickTitle">Quick camera booking</h2>
       <div className="demoDate">
         <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
@@ -272,7 +272,16 @@ function Admin({
   )
 }
 
-export default function Workshop({ peer, requested }: { peer: boolean; requested?: Selection }) {
+export default function Workshop({
+  peer,
+  bookings,
+  requested,
+}: {
+  peer: boolean
+  bookings: boolean
+  requested?: Selection
+}) {
+  const [list, showList] = useState(bookings)
   const [intent, setIntent] = useState(requested)
   const [planning, plan] = useState(peer)
   const [state, setState] = useState<DemoState | null>(null)
@@ -398,20 +407,20 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
     showMembers(importList)
     heading.current?.focus()
   }
-  if ((planning || intent) && state && state.view !== 'choose')
+  if (state && state.view !== 'choose' && (planning || intent || (list && state.view === 'member')))
     return (
       <Planner
         onChange={() => channel.current?.postMessage('refresh')}
         key={state.revision}
         initialDate={state.date}
+        bookings={list && state.view === 'member'}
         requested={intent}
         revision={state.revision}
         peer={peer && state.view === 'member'}
         back={() => {
-          if (intent) {
-            setIntent(undefined)
-            window.history.replaceState(null, '', '/demo')
-          }
+          setIntent(undefined)
+          showList(false)
+          window.history.replaceState(null, '', '/demo')
           plan(false)
           void refresh()
         }}
@@ -471,6 +480,10 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
                   <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
                   <Member
+                    bookings={() => {
+                      showList(true)
+                      window.history.replaceState(null, '', '/demo?bookings=1')
+                    }}
                     state={state}
                     act={act}
                     plan={() => plan(true)}
