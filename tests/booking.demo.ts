@@ -87,6 +87,46 @@ test('revoking training flags an existing reservation and prevents clearance', a
   )
   await button(page, 'Check pickup clearance').click()
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Training is required')
+  await button(page, 'Pickup desk').click()
+  await button(page, 'Switch account').click()
+  await button(page, 'Sign in as Member').click()
+  await button(page, 'My bookings (1)').click()
+  const laser = page.getByRole('article').filter({ hasText: 'LSR-001' })
+  await expect(laser).toContainText('Training is required')
+  await laser.getByRole('button', { name: 'Cancel booking' }).click()
+  await button(page, 'Confirm cancellation').click()
+  await expect(page.getByRole('status')).toContainText('Booking cancelled')
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await expect(page.getByText('3 of 3 bookings left')).toBeVisible()
+})
+test('a booking that starts during cancellation explains the cutoff and keeps the reservation', async ({
+  page,
+}) => {
+  await member(page)
+  await button(page, 'Confirm booking').click()
+  await button(page, 'Cancel booking').click()
+  await expect(button(page, 'Confirm cancellation')).toBeVisible()
+
+  // Simulate the workshop clock crossing the start while the prompt is open.
+  await page.route('**/api/demo', async (route) => {
+    if (route.request().postDataJSON()?.request?.op !== 'view') return route.continue()
+    const response = await route.fetch()
+    const schedule = await response.json()
+    schedule.entries[0].future = false
+    return route.fulfill({ response, json: schedule })
+  })
+  const booking = page.getByRole('article')
+  await expect(booking.getByText('In progress', { exact: true })).toBeVisible({ timeout: 7500 })
+  await expect(booking).toContainText('You can only move or cancel a booking before it starts.')
+  await expect(booking).toContainText('CAM-001')
+  await expect(page.getByRole('heading', { name: 'Upcoming', exact: true })).toHaveCount(0)
+  for (const name of ['Move booking', 'Cancel booking', 'Confirm cancellation']) {
+    await expect(button(page, name)).toHaveCount(0)
+  }
+  await expect(page.getByText('2 of 3 bookings left')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
 })
 test('a lost confirmation retries the same key without consuming another place', async ({
   page,
