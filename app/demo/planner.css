@@ -404,6 +404,23 @@
   color: var(--rust);
   margin-top: 5px;
 }
+.eventStarted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin-top: 10px;
+}
+.eventStarted b {
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: var(--faint);
+  font-size: 13px;
+}
+.eventStarted p {
+  margin: 0;
+  line-height: 1.45;
+}
 .bookMore {
   margin-top: 20px;
 }
