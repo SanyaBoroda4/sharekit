@@ -213,12 +213,22 @@ export function Planner({
     !outdated &&
     !schedule?.held &&
     (desk || editing || (schedule?.used !== undefined && schedule.used < 3))
+  // The second member shares a browser with the first. Keep their identity in
+  // this tab's address and stay out of the primary member's account screen.
+  const showMemberList = !!editing || (peer && !viewingList)
+  function bookEquipment() {
+    clear()
+    cancel(null)
+    showList(false)
+    window.history.replaceState(null, '', peer ? '/demo?peer=1' : '/demo')
+    window.scrollTo({ top: 0 })
+  }
   function viewBookings() {
     cancel(null)
     edit(null)
     remember(null)
     showList(true)
-    if (!peer) window.history.replaceState(null, '', '/demo?bookings=1')
+    window.history.replaceState(null, '', peer ? '/demo?peer=1&bookings=1' : '/demo?bookings=1')
     window.scrollTo({ top: 0 })
   }
 
@@ -288,14 +298,14 @@ export function Planner({
       <header className="planTop">
         <button
           onClick={() => {
-            if (!editing) return back()
+            if (!showMemberList) return peer ? bookEquipment() : back()
             clear()
             viewBookings()
           }}
-          disabled={busy || (!!editing && !!retry)}
+          disabled={busy || (!!retry && (!!editing || peer))}
         >
           <ArrowLeft size={18} />
-          {desk ? 'Pickup desk' : editing ? 'My bookings' : 'My equipment'}
+          {desk ? 'Pickup desk' : showMemberList ? 'My bookings' : 'My equipment'}
         </button>
         <Link
           href="/"
@@ -305,7 +315,7 @@ export function Planner({
             if (busy) event.preventDefault()
           }}
         >
-          Browse equipment <ArrowUpRight size={15} />
+          {peer ? 'Exit second member' : 'Browse equipment'} <ArrowUpRight size={15} />
         </Link>
       </header>
       {expired ? (
@@ -712,13 +722,7 @@ export function Planner({
             <button
               className="planSecondary bookMore"
               disabled={busy || !!retry}
-              onClick={() => {
-                clear()
-                cancel(null)
-                showList(false)
-                if (!peer) window.history.replaceState(null, '', '/demo')
-                window.scrollTo({ top: 0 })
-              }}
+              onClick={bookEquipment}
             >
               <CalendarDays size={17} /> Book equipment
             </button>

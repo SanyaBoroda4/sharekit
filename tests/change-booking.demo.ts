@@ -291,3 +291,36 @@ test('a slow refresh after a saved move never shows the old time in My bookings'
   }
   await expect(page.getByRole('article')).toContainText('1 pm – 3 pm')
 })
+
+test('the second member keeps their own booking after My equipment and reload', async ({
+  page,
+  context,
+}) => {
+  await open(page)
+  await button(page, 'Confirm booking').click()
+  await expect(page.getByRole('article')).toContainText('CAM-001')
+  const other = await context.newPage()
+  await other.goto('/demo?peer=1')
+  await expect(other.getByText(/Sam Ellis/)).toBeVisible()
+  await field(other, 'Unit').selectOption('CAM-003')
+  await button(other, 'Confirm booking').click()
+  await expect(other.getByRole('article')).toContainText('CAM-003')
+  await button(other, 'My equipment').click()
+  await expect(other).toHaveURL(/peer=1/)
+  await expect(other.getByRole('main')).not.toContainText('Ada Baker')
+  await button(other, 'My bookings').click()
+  await other.reload()
+  await expect(other.getByText(/Sam Ellis/)).toBeVisible()
+  await expect(other.getByRole('article')).toHaveCount(1)
+  await expect(other.getByRole('article')).toContainText('CAM-003')
+  await button(other, 'Move booking').click()
+  await field(other, 'From').selectOption('14')
+  await expect(other.getByRole('article')).toContainText('2 pm – 4 pm')
+  await other.reload()
+  await expect(other.getByRole('article')).toContainText('2 pm – 4 pm')
+  await expect(other.getByRole('article')).toContainText('CAM-003')
+  await page.reload()
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('article')).toContainText('CAM-001')
+  await expect(page.getByRole('article')).toContainText('10 am – 12 pm')
+})
