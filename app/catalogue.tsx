@@ -269,6 +269,48 @@ const panelNames: Record<Sheet, string> = {
   details: 'Equipment details',
   hours: 'Workshop hours',
 }
+function UnitPicker({
+  item,
+  target,
+  slot,
+  days,
+  choose,
+}: {
+  item: Code
+  target: string
+  slot: Slot
+  days: Day[]
+  choose: (unit: string) => void
+}) {
+  const title = item === 'CAM' ? 'Choose camera' : 'Choose unit'
+  const options = gear[item].codes.map((code) => ({ code, status: unitStatus(code, slot, days) }))
+  const count = options.filter(({ status }) => status === 'Available').length
+  return (
+    <section role="group" aria-label={title}>
+      <header>
+        <strong>{title}</strong>
+        <span>{options[0].status === 'Checking' ? 'Checking…' : count + ' available'}</span>
+      </header>
+      <div className="unitGrid">
+        {options.map(({ code, status }) => (
+          <button
+            key={code}
+            type="button"
+            aria-pressed={code === target}
+            onClick={() => choose(code)}
+          >
+            <strong>
+              {code === target && <Check size={14} aria-hidden="true" />}
+              {code}
+            </strong>
+            <span className={status === 'Available' ? 'freeUnit' : undefined}>{status}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; demo: boolean }) {
   const [searchText, setQuery] = useState<string | null>(null)
   const query = searchText ?? ''
@@ -432,7 +474,11 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
     : units.length
       ? units
       : gear[item].codes
-  const opening = panel === 'details' ? nextOpening(shownUnits, days, slot) : null
+  const target = shownUnits.find((code) => free(code, slot, days)) ?? shownUnits[0]
+  const canChoose = demo && gear[item].codes.length > 1
+  // The timeline, suggestions and booking link must all describe the same physical unit.
+  const visitUnits = canChoose && target ? [target] : shownUnits
+  const opening = panel === 'details' ? nextOpening(visitUnits, days, slot) : null
   const count = (id: Code) => tags(id).filter((u) => free(u, slot, days)).length
   const found = findGear(query)
   const showUnits = Boolean(query.trim() || group)
@@ -472,7 +518,6 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   const showMatches = suggesting && (!showRecent || quick.length > 0) && !panel
   const stamp = days[slot.day].label + ' · ' + hour(slot.start) + ' – ' + hour(slot.end)
   const selected = gear[item]
-  const target = shownUnits.find((code) => free(code, slot, days)) ?? shownUnits[0]
   const destination =
     '/demo?' +
     new URLSearchParams({
@@ -482,20 +527,37 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
       until: String(selected.daily ? 18 : slot.end),
     })
   const action = snapshot?.role === 'admin' ? 'Manage' : free(target, slot, days) ? 'Book' : 'Check'
+  const stockFirst = canChoose || shownUnits.length === 1
+  const stockClass = canChoose ? 'stock unitPicker' : stockFirst ? 'stock singleUnit' : 'stock'
+  const description = (
+    <p>
+      {selected.description} {selected.contents}
+    </p>
+  )
   const stock = panel === 'details' && (
-    <div className={'stock' + (shownUnits.length === 1 ? ' singleUnit' : '')}>
-      {shownUnits.map((code) => {
-        const status = unitStatus(code, slot, days)
-        return (
-          <div key={code}>
-            <strong>{code}</strong>
-            <span className={'status' + (status === 'Available' ? '' : ' busy')}>
-              <i />
-              {status}
-            </span>
-          </div>
-        )
-      })}
+    <div className={stockClass}>
+      {canChoose ? (
+        <UnitPicker
+          item={item}
+          target={target}
+          slot={slot}
+          days={days}
+          choose={navStack.chooseUnit}
+        />
+      ) : (
+        shownUnits.map((code) => {
+          const status = unitStatus(code, slot, days)
+          return (
+            <div key={code}>
+              <strong>{code}</strong>
+              <span className={'status' + (status === 'Available' ? '' : ' busy')}>
+                <i />
+                {status}
+              </span>
+            </div>
+          )
+        })
+      )}
       {opening && (
         <button
           className="link"
@@ -1039,9 +1101,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
               {expired && (
                 <p role="status">Your pickup time has passed. Check the new time below.</p>
               )}
-              <p>
-                {selected.description} {selected.contents}
-              </p>
+              {!canChoose && description}
               <div className="pickup">
                 <MapPin size={17} aria-hidden="true" />
                 <span>
@@ -1049,7 +1109,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                 </span>
               </div>
               {selected.training && <p className="training">{selected.training}</p>}
-              {shownUnits.length === 1 && stock}
+              {stockFirst && stock}
               <button className="secondary full" onClick={() => navStack.open('time')}>
                 <CalendarDays size={18} />
                 <span key={detailStamp} className="timeStamp">
@@ -1065,7 +1125,13 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                 </p>
               )}
               {!selected.daily && !loading && (
-                <Timeline units={shownUnits} days={days} slot={slot} change={setSlot} />
+                <Timeline
+                  units={visitUnits}
+                  days={days}
+                  slot={slot}
+                  change={setSlot}
+                  selectedUnit={canChoose ? target : undefined}
+                />
               )}
               {demo && target && (
                 <div className="bookingAction">
@@ -1081,16 +1147,17 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                   </p>
                 </div>
               )}
+              {canChoose && description}
               <Bundle
-                key={[item, days[slot.day].iso, slot.start, slot.end, ...shownUnits].join('/')}
+                key={[item, days[slot.day].iso, slot.start, slot.end, ...visitUnits].join('/')}
                 item={item}
-                units={shownUnits}
+                units={visitUnits}
                 days={days}
                 slot={slot}
                 saved={saved}
                 save={save}
               />
-              {shownUnits.length !== 1 && stock}
+              {!stockFirst && stock}
               <p className="note">
                 {demo ? 'Fictional bookings only. ' : 'Sample times only. '}Saving an item does not
                 reserve it. Check any fees at the desk.
