@@ -298,6 +298,7 @@ export function Planner({
       desk ? undefined : viewBookings,
     )
   }
+  const listHeading = schedule?.entries.some((entry) => !entry.future) ? 'Reservations' : 'Upcoming'
   const heading = desk
     ? 'Workshop schedule'
     : editing
@@ -651,9 +652,7 @@ export function Planner({
             )}
           <section className="planEntries" aria-label={desk ? 'Schedule' : 'My bookings'}>
             <div className="planLine">
-              <h2>
-                {desk ? 'Upcoming visits & maintenance' : viewingList ? 'Upcoming' : 'My bookings'}
-              </h2>
+              <h2>{desk ? 'Visits & maintenance' : viewingList ? listHeading : 'My bookings'}</h2>
               <span>{schedule.entries.length}</span>
             </div>
             {!schedule.entries.length && (
@@ -679,6 +678,15 @@ export function Planner({
                       {when(entry)} Eastern time
                     </span>
                     {entry.warning && <strong>{message[entry.warning]}</strong>}
+                    {!desk && entry.state === 'reserved' && !entry.future && (
+                      <div className="eventStarted">
+                        <b>In progress</b>
+                        <p>
+                          You can only move or cancel a booking before it starts. Ask the workshop
+                          desk for help.
+                        </p>
+                      </div>
+                    )}
                   </div>
                   {!desk && entry.state === 'reserved' && entry.future && !editing && (
                     <div className="eventActions">
@@ -711,7 +719,7 @@ export function Planner({
                             Move booking
                           </button>
                           <button
-                            className="deskLink"
+                            className="planSecondary deskLink"
                             onClick={() => {
                               clear()
                               cancel(entry)
