@@ -143,3 +143,73 @@ test('a second member can take the selected time before the planner opens', asyn
   await expect(page.getByRole('article')).toHaveCount(0)
   await expect(page.getByRole('main')).not.toContainText('Sam Ellis')
 })
+
+test('camera search offers five selectable units and carries the chosen camera to sign-in', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('searchbox').fill('camera')
+  await page.getByRole('option', { name: /Mirrorless camera kit/ }).click()
+  const dialog = page.getByRole('dialog')
+  const cameras = dialog.getByRole('group', { name: 'Choose camera' })
+  const options = cameras.getByRole('button')
+  await expect(options).toHaveCount(5)
+  // The last camera must be reachable without hunting below the booking action.
+  await expect(options.last()).toBeInViewport({ ratio: 0.95 })
+  await expect(cameras.getByRole('button', { name: /CAM-006/ })).toHaveCount(0)
+  for (const option of await options.all()) {
+    expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  }
+  const third = cameras.getByRole('button', { name: /CAM-003/ })
+  await third.click()
+  await expect(third).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: /·/ }).click()
+  await dialog.getByLabel('Pickup date').selectOption('1')
+  await dialog.getByLabel('From').selectOption('11')
+  await dialog.getByLabel('Until').selectOption('14')
+  await button(page, 'Check availability').click()
+  await expect(third).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('link', { name: 'Book CAM-003' }).click()
+  await expect(page.getByText(/CAM-003.*11 am.*2 pm/)).toBeVisible()
+  await button(page, 'Sign in as Member').click()
+  await expect(field(page, 'Unit')).toHaveValue('CAM-003')
+  await expect(field(page, 'From')).toHaveValue('11')
+  await expect(field(page, 'Until')).toHaveValue('14')
+})
+
+test('the camera details keep a busy selection and offer its own next opening', async ({ page }) => {
+  await page.goto('/')
+  const search = page.getByRole('searchbox')
+  await search.fill('camera')
+  await search.press('Enter')
+  await button(page, 'Mirrorless camera kit').click()
+  const dialog = page.getByRole('dialog')
+  const cameras = dialog.getByRole('group', { name: 'Choose camera' })
+  const second = cameras.getByRole('button', { name: /CAM-002/ })
+  await expect(second).toBeVisible()
+  await second.click()
+  const date = (await (await page.request.get('/api/demo?catalogue=1')).json()).pickup
+  await dialog.getByRole('button', { name: /·/ }).click()
+  const dates = dialog.getByLabel('Pickup date')
+  await dates.selectOption(
+    await dates.locator('option').evaluateAll(
+      (options, iso) => String(options.findIndex((o) => o.getAttribute('data-date') === iso)),
+      date,
+    ),
+  )
+  await dialog.getByLabel('From').selectOption('10')
+  await dialog.getByLabel('Until').selectOption('12')
+  await button(page, 'Check availability').click()
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(second).toContainText('Maintenance')
+  await expect(dialog.getByRole('link', { name: 'Check CAM-002' })).toBeVisible()
+  await expect(dialog.getByRole('link', { name: /Book CAM-/ })).toHaveCount(0)
+  await dialog.getByRole('button', { name: /Next opening.*12 pm/ }).click()
+  await expect(second).toContainText('Available')
+  await expect(dialog.getByRole('link', { name: 'Book CAM-002' })).toBeVisible()
+  await cameras.getByRole('button', { name: /CAM-005/ }).click()
+  await expect(dialog.getByRole('link', { name: 'Book CAM-005' })).toHaveAttribute(
+    'href',
+    /unit=CAM-005&date=.*&from=12&until=14/,
+  )
+})
