@@ -274,22 +274,32 @@ function UnitPicker({
   target,
   slot,
   days,
+  failed,
   choose,
 }: {
   item: Code
   target: string
   slot: Slot
   days: Day[]
+  failed: boolean
   choose: (unit: string) => void
 }) {
   const title = item === 'CAM' ? 'Choose camera' : 'Choose unit'
-  const options = gear[item].codes.map((code) => ({ code, status: unitStatus(code, slot, days) }))
+  const options = gear[item].codes.map((code) => ({
+    code,
+    status: failed ? 'Unknown' : unitStatus(code, slot, days),
+  }))
   const count = options.filter(({ status }) => status === 'Available').length
+  const availability = failed
+    ? 'Schedule unavailable'
+    : options.some(({ status }) => status === 'Checking')
+      ? 'Checking…'
+      : count + ' available'
   return (
     <section role="group" aria-label={title}>
       <header>
         <strong>{title}</strong>
-        <span>{options[0].status === 'Checking' ? 'Checking…' : count + ' available'}</span>
+        <span>{availability}</span>
       </header>
       <div className="unitGrid">
         {options.map(({ code, status }) => (
@@ -542,6 +552,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
           target={target}
           slot={slot}
           days={days}
+          failed={failed}
           choose={navStack.chooseUnit}
         />
       ) : (
