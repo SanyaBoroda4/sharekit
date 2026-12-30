@@ -557,7 +557,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
         />
       ) : (
         shownUnits.map((code) => {
-          const status = unitStatus(code, slot, days)
+          const status = failed ? 'Unknown' : unitStatus(code, slot, days)
           return (
             <div key={code}>
               <strong>{code}</strong>
@@ -650,7 +650,11 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
           </a>
           <nav>{nav}</nav>
           <div className="actions">
-            {demo && (
+            {snapshot?.role === 'member' ? (
+              <Link href="/demo?bookings=1" className="bookingsLink" prefetch={false}>
+                <CalendarDays size={17} /> My bookings
+              </Link>
+            ) : demo && (
               <Link href="/demo" className="demoLink" prefetch={false}>
                 {account}
               </Link>
@@ -668,6 +672,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
             </button>
             <button
               className="aiButton"
+              aria-label="Ask AI"
               onClick={(e) => navStack.open('ai', undefined, e.currentTarget)}
             >
               <Sparkles size={18} />
@@ -966,7 +971,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                         aria-label={product.name + ' by tag'}
                       >
                         {codes.map((code) => {
-                          const status = unitStatus(code, slot, days)
+                          const status = failed ? 'Unknown' : unitStatus(code, slot, days)
                           const available = status === 'Available'
                           if (filters.only && !loading && !available) return null
                           const Icon = available ? Check : Clock3
