@@ -15,11 +15,25 @@ test('when the schedule cannot load, the catalogue does not report every hour as
   await expect(cameras.getByRole('button', { name: /Unknown/ })).toHaveCount(5)
   await expect(cameras).not.toContainText('Checking')
   await expect(cameras).not.toContainText('0 available')
+  await expect(page.locator('.unitChoices button[title="Unknown"]').first()).toBeVisible()
   await page.unroute('**/api/demo?catalogue=1')
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(dialog.getByRole('link', { name: 'Book CAM-003' })).toBeVisible()
   await expect(cameras).not.toContainText('Unknown')
 })
+test('single-unit availability also recovers after a failed lookup', async ({ page }) => {
+  const route = '**/api/demo?catalogue=1'
+  await page.route(route, (request) => request.abort())
+  const dialog = await details(page, 'LSR-001')
+  await expect(dialog.getByText(/Could not check availability/)).toBeVisible()
+  await expect(dialog.getByText('Unknown', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Checking', { exact: true })).toHaveCount(0)
+  await page.unroute(route)
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(dialog.getByRole('link', { name: 'Book LSR-001' })).toBeVisible()
+  await expect(dialog.getByText('Unknown', { exact: true })).toHaveCount(0)
+})
+
 async function details(page: Page, tag: string) {
   await page.goto('/')
   const search = page.getByRole('searchbox')
