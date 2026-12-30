@@ -557,7 +557,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
         />
       ) : (
         shownUnits.map((code) => {
-          const status = unitStatus(code, slot, days)
+          const status = failed ? 'Unknown' : unitStatus(code, slot, days)
           return (
             <div key={code}>
               <strong>{code}</strong>
@@ -966,7 +966,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                         aria-label={product.name + ' by tag'}
                       >
                         {codes.map((code) => {
-                          const status = unitStatus(code, slot, days)
+                          const status = failed ? 'Unknown' : unitStatus(code, slot, days)
                           const available = status === 'Available'
                           if (filters.only && !loading && !available) return null
                           const Icon = available ? Check : Clock3
