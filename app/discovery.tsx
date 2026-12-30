@@ -107,13 +107,23 @@ export function Matches({
 
 type Visit = { units: string[]; slot: Slot; days: Day[] }
 
-export function Timeline({ units, days, slot, change }: Visit & { change: (s: Slot) => void }) {
+export function Timeline({
+  units,
+  days,
+  slot,
+  change,
+  selectedUnit,
+}: Visit & { change: (s: Slot) => void; selectedUnit?: string }) {
   const drag = useRef<'start' | 'end' | null>(null)
   const day = days[slot.day]
   const duration = slot.end - slot.start
   const current = timeChoices(units, day, slot).find((c) => c.start === slot.start)
   if (!current) return null
-  const summary = current.count ? current.count + ' available' : 'Unavailable'
+  const summary = selectedUnit
+    ? selectedUnit + (current.count ? ' · Free' : ' · Unavailable')
+    : current.count
+      ? current.count + ' available'
+      : 'Unavailable'
   // The green bands describe individual hours. Only the full visit determines the count.
   const hours = timeChoices(units, day, { ...slot, end: slot.start + 1 })
   const boundaries = [...hours.map((c) => c.start), 18]

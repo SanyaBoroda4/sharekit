@@ -85,6 +85,15 @@ export function useNavigation() {
     show(frames)
   }
 
+  // Changing a unit stays in the same sheet, including after the date picker or Back.
+  function chooseUnit(unit: string) {
+    const index = depth.current - 1
+    const frame = stack.current[index]
+    if (frame?.name !== 'details') return
+    stack.current[index] = { ...frame, unit }
+    show(stack.current.slice(0, depth.current))
+  }
+
   const close = useCallback((all = false) => {
     const before = depth.current
     if (!before) return
@@ -96,5 +105,5 @@ export function useNavigation() {
     if (pending === null) history.go(target - before)
   }, [])
 
-  return { current: path.at(-1), previous: path.at(-2), open, close, afterReturn }
+  return { current: path.at(-1), previous: path.at(-2), open, chooseUnit, close, afterReturn }
 }
