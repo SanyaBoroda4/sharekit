@@ -38,6 +38,7 @@ type Config = {
   peer: boolean
   initialDate: string
   bookings: boolean
+  showList: (next: boolean) => void
   requested?: Selection
   back: () => void
   onChange: () => void
@@ -170,6 +171,7 @@ export function Planner({
   revision,
   peer,
   bookings,
+  showList,
   initialDate,
   requested,
   onChange,
@@ -181,10 +183,9 @@ export function Planner({
     start: requested?.start ?? 10,
     end: requested?.end ?? 12,
   })
-  const [list, showList] = useState(bookings)
   const [editing, edit] = useState<Entry | null>(null)
   const [previous, remember] = useState<Visit | null>(null)
-  const viewingList = list && !editing
+  const viewingList = bookings && !editing
   const [cancelling, cancel] = useState<Entry | null>(null)
   const id = typeFor(tag)
   const item = gear[id]
@@ -234,7 +235,6 @@ export function Planner({
     clear()
     cancel(null)
     showList(false)
-    window.history.replaceState(null, '', peer ? '/demo?peer=1' : '/demo')
     window.scrollTo({ top: 0 })
   }
   function viewBookings() {
@@ -242,7 +242,6 @@ export function Planner({
     edit(null)
     remember(null)
     showList(true)
-    window.history.replaceState(null, '', peer ? '/demo?peer=1&bookings=1' : '/demo?bookings=1')
     window.scrollTo({ top: 0 })
   }
 

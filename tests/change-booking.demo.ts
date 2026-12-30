@@ -324,3 +324,40 @@ test('the second member keeps their own booking after My equipment and reload', 
   await expect(page.getByRole('article')).toContainText('CAM-001')
   await expect(page.getByRole('article')).toContainText('10 am – 12 pm')
 })
+
+test('another tab reserving and cancelling keeps the current member screen', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/demo')
+  await button(page, 'Sign in as Member').click()
+  await expect(button(page, 'Reserve demo camera')).toBeEnabled()
+  const other = await context.newPage()
+  await other.goto('/demo?peer=1')
+  await field(other, 'Unit').selectOption('CAM-003')
+  await button(other, 'Confirm booking').click()
+  const list = other.getByRole('heading', { level: 1, name: 'My bookings' })
+  await expect(list).toBeVisible()
+  await expect(other.getByRole('article')).toContainText('CAM-003')
+
+  // The quick camera actions refresh the shared workshop in both tabs.
+  const beforeReserve = await list.elementHandle()
+  await button(page, 'Reserve demo camera').click()
+  await expect(button(page, 'Cancel reservation')).toBeEnabled()
+  await beforeReserve.waitForElementState('hidden', { timeout: 5000 })
+  await expect(other).toHaveURL(/peer=1&bookings=1/)
+  await expect(list).toBeVisible()
+  await expect(other.getByText(/Sam Ellis/)).toBeVisible()
+  await expect(other.getByRole('article')).toContainText('CAM-003')
+
+  await other.reload()
+  await button(other, 'Book equipment').click()
+  const beforeCancel = await field(other, 'Unit').elementHandle()
+  await button(page, 'Cancel reservation').click()
+  await button(page, 'Confirm cancellation').click()
+  await expect(button(page, 'Reserve demo camera')).toBeEnabled()
+  await beforeCancel.waitForElementState('hidden', { timeout: 5000 })
+  await expect(other).toHaveURL(/\/demo\?peer=1$/)
+  await expect(field(other, 'Unit')).toBeVisible()
+  await expect(other.getByText(/Sam Ellis/)).toBeVisible()
+})
