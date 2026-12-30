@@ -416,6 +416,17 @@ export default function Workshop({
         ? { token: state.quickToken }
         : undefined,
     )
+  // The planner remounts when a second tab changes the workshop revision.
+  // Keep this tab's screen and address together across that refresh.
+  function openMemberPage(nextList: boolean) {
+    setIntent(undefined)
+    showList(nextList)
+    plan(!nextList)
+    const query = new URLSearchParams()
+    if (peer) query.set('peer', '1')
+    if (nextList) query.set('bookings', '1')
+    window.history.replaceState(null, '', query.size ? '/demo?' + query : '/demo')
+  }
   function navigate(importList: boolean) {
     setState((prev) =>
       prev?.view === 'admin' ? { ...prev, people: undefined, roster: undefined } : prev,
@@ -435,6 +446,7 @@ export default function Workshop({
         key={state.revision}
         initialDate={state.date}
         bookings={list && state.view === 'member'}
+        showList={openMemberPage}
         requested={intent}
         revision={state.revision}
         peer={peer && state.view === 'member'}
@@ -502,10 +514,7 @@ export default function Workshop({
                   <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
                   <Member
-                    bookings={() => {
-                      showList(true)
-                      if (!peer) window.history.replaceState(null, '', '/demo?bookings=1')
-                    }}
+                    bookings={() => openMemberPage(true)}
                     qualifications={() => {
                       expand(true)
                       plan(true)
