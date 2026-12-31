@@ -1,3 +1,4 @@
+import { LessonTimes } from './lesson-times'
 import { useState } from 'react'
 import { Check, GraduationCap, ArrowRight } from 'lucide-react'
 import { gear, type Code } from '../../lib/catalogue'
@@ -61,8 +62,13 @@ export function AskDesk({
     </div>
   )
 }
-type Props = { row: TrainingRequest; desk: boolean; submit: Submit }
-function RequestCard({ row: r, desk, submit }: Props) {
+type Props = {
+  days: Schedule['calendar']['days']
+  row: TrainingRequest
+  desk: boolean
+  submit: Submit
+}
+function RequestCard({ row: r, desk, submit, days }: Props) {
   const [reason, choose] = useState<keyof typeof reasons>('contact')
   const [action, set] = useState<'grant' | 'decline' | null>(null)
   const tag = r.tag
@@ -81,6 +87,7 @@ function RequestCard({ row: r, desk, submit }: Props) {
       </p>
       <p>Preferred use · {when(r)} Eastern</p>
       {!desk && <p>{r.reason ? reasons[r.reason] + '. ' : ''}Equipment is not reserved.</p>}
+      <LessonTimes row={r} desk={desk} days={days} submit={submit} />
       {desk ? (
         <div className="indActions">
           {!action && (
@@ -174,7 +181,13 @@ export function Requests({ schedule, submit }: { schedule: Schedule; submit: Sub
         {schedule.desk ? 'Training requests' : 'My training'} <small>{rows.length}</small>
       </h2>
       {rows.map((row) => (
-        <RequestCard key={row.id + row.status} row={row} desk={schedule.desk} submit={submit} />
+        <RequestCard
+          key={row.id + row.status}
+          row={row}
+          days={schedule.calendar.days}
+          desk={schedule.desk}
+          submit={submit}
+        />
       ))}
     </section>
   )

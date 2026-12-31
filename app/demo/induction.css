@@ -1,3 +1,38 @@
+.indSession,
+.indLesson {
+  border-radius: 16px;
+  padding: 8px 14px;
+  margin: 6px 0;
+  background: white;
+  min-width: 0;
+  color: var(--pine);
+}
+.indLesson {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.indSession label,
+.indSession select {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  margin: 10px 0;
+}
+.indTimes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.indTimes [aria-pressed='true'] {
+  background: var(--pine);
+  color: white;
+}
+.indSession .planPrimary {
+  margin: 10px 0;
+}
 .indTray {
   margin: 0 0 22px;
   border: 1px solid #cfe5d8;

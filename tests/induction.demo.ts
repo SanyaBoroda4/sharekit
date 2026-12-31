@@ -72,3 +72,26 @@ test('a staff decline explains the reason and the member can ask again', async (
   await button(p, 'Cancel training request').click()
   await expect(button(p, 'Request induction')).toBeVisible()
 })
+
+test('a member picks a desk appointment without taking a booking or getting automatic clearance', async ({
+  page: p,
+}) => {
+  await ask(p)
+  await switchTo(p, true)
+  await p.getByText('Offer induction times').click()
+  await box(p, 'Induction date').selectOption({ index: 1 })
+  const tray = p.getByRole('region', { name: 'Induction updates' })
+  await tray.getByRole('button', { name: '9 am', exact: true }).click()
+  await tray.getByRole('button', { name: '11 am', exact: true }).click()
+  await button(p, 'Send times').click()
+  await expect(tray).toContainText('Choose a training time')
+  await switchTo(p, false)
+  await tray.getByRole('button', { name: /Choose .*9 am/ }).click()
+  await expect(tray).toContainText('Induction scheduled')
+  await box(p, 'Equipment').selectOption('LSR')
+  await expect(button(p, 'Confirm booking')).toBeDisabled()
+  await expect(p.getByRole('article')).toHaveCount(0)
+  await switchTo(p, true)
+  await expect(tray).toContainText('9 am – 10 am')
+  await expect(tray).toContainText('Induction scheduled')
+})

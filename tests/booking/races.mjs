@@ -56,6 +56,32 @@ export async function checkBookings(db) {
     })
     const run = async (i, p, actor = users[i]) =>
       (await sessions[i].query('select booking.write($1,$2,$3) as r', [w, actor, p])).rows[0].r
+    // Different units do not share a unit lock. The trainer can meet only one learner.
+    const tags = ['LSR-001', 'JIG-001']
+    const choices = []
+    for (const [i, tag] of tags.entries()) {
+      await db.query('insert into booking.units(space_id,tag,training) values($1,$2,true)', [
+        w,
+        tag,
+      ])
+      const { id } = await run(i, { ...request(tag, 'induct'), revision: 1 })
+      assert.ok(id)
+      const time = { date, start: 9, end: 10 }
+      const offered = await run(2, {
+        op: 'offer',
+        tag,
+        member: users[i],
+        id,
+        key: randomUUID(),
+        times: [time],
+      })
+      assert.ok(offered.ok)
+      choices.push({ op: 'pick_session', key: randomUUID(), tag, id, ...time })
+    }
+    const outcomes = await Promise.all(choices.map((p, i) => run(i, p)))
+    assert.equal(outcomes.filter((r) => r.ok).length, 1)
+    assert.equal(outcomes.filter((r) => r.error === 'session_busy').length, 1)
+    console.log('One trainer, two concurrent learners, one confirmed induction')
     const first = request('CAM-1')
     // A forged actor is rejected. Now use two genuine sessions for the same member.
     assert.equal((await run(1, first, users[0])).error, 'denied')
