@@ -79,6 +79,7 @@ export async function checkBookings(db) {
     console.log('One receipt per retry, one final place at the limit, one winner against staff')
   } finally {
     await Promise.all(sessions.map((s) => s.end()))
+    await db.query('delete from booking.slots where space_id=$1', [w])
     await db.query('delete from booking.units where space_id=$1', [w])
     await db.query('delete from sharekit.members where space_id=$1', [w])
     await db.query('delete from sharekit.spaces where id=$1', [w])

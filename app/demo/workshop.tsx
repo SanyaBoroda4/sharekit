@@ -9,17 +9,19 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
-  FileSpreadsheet,
   Inbox,
   MapPin,
   RefreshCw,
-  Search,
   UsersRound,
 } from 'lucide-react'
 import { gear, hour } from '../../lib/catalogue'
 import { times, type DemoAction, type DemoState, type RosterCommand } from '../../lib/demo'
 import { MemberImport } from './member-import'
 import { Directory } from './directory'
+import { AdminDesk, type DeskSelection } from './admin-desk'
+import { Planner } from './planner'
+import { when, message } from '../../lib/schedule'
+import type { Selection } from '../../lib/booking-link'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -33,25 +35,27 @@ function pickup(iso: string) {
   })
 }
 
-function Camera({ reserved }: { reserved: boolean }) {
+function Poster({ reserved, requested }: { reserved: boolean; requested?: Selection }) {
+  const code = requested?.item ?? 'CAM'
+  const product = gear[code]
   return (
     <aside className={'demoPoster' + (reserved ? ' isReserved' : '')} aria-label="Demo equipment">
       <div className="posterTop">
         <MapPin size={17} /> Northfield Workshop
       </div>
       <Image
-        src="/gear/CAM.webp"
-        alt="Silver and black camera with zoom lens"
+        src={'/gear/' + code + '.webp'}
+        alt={product.name}
         width={418}
         height={418}
         unoptimized
         loading="eager"
       />
       <div className="posterCaption">
-        <span>{tag}</span>
-        <h2>{camera.name}</h2>
+        <span>{requested?.tag ?? tag}</span>
+        <h2>{product.name}</h2>
         <p>
-          {camera.area} · {camera.storage}
+          {product.area} · {product.storage}
         </p>
       </div>
     </aside>
@@ -61,15 +65,23 @@ function Camera({ reserved }: { reserved: boolean }) {
 type SignedIn = Exclude<DemoState, { view: 'choose' }>
 type Act = (action: DemoAction, hour?: number) => void
 
-function Accounts({ act }: { act: Act }) {
+function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
   return (
     <>
       <h1>
         Choose an account<span>.</span>
       </h1>
-      <p>
-        Reserve the camera as a Member, then switch to Admin to find the same booking at the desk.
-      </p>
+      {requested ? (
+        <>
+          <strong>{gear[requested.item].name}</strong>
+          <p>
+            {requested.tag} · {when(requested)} Eastern time
+          </p>
+          <p>Choose Member to review your booking or Admin to manage this unit.</p>
+        </>
+      ) : (
+        <p>Book equipment as a Member, then switch to Admin to manage the workshop schedule.</p>
+      )}
       <div className="accountChoices">
         <button aria-label="Sign in as Member" onClick={() => act('member')}>
           <b className="avatar">AB</b>
@@ -96,10 +108,12 @@ function Accounts({ act }: { act: Act }) {
 
 function Member({
   state,
+  plan,
   act,
   cancel,
 }: {
   state: Extract<SignedIn, { view: 'member' }>
+  plan: () => void
   act: Act
   cancel: () => void
 }) {
@@ -107,6 +121,17 @@ function Member({
   return (
     <>
       <h1>My equipment</h1>
+      <button className="openPlan" onClick={plan}>
+        <CalendarDays size={20} />
+        Book equipment
+        <ArrowRight size={19} />
+      </button>
+      {state.bookings.length > 0 && (
+        <button className="demoText" onClick={plan}>
+          My bookings ({state.bookings.length})<ArrowRight size={16} />
+        </button>
+      )}
+      <h2 className="quickTitle">Quick camera booking</h2>
       <div className="demoDate">
         <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
       </div>
@@ -156,76 +181,10 @@ function Member({
   )
 }
 
-function Admin({
-  state,
-  open,
-  directory,
-}: {
-  state: Extract<SignedIn, { view: 'admin' }>
-  open: () => void
-  directory: () => void
-}) {
-  const [query, search] = useState('')
-  return (
-    <>
-      <h1>Pickup desk</h1>
-      <div className="demoDate">
-        <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
-      </div>
-      <div className="deskCounts">
-        <span>{state.hour ? '1 reservation' : '0 reservations'}</span>
-        <span>0 checked out</span>
-      </div>
-      <label className="deskSearch">
-        <Search size={19} />
-        <input
-          type="search"
-          aria-label="Find by asset tag"
-          placeholder="Find by asset tag"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-          autoComplete="off"
-        />
-      </label>
-      {!state.hour ? (
-        <div className="deskEmpty">
-          <strong>No reservations yet</strong>
-          <p>Switch to Member and reserve the camera to see it here.</p>
-        </div>
-      ) : !tag.includes(query.trim().toUpperCase()) ? (
-        <div className="deskEmpty">
-          <strong>No matching reservations</strong>
-          <button className="demoText" onClick={() => search('')}>
-            Clear search
-          </button>
-        </div>
-      ) : (
-        <article className="deskReservation">
-          <div>
-            <b>{tag}</b>
-            <strong>
-              <Check size={16} /> Reserved
-            </strong>
-          </div>
-          <h2>{state.borrower}</h2>
-          <p>
-            {pickup(state.date)} · {span(state.hour)}
-          </p>
-        </article>
-      )}
-      <div className="deskActions">
-        <button className="openRoster" onClick={directory}>
-          <UsersRound size={20} /> Members <ArrowRight size={18} />
-        </button>
-        <button className="openRoster" onClick={open}>
-          <FileSpreadsheet size={20} /> Import members <ArrowRight size={18} />
-        </button>
-      </div>
-    </>
-  )
-}
-
-export default function Workshop() {
+export default function Workshop({ peer, requested }: { peer: boolean; requested?: Selection }) {
+  const [intent, setIntent] = useState(requested)
+  const [managedUnit, manageUnit] = useState<DeskSelection>()
+  const [planning, plan] = useState(peer)
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -263,8 +222,11 @@ export default function Workshop() {
             })
           : await read()
         if (res.status === 409) {
+          const { error } = await res.json()
           res = await read()
-          setError('Your demo changed. Check the latest details before trying again.')
+          setError(
+            message[error] ?? 'Your demo changed. Check the latest details before trying again.',
+          )
         }
         if (!res.ok) throw new Error()
         let updated: DemoState = await res.json()
@@ -275,14 +237,21 @@ export default function Workshop() {
           const current = await read()
           if (!current.ok) throw new Error()
           const latest: DemoState = await current.json()
-          if (action === 'import' && updated.view === 'admin' && latest.view === 'admin' &&
-              updated.revision === latest.revision) latest.roster = updated.roster
+          if (
+            action === 'import' &&
+            updated.view === 'admin' &&
+            latest.view === 'admin' &&
+            updated.revision === latest.revision
+          )
+            latest.roster = updated.roster
           updated = latest
         }
         // A confirmation belongs to the view that opened it. Never apply it to a
         // reservation or account loaded by a later refresh from another tab.
         ask(null)
         setState(updated)
+        if (updated.view !== 'admin') manageUnit(undefined)
+        if (updated.view === 'choose' || action === 'leave') plan(false)
         if (updated.view !== 'admin' || action === 'directory') showMembers(false)
         if (action && action !== 'preview') {
           if (action !== 'directory') channel.current?.postMessage('refresh')
@@ -312,6 +281,7 @@ export default function Workshop() {
     sync()
     return () => {
       window.removeEventListener('pageshow', sync)
+      channel.current = null
       updates?.close()
     }
   }, [refresh])
@@ -319,6 +289,14 @@ export default function Workshop() {
     if (confirm) dialog.current?.showModal()
   }, [confirm])
   const act: Act = (action, hour) => void refresh(action, hour, state?.revision)
+  function switchAccount() {
+    if (busy) return
+    setIntent(undefined)
+    manageUnit(undefined)
+    window.history.replaceState(null, '', '/demo')
+    act('leave')
+    window.scrollTo({ top: 0 })
+  }
   function navigate(importList: boolean) {
     setState((prev) =>
       prev?.view === 'admin' ? { ...prev, people: undefined, roster: undefined } : prev,
@@ -326,38 +304,84 @@ export default function Workshop() {
     showMembers(importList)
     heading.current?.focus()
   }
+  if ((planning || intent) && state && state.view !== 'choose')
+    return (
+      <Planner
+        onChange={() => channel.current?.postMessage('refresh')}
+        key={state.revision}
+        initialDate={state.date}
+        managedUnit={state.view === 'admin' ? managedUnit : undefined}
+        switchAccount={state.view === 'admin' ? switchAccount : undefined}
+        requested={intent}
+        revision={state.revision}
+        peer={peer && state.view === 'member'}
+        back={() => {
+          manageUnit(undefined)
+          window.scrollTo({ top: 0 })
+          if (intent) {
+            setIntent(undefined)
+            window.history.replaceState(null, '', '/demo')
+          }
+          plan(false)
+          void refresh()
+        }}
+      />
+    )
   return (
     <main className="demoPage">
-      <header>
-        <Link className="demoHome" href="/">
-          <ArrowLeft size={18} /> Equipment
-        </Link>
-        <span>
-          ShareKit <b>Demo</b>
-        </span>
-      </header>
+      {state?.view === 'admin' ? (
+        <header className="staffBar">
+          <span>
+            ShareKit <b>Admin</b>
+          </span>
+          <div className="demoIdentity">
+            <b className="avatar admin" aria-hidden="true">
+              JR
+            </b>
+            <div>
+              <strong>{state.name}</strong>
+              <small>Admin</small>
+            </div>
+            <button onClick={switchAccount} disabled={busy}>
+              <UsersRound size={16} />
+              Switch account
+            </button>
+          </div>
+        </header>
+      ) : (
+        <header>
+          <Link className="demoHome" href="/">
+            <ArrowLeft size={18} /> Equipment
+          </Link>
+          <span>
+            ShareKit <b>Demo</b>
+          </span>
+        </header>
+      )}
       <div
         className={
           people
             ? 'rosterWorkspace directoryWorkspace'
             : importing
               ? 'rosterWorkspace'
-              : 'demoWorkspace'
+              : state?.view === 'admin'
+                ? 'staffWorkspace'
+                : 'demoWorkspace'
         }
       >
-        {!people && !importing && (
-          <Camera reserved={!!(state && state.view !== 'choose' && state.hour)} />
+        {state && state.view !== 'admin' && (
+          <Poster requested={intent} reserved={!!(state.view === 'member' && state.hour)} />
         )}
         <div className="demoBody" ref={heading} tabIndex={-1}>
           <fieldset disabled={busy} aria-busy={busy}>
-            {state && state.view !== 'choose' && (
+            {state?.view === 'member' && (
               <div className="demoIdentity">
-                <b className={'avatar ' + state.view}>{state.view === 'member' ? 'AB' : 'JR'}</b>
+                <b className="avatar member">AB</b>
                 <div>
                   <strong>{state.name}</strong>
-                  <small>{state.view === 'member' ? 'Member' : 'Admin'}</small>
+                  <small>Member</small>
                 </div>
-                <button onClick={() => act('leave')}>
+                <button onClick={switchAccount}>
                   <UsersRound size={16} /> Switch account
                 </button>
               </div>
@@ -374,24 +398,20 @@ export default function Workshop() {
             {state && (
               <div className="demoView" key={state.view}>
                 {state.view === 'choose' ? (
-                  <Accounts act={act} />
+                  <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
-                  <Member state={state} act={act} cancel={() => ask('cancel')} />
+                  <Member
+                    state={state}
+                    act={act}
+                    plan={() => plan(true)}
+                    cancel={() => ask('cancel')}
+                  />
                 ) : people ? (
                   <Directory
                     people={people}
                     back={() => navigate(false)}
                     openImport={() => navigate(true)}
-                    pickup={
-                      state.hour === null
-                        ? null
-                        : tag +
-                          ' · ' +
-                          pickup(state.date) +
-                          ' · ' +
-                          span(state.hour) +
-                          ' Eastern time'
-                    }
+                    bookings={state.bookings}
                   />
                 ) : importing ? (
                   <MemberImport
@@ -401,8 +421,17 @@ export default function Workshop() {
                     run={(action, data) => void refresh(action, undefined, state.revision, data)}
                   />
                 ) : (
-                  <Admin
-                    state={state}
+                  <AdminDesk
+                    bookings={state.bookings}
+                    plan={() => {
+                      plan(true)
+                      window.scrollTo({ top: 0 })
+                    }}
+                    manage={(unit) => {
+                      manageUnit(unit)
+                      plan(true)
+                      window.scrollTo({ top: 0 })
+                    }}
                     open={() => navigate(true)}
                     directory={() => act('directory')}
                   />

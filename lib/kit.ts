@@ -1,4 +1,4 @@
-import { free, gear, slotOptions, type Code, type Day, type Slot } from './catalogue'
+import { free, gear, slotOptions, statusOn, type Code, type Day, type Slot } from './catalogue'
 
 // Curated Northfield combinations. Each kit uses at most two companions.
 export const companions: Partial<Record<Code, Code[]>> = {
@@ -44,6 +44,9 @@ export function timeChoices(units: string[], day: Day, slot: Slot) {
     .filter((start) => start + duration <= 18)
     .map((start) => {
       const candidate = { day: slot.day, start, end: start + duration }
-      return { start, count: units.filter((tag) => free(tag, candidate)).length }
+      return {
+        start,
+        count: units.filter((tag) => statusOn(tag, candidate, day) === 'Available').length,
+      }
     })
 }

@@ -128,7 +128,14 @@ test('directory responses are private, read-only, scoped and unavailable after s
   const list = await response.json()
   expect(list.revision).toBe(admin.revision)
   expect(list.people).toHaveLength(2)
-  expect(Object.keys(list.people[0]).sort()).toEqual(['booked', 'email', 'name', 'role', 'status'])
+  expect(Object.keys(list.people[0]).sort()).toEqual([
+    'booked',
+    'email',
+    'id',
+    'name',
+    'role',
+    'status',
+  ])
   expect((await read()).people).toBeUndefined()
   const choose = await (await call(admin.revision, 'leave')).json()
   const member = await (await call(choose.revision, 'member')).json()

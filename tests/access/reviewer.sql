@@ -42,7 +42,9 @@ begin
   assert not (first_view ? 'notice');
   assert not (first_view ? 'people');
   assert review.step(a,stale,'directory',null)->>'error'='stale';
-  assert review.step(a,(first_view->>'revision')::uuid,'directory',null)->'people' =
+  assert (select jsonb_agg(person-'id' order by ordinal)
+    from jsonb_array_elements(review.step(a,(first_view->>'revision')::uuid,'directory',null)->'people')
+      with ordinality as entries(person,ordinal)) =
     '[{"name":"Ada Baker","email":"ada.baker@example.org","role":"member","status":"active","booked":true},
       {"name":"Jordan Reyes","email":"jordan.reyes@example.org","role":"admin","status":"active","booked":false}]'::jsonb;
   assert not (review.step(a,null,'read',null) ? 'people');

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, ChevronDown, FileSpreadsheet, Search, X } from 'lucide-react'
 import type { DemoPerson } from '../../lib/demo'
+import { when, type Entry } from '../../lib/schedule'
 
 const statusLabels = { active: 'Active', pending: 'Pending', disabled: 'Disabled' } as const
 const roles = { member: 'Member', admin: 'Admin', staff: 'Staff' }
@@ -14,12 +15,12 @@ type Filter = 'all' | DemoPerson['status']
 
 export function Directory({
   people,
-  pickup,
+  bookings,
   back,
   openImport,
 }: {
   people: DemoPerson[]
-  pickup: string | null
+  bookings: Entry[]
   back: () => void
   openImport: () => void
 }) {
@@ -149,14 +150,16 @@ export function Directory({
                   <div>
                     <dt>Booking</dt>
                     <dd>
-                      {person.booked && pickup ? (
-                        <strong>
-                          <CalendarDays size={16} />
-                          {pickup}
-                        </strong>
-                      ) : (
-                        'No current booking'
-                      )}
+                      {person.booked
+                        ? bookings
+                            .filter((b) => b.state === 'reserved' && b.member === person.id)
+                            .map((b) => (
+                              <strong key={b.id}>
+                                <CalendarDays size={16} />
+                                {b.tag} · {when(b)} Eastern time
+                              </strong>
+                            ))
+                        : 'No current booking'}
                     </dd>
                   </div>
                 </dl>

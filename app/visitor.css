@@ -629,3 +629,89 @@ footer button + button {
     animation: settle 140ms var(--ease-out);
   }
 }
+@media (max-height: 900px) {
+  .detailPanel:has(.unitPicker) .showpiece {
+    height: clamp(100px, 16dvh, 144px);
+  }
+}
+.panel .stock.unitPicker {
+  padding-top: 0;
+  margin-bottom: 14px;
+}
+.unitPicker header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.unitPicker header span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.unitGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(max(92px, 30%), 100%), 1fr));
+  gap: 6px;
+}
+.unitGrid button {
+  -webkit-tap-highlight-color: transparent;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 52px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 7px 2px;
+  gap: 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.unitGrid button[aria-pressed='true'] {
+  background: #fff5ec;
+  border-color: #c3440f;
+  box-shadow: inset 0 0 0 1px #c3440f;
+}
+.unitGrid strong {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.unitGrid svg {
+  color: #ab3506;
+  stroke-width: 3;
+}
+.unitGrid span {
+  font-size: 12px;
+  color: #8b4800;
+  overflow-wrap: anywhere;
+}
+.unitGrid .freeUnit {
+  color: #1a6948;
+}
+@media (hover: hover) {
+  .unitGrid button:hover {
+    border-color: #c3440f;
+  }
+}
+.bookingAction {
+  margin: 16px 0;
+}
+.bookingAction a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+  min-height: 50px;
+}
+.bookingAction a svg:last-child {
+  color: #ff8653;
+}
+.bookingAction p {
+  text-align: center;
+  color: #625f59;
+  font-size: 13px;
+  margin: 8px 0;
+}

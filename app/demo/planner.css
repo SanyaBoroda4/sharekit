@@ -1,0 +1,520 @@
+.openPlan,
+.planPrimary {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 20px;
+  border-radius: 32px;
+  color: white;
+  background: var(--ink);
+  font-weight: 700;
+}
+.openPlan {
+  margin-bottom: 16px;
+}
+.openPlan svg:last-child,
+.planPrimary svg:last-child {
+  margin-left: auto;
+}
+.openPlan svg:first-child,
+.planPrimary svg:first-child {
+  color: #ff9868;
+}
+.openPlan:hover,
+.planPrimary:enabled:hover {
+  background: #353532;
+}
+.quickTitle {
+  font-size: 21px;
+  margin: 18px 0 12px;
+}
+.deskReservation + .deskReservation {
+  margin-top: 9px;
+}
+.planner {
+  width: min(994px, 91%);
+  margin: 0 auto;
+  padding-bottom: 56px;
+  --mint: #d9f2e5;
+  --pine: #165d41;
+  --rust: #983702;
+  --peach: #fff2e5;
+}
+.planner fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.planTop,
+.planHeading,
+.planLine,
+.planLegend,
+.planPlace,
+.planHours,
+.planner h2,
+.looking,
+.planResult,
+.planEntries article,
+.eventInfo span,
+.deskCheck,
+.tryPeer,
+.eventActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.planTop,
+.planHeading,
+.planLine {
+  justify-content: space-between;
+}
+.planTop {
+  height: 76px;
+  border-bottom: 1px solid var(--edge);
+}
+.planTop button,
+.deskLink,
+.tryPeer {
+  font-size: 14px;
+  min-height: 44px;
+}
+.planTop button:hover,
+.deskLink:hover,
+.tryPeer:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.planTop b {
+  font: 800 21px var(--display);
+  letter-spacing: -0.055em;
+}
+.planTop span {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 5px;
+  font: 700 12px 'DM Sans Variable';
+  letter-spacing: 0;
+  background: var(--peach);
+  color: var(--rust);
+  border-radius: 44px;
+  padding: 5px 10px;
+}
+.planHeading {
+  margin: 33px 0 28px;
+}
+.planPlace {
+  font-size: 14px;
+  font-weight: 650;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.planPlace svg,
+.planHeading h1 span {
+  color: var(--accent);
+}
+.planner h1 {
+  font-size: clamp(36px, 5vw, 58px);
+  line-height: 1.05;
+}
+.planWho {
+  text-align: right;
+  align-self: end;
+}
+.planWho span {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+.planGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  gap: clamp(25px, 5vw, 58px);
+}
+.planPhoto {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(220px, 27vw, 304px);
+  border-radius: 25px;
+  background: radial-gradient(ellipse at center, #fffaf4, #feedd9 75%, #f9e0c3);
+}
+.planPhoto > span:first-child {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1;
+  background: #fffc;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font:
+    700 13px ui-monospace,
+    monospace;
+  letter-spacing: 0.02em;
+}
+.planPhoto img.product {
+  height: clamp(205px, 25vw, 280px);
+  width: 92%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.planSelectors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 121px;
+  gap: 10px;
+  margin-top: 16px;
+}
+.planner label {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  min-width: 0;
+}
+.planner select,
+.planner input[type='date'] {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 47px;
+  font-weight: 600;
+  font-size: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 0 10px;
+  text-overflow: ellipsis;
+  background: white;
+  cursor: pointer;
+  color: var(--ink);
+}
+.planner select:focus-visible,
+.planner input:focus-visible,
+.planner button:focus-visible {
+  outline: 2px solid #b43c08;
+  outline-offset: 2px;
+}
+.planner select:disabled {
+  color: var(--soft);
+  background: var(--faint);
+  opacity: 1;
+  cursor: default;
+}
+.planner p,
+.planLegend,
+.planLine > span,
+.eventInfo span,
+.deskCheck label {
+  font-size: 14px;
+  color: var(--soft);
+}
+.planItem p {
+  margin-top: 10px;
+}
+.planItem .planRule {
+  color: var(--rust);
+}
+.planner h2 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.planWhen > .planLine {
+  margin-bottom: 16px;
+}
+.planner .planLast {
+  font-size: 13px;
+  margin: 6px 0 13px;
+}
+.planHours label {
+  flex: 1;
+}
+.planHours svg {
+  margin-top: 22px;
+}
+.planTimeline {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  margin: 20px 0 4px;
+  gap: 4px;
+}
+.planTimeline button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 5px 0;
+  color: var(--soft);
+  font-size: 12px;
+  min-height: 46px;
+}
+.planTimeline button:disabled {
+  opacity: 1;
+}
+.planTimeline span {
+  display: block;
+  height: 14px;
+  border-radius: 5px;
+  width: 100%;
+  background: #87c7a4;
+}
+.planTimeline [data-cell='Booked'] span,
+.planLegend span:nth-child(2):before {
+  background: repeating-linear-gradient(-55deg, #e9e9e4 0 3px, #c1c1b9 3px 6px);
+}
+.planTimeline [data-cell='Closed'] span {
+  background: var(--edge);
+}
+.planTimeline [data-cell='Maintenance'] span,
+.planTimeline [data-cell='Hold'] span,
+.planLegend span:nth-child(3):before {
+  background: #f3b164;
+}
+.planTimeline [aria-pressed='true'] span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.planTimeline [aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.planTimeline button:enabled:hover span {
+  outline: 2px solid var(--accent);
+}
+.planLegend {
+  gap: 18px;
+  font-size: 12px;
+}
+.planLegend span:before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #87c7a4;
+  margin-right: 5px;
+}
+.planSummary {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  padding: 14px 17px;
+  background: #edf8f1;
+  color: var(--pine);
+  border-radius: 16px;
+  margin: 18px 0 12px;
+}
+.planSummary span {
+  font-size: 14px;
+}
+.planSummary.warn {
+  background: var(--peach);
+  color: var(--rust);
+}
+.planner .looking {
+  margin: 9px 0 14px;
+  color: #8b340b;
+}
+.planPrimary:disabled {
+  background: #e9e9e4;
+  color: #595954;
+  opacity: 1;
+}
+.planPrimary:disabled svg {
+  color: inherit;
+}
+.deskLink,
+.tryPeer {
+  color: var(--rust);
+  font-weight: 650;
+  text-align: left;
+}
+.hold {
+  display: flex;
+  margin: auto;
+}
+.planResult {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  color: var(--pine);
+  background: var(--mint);
+  font-weight: 650;
+  flex-wrap: wrap;
+}
+.planResult.error {
+  background: #fff1ea;
+  color: #962800;
+}
+.planResult button {
+  text-decoration: underline;
+}
+.planEntries,
+.clearance {
+  border-top: 1px solid var(--edge);
+  padding-top: 25px;
+  margin-top: 30px;
+}
+.planEntries > .planLine {
+  margin-bottom: 15px;
+}
+.planEntries article {
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.eventPhoto {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  background: var(--faint);
+  border-radius: 14px;
+}
+.eventPhoto img {
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.eventInfo {
+  flex: 1;
+  min-width: min(220px, 100%);
+  overflow-wrap: anywhere;
+}
+.eventInfo span {
+  gap: 6px;
+  margin-top: 4px;
+}
+.eventInfo strong {
+  display: block;
+  font-size: 14px;
+  color: var(--rust);
+  margin-top: 5px;
+}
+.planSecondary {
+  padding: 9px 15px;
+  border: 1px solid var(--edge);
+  min-height: 44px;
+  border-radius: 25px;
+  font-size: 14px;
+}
+.planSecondary:hover {
+  background: var(--faint);
+}
+.clearance {
+  display: grid;
+  gap: 12px;
+}
+.clearance h2 {
+  font-size: 20px;
+}
+.deskCheck {
+  flex-wrap: wrap;
+}
+.deskCheck label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.deskCheck input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--rust);
+}
+.tryPeer {
+  width: fit-content;
+  margin-top: 14px;
+}
+.planner .planFine {
+  margin-top: 18px;
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  .planner {
+    width: min(520px, 91%);
+  }
+  .planGrid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .planTop {
+    height: 62px;
+  }
+  .planTop b {
+    font-size: 18px;
+  }
+  .planHeading {
+    align-items: flex-start;
+    flex-direction: column;
+    margin: 20px 0 15px;
+  }
+  .planWho {
+    align-self: start;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .planWho span {
+    font-size: 13px;
+  }
+  .planPhoto {
+    height: 154px;
+    border-radius: 20px;
+  }
+  .planPhoto img.product {
+    height: 146px;
+  }
+  .planPhoto > span:first-child {
+    top: 10px;
+    left: 10px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .planSelectors {
+    grid-template-columns: minmax(0, 1fr) 115px;
+    margin-top: 11px;
+    gap: 6px;
+  }
+  .planner select {
+    padding: 0 6px;
+  }
+  .planner h2 {
+    font-size: 21px;
+  }
+  .planWhen > .planLine {
+    margin-bottom: 10px;
+  }
+  .planLegend {
+    gap: 12px;
+  }
+  .planTimeline {
+    margin-top: 15px;
+  }
+  .planSummary {
+    margin-top: 12px;
+  }
+  .planEntries article {
+    gap: 10px;
+  }
+  .eventPhoto {
+    height: 54px;
+    width: 54px;
+  }
+  .eventInfo span {
+    font-size: 13px;
+  }
+  .planEntries,
+  .clearance {
+    margin-top: 20px;
+    padding-top: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .planResult,
+  .planPhoto img.product {
+    animation: revealDemo 0.2s var(--ease-out) both;
+  }
+}

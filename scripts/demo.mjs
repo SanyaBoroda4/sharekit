@@ -40,10 +40,30 @@ try {
     'tests/booking/limits.sql',
     'supabase/migrations/20261229000400_equipment_clearance.sql',
     'tests/booking/clearance.sql',
+    'supabase/migrations/20261229000500_booking_service.sql',
+    'supabase/migrations/20261229000510_unreturned.sql',
+    'tests/booking/service.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {
     await db.query(await readFile(file, 'utf8'))
+    if (file === 'supabase/demo/workshop.sql') {
+      const items = JSON.parse(await readFile('lib/gear.json', 'utf8'))
+      const units = Object.entries(items).flatMap(([code, item]) =>
+        item.codes
+          .filter((tag) => !item.retiredCodes?.includes(tag))
+          .map((tag) => ({
+            tag,
+            daily: item.daily,
+            training: !!item.training,
+            van: code === 'VAN',
+          })),
+      )
+      await db.query(
+        'insert into review.inventory select * from jsonb_populate_recordset(null::review.inventory,$1)',
+        [JSON.stringify(units)],
+      )
+    }
   }
   if (test) {
     const { checkRosterRace } = await import('../tests/access/roster-race.mjs')

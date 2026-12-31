@@ -1,4 +1,5 @@
 import { samples, type RosterResult, type RosterSample } from './roster'
+import type { Entry } from './schedule'
 
 export type DemoAction =
   | 'member'
@@ -11,6 +12,7 @@ export type DemoAction =
   | 'import'
   | 'directory'
 export type DemoPerson = {
+  id: string
   name: string
   email: string | null
   role: 'member' | 'staff' | 'admin'
@@ -20,7 +22,7 @@ export type DemoPerson = {
 export type RosterCommand = { sample: RosterSample; token?: string }
 export type DemoState = { revision: string } & (
   | { view: 'choose' }
-  | ({ name: string; date: string; hour: number | null } & (
+  | ({ name: string; date: string; hour: number | null; bookings: Entry[] } & (
       | { view: 'member'; notice: 'reserved' | 'cancelled' | null }
       | {
           view: 'admin'
