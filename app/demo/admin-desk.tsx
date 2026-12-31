@@ -20,14 +20,13 @@ export type DeskSelection = { tag: string; visit?: Entry }
 
 type Props = {
   bookings: Entry[]
-  requests?: number
   plan: () => void
   directory: () => void
   open: () => void
   manage: (selection: DeskSelection) => void
 }
 
-export function AdminDesk({ bookings, requests, plan, directory, open, manage }: Props) {
+export function AdminDesk({ bookings, plan, directory, open, manage }: Props) {
   const [query, search] = useState('')
   const [limit, show] = useState(12)
   const units = findGear(query).flatMap((item: Code) =>
@@ -73,11 +72,6 @@ export function AdminDesk({ bookings, requests, plan, directory, open, manage }:
           <FileSpreadsheet /> Import members <ArrowUpRight />
         </button>
       </nav>
-      {!!requests && (
-        <button className="demoText" onClick={plan}>
-          Training requests ({requests}) <ArrowRight size={16} />
-        </button>
-      )}
       <div className="deskSearch staffSearch">
         <Search size={19} />
         <input
