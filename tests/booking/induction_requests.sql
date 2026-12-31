@@ -1,0 +1,36 @@
+begin;
+do $$
+declare w uuid; a uuid; b uuid; x uuid; d text; p jsonb; q jsonb; r jsonb; v jsonb;
+begin
+  insert into sharekit.spaces default values returning id into w;
+  insert into sharekit.members(space_id,display_name,membership) values(w,'Ada','active') returning id into a;
+  insert into sharekit.members(space_id,display_name,membership) values(w,'Sam','active') returning id into x;
+  insert into sharekit.members(space_id,display_name,membership,role) values(w,'Desk','active','staff') returning id into b;
+  insert into booking.units(space_id,tag,training) values(w,'LSR-001',true),(w,'LAS-002',true);
+  d:=booking.calendar(w,now())->'days'->1->>'date';
+  p:=jsonb_build_object('op','induct','key',gen_random_uuid(),'tag','LSR-001','revision',1,'date',d,'start',10,'end',17);
+  r:=booking.write(w,a,p);
+  assert r ? 'id',r;
+  assert booking.write(w,a,p)=r;
+  assert booking.write(w,a,p||jsonb_build_object('key',gen_random_uuid()))->>'error'='pending';
+  assert booking.write(w,x,p||jsonb_build_object('member',a)) ? 'error';
+  v:=jsonb_build_object('op','view','client',gen_random_uuid(),'tag','LAS-002');
+  assert booking.service(w,x,v)->'requests'='[]';
+  assert booking.service(w,b,v)->'requests'->0->>'name'='Ada';
+  assert booking.used(w,a,now())=0;
+  assert not exists(select from booking.slots where space_id=w);
+  q:=jsonb_build_object('op','decline','tag','LSR-001','key',gen_random_uuid(),'member',a,'id',r->>'id','reason','contact');
+  assert booking.write(w,x,q)->>'error'='denied';
+  assert booking.write(w,b,q) ? 'ok';
+  assert booking.service(w,a,v)->'requests'->0->>'reason'='contact';
+  r:=booking.write(w,a,p||jsonb_build_object('key',gen_random_uuid()));
+  assert r ? 'id';
+  assert booking.write(w,b,q||jsonb_build_object('key',gen_random_uuid()))->>'error'='stale';
+  assert booking.write(w,b,jsonb_build_object('op','train','tag','LSR-001','key',gen_random_uuid(),'member',a,'revision',1)) ? 'ok';
+  assert booking.service(w,a,v)->'requests'->0->>'status'='ready';
+  assert booking.service(w,b,v)->'requests'='[]';
+  assert booking.used(w,a,now())=0;
+  assert booking.write(w,b,jsonb_build_object('op','untrain','tag','LSR-001','key',gen_random_uuid(),'member',a)) ? 'ok';
+  assert booking.write(w,a,p||jsonb_build_object('key',gen_random_uuid())) ? 'error';
+end $$;
+rollback;

@@ -1,3 +1,4 @@
+import { AskDesk, Requests } from './training-requests'
 import { TrainingPolicy, states } from './training-policy'
 import './induction.css'
 import { useState } from 'react'
@@ -401,6 +402,7 @@ export function Planner({
             </section>
           )}
           <fieldset hidden={viewingList} disabled={viewingList || busy || !!retry}>
+            {!editing && <Requests schedule={schedule} submit={submit} />}
             <div className={editing ? 'planGrid moving' : 'planGrid'}>
               <div className="planItem">
                 <div className="planPhoto">
@@ -650,6 +652,14 @@ export function Planner({
                     <UsersRound size={17} />
                     Another member is considering this time. It’s still available.
                   </p>
+                )}
+                {!desk && synced && warning === 'training' && !editing && (
+                  <AskDesk
+                    schedule={schedule}
+                    visit={visit}
+                    submit={submit}
+                    disabled={!ready || !valid}
+                  />
                 )}
                 {editing ? (
                   <>

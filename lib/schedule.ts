@@ -22,7 +22,18 @@ export type Profile = {
   trained: boolean
   through: string | null
 }
+export type TrainingRequest = Visit & {
+  tag: string
+  id: string
+  name?: string
+  member?: string
+  model?: string
+  revision: number
+  reason?: 'contact' | 'capacity' | 'prerequisite'
+  status: 'waiting' | 'offered' | 'scheduled' | 'ready' | 'declined' | 'changed'
+}
 export type Schedule = {
+  requests?: TrainingRequest[]
   model?: string
   months?: number
   revision?: number
@@ -89,7 +100,8 @@ export const message: Record<string, string> = {
   limit: 'You have three active bookings. Move or cancel an existing one first.',
   hold: 'Safety hold. Contact the desk before using this item.',
   inactive: 'Membership is no longer active.',
-  training: 'Training is required for this unit. Ask the desk.',
+  training: 'Training is required. No booking made.',
+  pending: 'The desk already has your training request.',
   licence: 'Staff must verify a driving licence valid through the return date.',
   identity: 'Check the original licence against the named driver.',
   key_reused: 'This request changed. Check your reservations before starting again.',

@@ -14,3 +14,5 @@
 \ir changes.sql
 \ir ../../supabase/migrations/20261229000700_induction.sql
 \ir induction.sql
+\ir ../../supabase/migrations/20261229000800_training_requests.sql
+\ir induction_requests.sql
