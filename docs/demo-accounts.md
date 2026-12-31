@@ -37,7 +37,7 @@ The initial run failed because neither the entry link nor the two accounts exist
 ## From search to a changed booking
 
 1. Search for **CAM-003** from the homepage. Choose its tag and a future open date from 11 am to 2 pm. Select **Book CAM-003**, then **Member**. The same camera, date and hours should appear. Nothing is reserved until **Confirm booking** succeeds.
-2. Under **My bookings**, choose **Move booking** and select another available time. Check that **Booking moved** appears automatically. Open **Browse equipment** and tap **My bookings** in the homepage header. Reload to check the new time.
+2. Under **My bookings**, choose **Move booking** and select another available time. Check that the old time stays on the reservation. Press **Confirm move** and look for **Booking moved**. Open **Browse equipment** and tap **My bookings** in the homepage header. Reload to check the new time.
 3. Use **My equipment → Switch account → Admin → Schedule & training**. On phones the homepage account link is inside Menu. Check the visit under Ada Baker. A second browser should have no such visit.
 4. Go back through **Pickup desk → Switch account → Member → Book equipment**. Cancel the visit and confirm. Both the camera and one place in the member allowance should be available again.
 

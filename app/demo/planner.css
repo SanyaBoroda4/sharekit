@@ -124,6 +124,24 @@
   font-size: clamp(36px, 5vw, 58px);
   line-height: 1.05;
 }
+.memberSwitch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 20px;
+}
+.planHeading:has(.memberSwitch) .planWho {
+  margin-left: auto;
+}
+.planResult .moveDone {
+  min-width: 84px;
+  border-radius: 24px;
+  background: var(--pine);
+  color: white;
+  text-decoration: none;
+  padding: 0 14px;
+  order: 1;
+}
 .planWho {
   text-align: right;
   align-self: end;
@@ -424,7 +442,7 @@
 .bookMore {
   margin-top: 20px;
 }
-.planner .autoHint {
+.planner .moveHint {
   margin: -4px 0 14px;
   color: var(--pine);
 }
@@ -518,6 +536,28 @@
     align-items: flex-start;
     flex-direction: column;
     margin: 20px 0 15px;
+  }
+  .planHeading:has(.memberSwitch) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+  .planHeading:has(.memberSwitch) > div:first-child {
+    grid-column: 1/-1;
+  }
+  .planHeading:has(.memberSwitch) .planWho {
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 1px 8px;
+    align-self: center;
+  }
+  .memberSwitch {
+    margin-left: 0;
+    font-size: 13px;
+  }
+  .planResult:has(.moveDone) span {
+    flex: 1 1 80%;
   }
   .planWho {
     align-self: start;

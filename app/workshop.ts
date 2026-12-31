@@ -39,12 +39,15 @@ export function useAvailability(enabled: boolean) {
         if (!stopped && !controller.signal.aborted) timer = setTimeout(load, 15000)
       }
     }
+    const changes = 'BroadcastChannel' in window ? new BroadcastChannel('sharekit.reviewer') : null
+    if (changes) changes.onmessage = load
     void load()
     document.addEventListener('visibilitychange', load)
     window.addEventListener('online', load)
     window.addEventListener('pageshow', load)
     return () => {
       stopped = true
+      changes?.close()
       clearTimeout(timer)
       request?.abort()
       document.removeEventListener('visibilitychange', load)
