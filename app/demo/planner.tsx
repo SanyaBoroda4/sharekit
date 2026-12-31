@@ -3,6 +3,7 @@ import { TrainingPolicy, states } from './training-policy'
 import './induction.css'
 import { useState } from 'react'
 import Link from 'next/link'
+import type { DeskSelection } from './admin-desk'
 import type { Selection } from '../../lib/booking-link'
 import {
   ArrowLeft,
@@ -40,6 +41,9 @@ type Config = {
   bookings: boolean
   showList: (next: boolean) => void
   requested?: Selection
+  managedUnit?: DeskSelection
+  switchAccount?: () => void
+  switchMember?: () => void
   back: () => void
   onChange: () => void
 }
@@ -168,6 +172,9 @@ function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
 }
 
 export function Planner({
+  managedUnit,
+  switchAccount,
+  switchMember,
   revision,
   peer,
   bookings,
@@ -177,11 +184,12 @@ export function Planner({
   onChange,
   back,
 }: Config) {
-  const [tag, setTag] = useState(requested?.tag ?? 'CAM-001')
+  const initialVisit = managedUnit?.visit ?? requested
+  const [tag, setTag] = useState(managedUnit?.tag ?? requested?.tag ?? 'CAM-001')
   const [choice, select] = useState<Visit>({
-    date: requested?.date ?? initialDate,
-    start: requested?.start ?? 10,
-    end: requested?.end ?? 12,
+    date: initialVisit?.date ?? initialDate,
+    start: initialVisit?.start ?? 10,
+    end: initialVisit?.end ?? 12,
   })
   const [editing, edit] = useState<Entry | null>(null)
   const [previous, remember] = useState<Visit | null>(null)
@@ -193,6 +201,16 @@ export function Planner({
   const { schedule, ready, busy, offline, expired, result, submit, clear, refresh, retry } =
     useSchedule(revision, peer, tag, viewingList ? null : visit, onChange)
   const desk = schedule?.desk
+  // A desk shortcut identifies a visit. Only the current schedule can authorize its actions.
+  const pickup =
+    desk && managedUnit?.visit && tag === managedUnit.tag
+      ? schedule.entries.find(
+          (entry) =>
+            entry.id === managedUnit.visit?.id &&
+            entry.version === managedUnit.visit?.version &&
+            entry.state === 'reserved',
+        )
+      : undefined
   const days = schedule?.calendar.days ?? []
   const first = days.find((d) => d.date === visit.date)?.first ?? 19
   const valid = visit.start >= first && visit.end <= 18 && visit.start < visit.end
@@ -245,24 +263,21 @@ export function Planner({
     window.scrollTo({ top: 0 })
   }
 
-  // Only a deliberate change in the move editor can write a new interval.
-  // Polls, opening the editor and browsing a new booking never trigger a move.
+  // A change is a local draft until the member confirms the complete interval.
   function choose(next: Visit) {
     if (editLocked || busy || retry) return
     clear()
     select(next)
-    if (!editing) return
-    const time = item.daily ? { date: next.date, start: 9, end: 18 } : next
-    if (time.date === editing.date && time.start === editing.start && time.end === editing.end)
-      return
-    if (conflict(time, blocks) || schedule?.held) return
+  }
+  function confirmMove() {
+    if (!editing || !canSave || editLocked || retry) return
     void submit(
-      { op: 'move', tag, id: editing.id, version: editing.version, ...time },
-      'Booking moved · ' + tag + ' · ' + when(time) + ' Eastern time',
+      { op: 'move', tag, id: editing.id, version: editing.version, ...visit },
+      'Booking moved · ' + tag + ' · ' + when(visit) + ' Eastern time',
       ({ version }) => {
         if (version === undefined) return viewBookings()
         remember({ date: editing.date, start: editing.start, end: editing.end })
-        edit({ ...editing, ...time, version })
+        edit({ ...editing, ...visit, version })
       },
     )
   }
@@ -309,7 +324,7 @@ export function Planner({
         : 'Book equipment'
   return (
     <main className="planner">
-      <header className="planTop">
+      <header className={switchAccount ? 'planTop staffPlan' : 'planTop'}>
         <button
           onClick={() => {
             if (!showMemberList) return peer ? bookEquipment() : back()
@@ -319,18 +334,24 @@ export function Planner({
           disabled={busy || (!!retry && (!!editing || peer))}
         >
           <ArrowLeft size={18} />
-          {desk ? 'Pickup desk' : showMemberList ? 'My bookings' : 'My equipment'}
+          {switchAccount ? 'Pickup desk' : showMemberList ? 'My bookings' : 'My equipment'}
         </button>
-        <Link
-          href="/"
-          className="deskLink"
-          aria-disabled={busy}
-          onClick={(event) => {
-            if (busy) event.preventDefault()
-          }}
-        >
-          {peer ? 'Exit second member' : 'Browse equipment'} <ArrowUpRight size={15} />
-        </Link>
+        {switchAccount ? (
+          <button className="staffSwitch" onClick={switchAccount} disabled={busy}>
+            <UsersRound size={16} /> Switch account
+          </button>
+        ) : (
+          <Link
+            href="/"
+            className="deskLink"
+            aria-disabled={busy}
+            onClick={(event) => {
+              if (busy) event.preventDefault()
+            }}
+          >
+            {peer ? 'Exit second member' : 'Browse equipment'} <ArrowUpRight size={15} />
+          </Link>
+        )}
       </header>
       {expired ? (
         <p role="alert">This session has changed. Go back to sign in again.</p>
@@ -355,7 +376,31 @@ export function Planner({
               <b>{schedule.name}</b>
               <span>{desk ? 'Admin' : Math.max(0, 3 - schedule.used) + ' of 3 bookings left'}</span>
             </div>
+            {viewingList && switchMember && (
+              <button
+                className="deskLink memberSwitch"
+                onClick={switchMember}
+                disabled={busy || !!retry}
+              >
+                <UsersRound size={16} />
+                Switch account
+              </button>
+            )}
           </div>
+          {pickup && (
+            <section aria-label="Selected reservation" className="staffPickup">
+              <div>
+                <b>
+                  {pickup.name} · {pickup.tag}
+                </b>
+                <span>{when(pickup)} Eastern time</span>
+                {pickup.warning && <strong>{message[pickup.warning]}</strong>}
+              </div>
+              <fieldset disabled={!ready || !!retry}>
+                <DeskCheck key={pickup.id + '-' + pickup.version} entry={pickup} submit={submit} />
+              </fieldset>
+            </section>
+          )}
           <fieldset hidden={viewingList} disabled={viewingList || busy || !!retry}>
             {!editing && <Requests schedule={schedule} submit={submit} />}
             <div className={editing ? 'planGrid moving' : 'planGrid'}>
@@ -409,6 +454,11 @@ export function Planner({
                       '. Staff must approve your material.'}
                   </p>
                 )}
+                {desk && (
+                  <Link href="/" className="deskLink">
+                    Browse equipment <ArrowUpRight size={15} />
+                  </Link>
+                )}
                 {desk && synced && <Clearances key={tag} schedule={schedule} submit={submit} />}
               </div>
               <section className="planWhen">
@@ -428,7 +478,9 @@ export function Planner({
                   <h2>{desk ? 'Maintenance' : 'Choose a time'}</h2>
                   <span>Eastern time</span>
                 </div>
-                {editing && <p className="autoHint">Available times save automatically.</p>}
+                {editing && !moved && !outdated && (
+                  <p className="moveHint">Your current booking stays in place until you confirm.</p>
+                )}
                 <label>
                   Workshop date
                   <select
@@ -582,7 +634,8 @@ export function Planner({
                   )}
                   {next && !own && !offline && !outdated && synced && (
                     <button className="deskLink" onClick={() => choose(next)}>
-                      {editing ? 'Move to' : 'Next opening'} · {when(next)} <ArrowRight size={16} />
+                      {editing ? 'Try this time' : 'Next opening'} · {when(next)}{' '}
+                      <ArrowRight size={16} />
                     </button>
                   )}
                   {blocked &&
@@ -609,7 +662,30 @@ export function Planner({
                   />
                 )}
                 {editing ? (
-                  busy && <p role="status">Saving new time…</p>
+                  <>
+                    {!moved && (
+                      <button
+                        className="planPrimary"
+                        disabled={!canSave || editLocked || !!retry}
+                        onClick={confirmMove}
+                      >
+                        <CalendarDays size={19} />
+                        {busy ? 'Saving new time…' : 'Confirm move'}
+                        <ArrowRight size={18} />
+                      </button>
+                    )}
+                    {!unchanged && !outdated && !busy && !retry && (
+                      <button
+                        className="deskLink hold"
+                        onClick={() => {
+                          clear()
+                          viewBookings()
+                        }}
+                      >
+                        Discard changes
+                      </button>
+                    )}
+                  </>
                 ) : (
                   <button className="planPrimary" disabled={!canSave} onClick={save}>
                     {desk ? <Wrench size={19} /> : <CalendarDays size={19} />}
@@ -648,9 +724,20 @@ export function Planner({
               >
                 {result.success && <Check size={18} />}
                 <span>{result.text}</span>
+                {moved && (
+                  <button
+                    className="moveDone"
+                    onClick={() => {
+                      clear()
+                      viewBookings()
+                    }}
+                  >
+                    Done
+                  </button>
+                )}
                 {moved && previous && (
                   <button disabled={!ready} onClick={() => choose(previous)}>
-                    Undo move
+                    Use previous time
                   </button>
                 )}
                 {retry && (
@@ -688,6 +775,15 @@ export function Planner({
                       {when(entry)} Eastern time
                     </span>
                     {entry.warning && <strong>{message[entry.warning]}</strong>}
+                    {!desk && entry.state === 'out' && (
+                      <div className="eventStarted">
+                        <b>Checked out</b>
+                        <p>
+                          You can’t move or cancel after pickup. Ask the workshop desk for help with
+                          your return.
+                        </p>
+                      </div>
+                    )}
                     {!desk && entry.state === 'reserved' && !entry.future && (
                       <div className="eventStarted">
                         <b>In progress</b>
@@ -754,7 +850,7 @@ export function Planner({
                       Release block
                     </button>
                   )}
-                  {desk && entry.state === 'reserved' && (
+                  {desk && entry.state === 'reserved' && entry.id !== pickup?.id && (
                     <DeskCheck entry={entry} submit={submit} />
                   )}
                 </article>

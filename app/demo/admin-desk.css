@@ -1,0 +1,352 @@
+.staffBar,
+.planTop.staffPlan {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: white;
+  border-bottom: 1px solid var(--edge);
+}
+.staffBar .demoIdentity {
+  margin: 0;
+}
+.staffBar .demoIdentity button,
+.planTop .staffSwitch {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 700;
+  background: var(--ink);
+  color: white;
+  border-radius: 28px;
+  margin-left: 12px;
+  padding: 0 16px;
+  min-height: 44px;
+}
+.staffBar .demoIdentity b.avatar {
+  padding: 0;
+  color: #21563e;
+  background: #dfefe5;
+  font-size: 15px;
+  width: 42px;
+  height: 42px;
+}
+.staffBar .demoIdentity strong {
+  font-size: 14px;
+}
+.staffTitle,
+.staffStats,
+.staffLocation,
+.staffStats span,
+.staffTools button,
+.staffGrid h2,
+.staffUnit,
+.staffVisitLink {
+  display: flex;
+  align-items: center;
+}
+.staffTitle {
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 6px 0 24px;
+}
+.staffTitle h1 {
+  margin: 10px 0 0;
+}
+.staffTitle h1 span,
+.staffLocation svg {
+  color: #ed520b;
+}
+.staffLocation {
+  font-weight: 700;
+  font-size: 14px;
+  gap: 5px;
+}
+.staffStats span {
+  gap: 9px;
+  font-weight: 600;
+  color: var(--soft);
+  font-size: 14px;
+}
+.staffStats b {
+  color: var(--ink);
+  font: 800 26px var(--display);
+  letter-spacing: -0.045em;
+}
+.staffStats span + span {
+  margin-left: 20px;
+  border-left: 1px solid var(--edge);
+  padding-left: 20px;
+}
+.staffTools {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 12px;
+}
+.staffTools button {
+  text-align: left;
+  font-weight: 700;
+  padding: 17px;
+  gap: 12px;
+  min-height: 62px;
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+}
+.staffTools button:first-child {
+  color: white;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.staffTools svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.staffTools svg:first-child {
+  color: #ba410b;
+}
+.staffTools button:first-child svg:first-child {
+  color: #ff9562;
+}
+.staffTools svg:last-child {
+  margin-left: auto;
+}
+.staffTools button:hover {
+  border-color: #c34912;
+}
+.staffSearch {
+  background: var(--faint);
+  border-color: transparent;
+  margin: 26px 0 22px;
+  height: 54px;
+  gap: 12px;
+}
+.staffSearch input {
+  background: transparent;
+  font-size: 16px;
+}
+.staffSearch button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.staffSearch input::-webkit-search-cancel-button {
+  display: none;
+}
+.staffGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 72px);
+}
+.staffGrid h2 {
+  font: 800 24px var(--display);
+  letter-spacing: -0.05em;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 13px;
+}
+.staffGrid h2 small {
+  font:
+    600 13px 'DM Sans Variable',
+    sans-serif;
+  color: var(--soft);
+  letter-spacing: 0;
+}
+.staffUnit {
+  width: 100%;
+  gap: 13px;
+  min-height: 74px;
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+  padding: 10px 0;
+}
+.staffUnit small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.staffUnit > svg {
+  margin-left: auto;
+  flex: none;
+}
+.staffUnit:hover,
+.staffVisitLink {
+  color: #9a370b;
+}
+.staffPhoto {
+  border-radius: 13px;
+  background: var(--faint);
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.staffPhoto img {
+  mix-blend-mode: multiply;
+  object-fit: contain;
+}
+.staffEmpty {
+  background: var(--faint);
+  padding: 24px;
+  border-radius: 19px;
+}
+.staffEmpty strong {
+  display: block;
+  margin: 15px 0 5px;
+}
+.staffEmpty p,
+.staffVisits article p {
+  font-size: 14px;
+}
+.staffVisits h3 {
+  font: 800 21px var(--display);
+  letter-spacing: -0.04em;
+  margin: 14px 0 4px;
+}
+.staffVisitLink {
+  min-height: 44px;
+  font-weight: 700;
+  gap: 6px;
+  font-size: 14px;
+  margin: 4px 0 -9px;
+}
+.staffVisitLink:hover {
+  text-decoration: underline;
+}
+.staffTools button:focus-visible,
+.staffUnit:focus-visible,
+.staffSwitch:focus-visible,
+.staffVisitLink:focus-visible {
+  outline: 2px solid #a13407;
+  outline-offset: 2px;
+}
+@media (max-width: 820px) {
+  .demoPage header.staffBar > span {
+    display: none;
+  }
+  .staffBar .demoIdentity {
+    width: 100%;
+  }
+  .staffBar .demoIdentity div {
+    margin-right: auto;
+  }
+  .staffBar .demoIdentity button,
+  .planTop .staffSwitch {
+    padding: 0 12px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .staffTitle {
+    margin-top: 0;
+    gap: 12px;
+    margin-bottom: 17px;
+  }
+  .staffStats span {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .staffStats b {
+    font-size: 20px;
+  }
+  .staffTools {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .staffTools button:first-child {
+    grid-column: 1/-1;
+  }
+  .staffTools button {
+    padding: 11px;
+    gap: 8px;
+    font-size: 14px;
+    min-height: 49px;
+    border-radius: 14px;
+  }
+  .staffTools button:not(:first-child) svg:last-child {
+    display: none;
+  }
+  .staffSearch {
+    margin: 18px 0;
+    height: 49px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .staffGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 23px;
+  }
+  .staffGrid h2 {
+    font-size: 21px;
+    margin-bottom: 9px;
+  }
+  .staffVisits {
+    grid-row: 1;
+  }
+  .staffVisits:has(.staffEmpty) {
+    grid-row: auto;
+  }
+  .staffVisits:has(.staffEmpty) .staffEmpty {
+    padding: 14px;
+  }
+  .staffVisits .deskReservation {
+    padding: 14px;
+  }
+  .staffVisits h3 {
+    font-size: 18px;
+    margin: 7px 0 3px;
+  }
+  .staffUnit {
+    font-size: 15px;
+  }
+}
+
+.staffPickup {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #eef7f0;
+}
+.staffPickup span,
+.staffPickup strong {
+  display: block;
+}
+.staffPickup span {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.staffPickup strong {
+  font-size: 14px;
+  color: var(--rust);
+  margin-top: 4px;
+}
+.staffPickup .planSecondary {
+  background: white;
+}
+.staffSearch input::placeholder {
+  color: #6a6a62;
+  opacity: 1;
+}
+@media (max-width: 360px) {
+  .staffBar .demoIdentity b.avatar {
+    display: none;
+  }
+  .staffBar .demoIdentity strong {
+    white-space: nowrap;
+  }
+  .staffTools button:not(:first-child) svg:first-child {
+    display: none;
+  }
+  .staffTools button:not(:first-child) {
+    justify-content: center;
+  }
+}
