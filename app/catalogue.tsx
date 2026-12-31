@@ -322,6 +322,27 @@ function UnitPicker({
 }
 
 export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; demo: boolean }) {
+  const availability = useAvailability(demo)
+  const admin = availability.snapshot?.role === 'admin'
+  useEffect(() => {
+    if (admin) window.location.replace('/demo')
+  }, [admin])
+  if (admin || (demo && !availability.snapshot && !availability.failed)) {
+    return (
+      <main className="wrap">
+        <p role="status">Opening Northfield Workshop…</p>
+      </main>
+    )
+  }
+  return <MemberCatalogue initialDays={initialDays} demo={demo} {...availability} />
+}
+
+function MemberCatalogue({
+  initialDays,
+  demo,
+  snapshot,
+  failed,
+}: { initialDays: Day[]; demo: boolean } & ReturnType<typeof useAvailability>) {
   const [searchText, setQuery] = useState<string | null>(null)
   const query = searchText ?? ''
   const [group, setGroup] = useState('')
@@ -329,15 +350,9 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   const { saved, save, toggle } = useSaved()
   const [savedOnly, showSaved] = useState(false)
   const { days: dates, slot, setSlot, expired } = useWorkshop(initialDays)
-  const { snapshot, failed } = useAvailability(demo)
   const days = demo ? dates.map((day) => ({ ...day, live: snapshot })) : dates
   const loading = demo && !snapshot
-  const account =
-    snapshot?.role === 'admin'
-      ? 'Pickup desk'
-      : snapshot?.role === 'member'
-        ? 'My equipment'
-        : 'Try demo'
+  const account = snapshot?.role === 'member' ? 'My equipment' : 'Try demo'
   const navStack = useNavigation()
   const { current, previous, close } = navStack
   const panel = current?.name
@@ -536,7 +551,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
       from: String(selected.daily ? 9 : slot.start),
       until: String(selected.daily ? 18 : slot.end),
     })
-  const action = snapshot?.role === 'admin' ? 'Manage' : free(target, slot, days) ? 'Book' : 'Check'
+  const action = free(target, slot, days) ? 'Book' : 'Check'
   const stockFirst = canChoose || shownUnits.length === 1
   const stockClass = canChoose ? 'stock unitPicker' : stockFirst ? 'stock singleUnit' : 'stock'
   const description = (
@@ -654,10 +669,12 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
               <Link href="/demo?bookings=1" className="bookingsLink" prefetch={false}>
                 <CalendarDays size={17} /> My bookings
               </Link>
-            ) : demo && (
-              <Link href="/demo" className="demoLink" prefetch={false}>
-                {account}
-              </Link>
+            ) : (
+              demo && (
+                <Link href="/demo" className="demoLink" prefetch={false}>
+                  {account}
+                </Link>
+              )
             )}
             <button
               ref={savedButton}
@@ -1157,9 +1174,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
                   <p>
                     {failed
                       ? 'Schedule unavailable. Check again before booking.'
-                      : snapshot?.role === 'admin'
-                        ? 'Open this unit in the workshop schedule.'
-                        : 'Review your time before confirming. No equipment is held yet.'}
+                      : 'Review your time before confirming. No equipment is held yet.'}
                   </p>
                 </div>
               )}
