@@ -323,11 +323,22 @@ function UnitPicker({
 
 export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; demo: boolean }) {
   const availability = useAvailability(demo)
-  const admin = availability.snapshot?.role === 'admin'
+  const admin = availability.role === 'admin'
   useEffect(() => {
     if (admin) window.location.replace('/demo')
   }, [admin])
-  if (admin || (demo && !availability.snapshot && !availability.failed)) {
+  if (demo && availability.failed && !availability.role) {
+    return (
+      <main className="wrap">
+        <h1>Northfield Workshop</h1>
+        <p role="alert">We couldn’t check your account. Check your connection and try again.</p>
+        <button className="demoLink" onClick={() => window.location.reload()}>
+          Try again
+        </button>
+      </main>
+    )
+  }
+  if (admin || (demo && !availability.role)) {
     return (
       <main className="wrap">
         <p role="status">Opening Northfield Workshop…</p>
@@ -341,6 +352,7 @@ function MemberCatalogue({
   initialDays,
   demo,
   snapshot,
+  role,
   failed,
 }: { initialDays: Day[]; demo: boolean } & ReturnType<typeof useAvailability>) {
   const [searchText, setQuery] = useState<string | null>(null)
@@ -352,7 +364,7 @@ function MemberCatalogue({
   const { days: dates, slot, setSlot, expired } = useWorkshop(initialDays)
   const days = demo ? dates.map((day) => ({ ...day, live: snapshot })) : dates
   const loading = demo && !snapshot
-  const account = snapshot?.role === 'member' ? 'My equipment' : 'Try demo'
+  const account = role === 'member' ? 'My equipment' : 'Try demo'
   const navStack = useNavigation()
   const { current, previous, close } = navStack
   const panel = current?.name
@@ -665,7 +677,7 @@ function MemberCatalogue({
           </a>
           <nav>{nav}</nav>
           <div className="actions">
-            {snapshot?.role === 'member' ? (
+            {role === 'member' ? (
               <Link href="/demo?bookings=1" className="bookingsLink" prefetch={false}>
                 <CalendarDays size={17} /> My bookings
               </Link>
