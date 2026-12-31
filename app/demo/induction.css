@@ -207,3 +207,22 @@
 .indPolicy p {
   overflow-wrap: anywhere;
 }
+
+.planner.trainingPage {
+  max-width: 760px;
+}
+.trainingPage .trainingEmpty {
+  color: var(--soft);
+  margin: 0 0 20px;
+}
+.trainingPage .indTop b {
+  font-size: 18px;
+}
+.trainingPage .indTop span {
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: var(--mint);
+}
+.trainingPage .indActions > .deskLink {
+  color: var(--rust);
+}

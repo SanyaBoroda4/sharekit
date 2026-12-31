@@ -23,7 +23,9 @@ export function Qualifications({
         <ShieldCheck size={19} /> My qualifications <small>{rows.length}</small>
       </summary>
       {!rows.length && (
-        <p>No training recorded yet. Choose a restricted tool below to request an induction.</p>
+        <p>
+          No training recorded yet. Open a restricted tool in the catalogue to request an induction.
+        </p>
       )}
       {rows.map((q) => (
         <div className="indCard" key={q.tag}>

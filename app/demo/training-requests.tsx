@@ -23,11 +23,13 @@ export function AskDesk({
   visit,
   submit,
   disabled,
+  openTraining,
 }: {
   schedule: Schedule
   visit: Visit
   submit: Submit
   disabled: boolean
+  openTraining: () => void
 }) {
   const existing = s.requests?.find(
     (r) => r.tag === s.tag && ['waiting', 'offered', 'scheduled'].includes(r.status),
@@ -40,7 +42,11 @@ export function AskDesk({
     )
   if (existing)
     return (
-      <p className="indExplain">Request sent to the desk. Your preferred time is not reserved.</p>
+      <div className="indAsk">
+        <button className="planPrimary" onClick={openTraining}>
+          <GraduationCap size={20} /> View training request <ArrowRight size={19} />
+        </button>
+      </div>
     )
   return (
     <div className="indAsk">
@@ -52,6 +58,7 @@ export function AskDesk({
           submit(
             { op: 'induct', tag: s.tag, revision: s.revision, ...visit },
             'Request sent. No equipment has been booked.',
+            openTraining,
           )
         }
       >
@@ -92,7 +99,7 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
           {r.reason ? reasons[r.reason] + '. ' : ''}
           {r.status === 'ready'
             ? 'Check your preferred time and confirm to book.'
-            : 'This request does not reserve equipment.'}
+            : 'No equipment has been booked.'}
         </p>
       )}
       {!desk && (r.status === 'ready' || r.status === 'changed') && (
@@ -200,7 +207,7 @@ export function Requests({
     <section className="indTray" aria-label="Induction updates">
       <h2>
         <GraduationCap size={22} />
-        {schedule.desk ? 'Training requests' : 'My training'} <small>{rows.length}</small>
+        {schedule.desk ? 'Training requests' : 'Induction requests'} <small>{rows.length}</small>
       </h2>
       {rows.map((row) => (
         <RequestCard

@@ -4,11 +4,11 @@
 
 ## Try the member and desk views
 
-1. Search for LSR-001, open the laser cutter and sign in as Member. Choose the next open day from 10 am to 5 pm. The green hours show when equipment is free. **Request induction** sends a preference to staff without holding equipment or using a booking place.
+1. Search for LSR-001, open the laser cutter and sign in as Member. Choose the next open day from 10 am to 5 pm. The green hours show when equipment is free. **Request induction** sends a preference to staff without holding equipment or using a booking place. A successful request opens **My training** on its own page. The request stays there when you browse or book another item.
 2. In the same browser choose **My equipment → Switch account → Admin → Schedule & training**. Find the learner under **Training requests**. Offer up to three one-hour sessions at the training desk. These appointments are separate from equipment use.
-3. Switch back to Member and open **My qualifications**. Choose a session. Neither the appointment nor waiting grants access.
+3. Switch back to Member and open **My equipment → My training**. Expand **My qualifications** for training history and renewal dates. Choose a session. Neither the appointment nor waiting grants access.
 4. In the fictional exercise, simulate the completed induction. As Admin open the request and choose **Record completed induction → Confirm training**. Staff can also decline with a reason. Record a grant only after verifying completion for the correct person, tag and model.
-5. As Member select **Continue booking**. Check the interval and confirm separately. For the conflict case, schedule maintenance over the preferred hours first. The member must accept an alternative and confirm again. Neither a request nor a training grant guarantees availability.
+5. As Member open **My training** and select **Continue booking**. Check the interval and confirm separately. For the conflict case, schedule maintenance over the preferred hours first. The member must accept an alternative and confirm again. Neither a request nor a training grant guarantees availability.
 6. As Admin select LSR-001 under Equipment. Expand **Model & renewal settings**. Enter a fictional model, acknowledge the impact and choose **Require new induction**. The previous reservation remains visible with a warning. Pickup fails until staff verify fresh training.
 
 ## Policy choices

@@ -1,4 +1,3 @@
-import { Qualifications } from './qualifications'
 import { AskDesk, Requests } from './training-requests'
 import { TrainingPolicy, states } from './training-policy'
 import './induction.css'
@@ -41,7 +40,6 @@ type Config = {
   initialDate: string
   bookings: boolean
   showList: (next: boolean) => void
-  qualifications?: boolean
   requested?: Selection
   managedUnit?: DeskSelection
   switchAccount?: () => void
@@ -185,7 +183,6 @@ export function Planner({
   requested,
   onChange,
   back,
-  qualifications,
 }: Config) {
   const initialVisit = managedUnit?.visit ?? requested
   const [tag, setTag] = useState(managedUnit?.tag ?? requested?.tag ?? 'CAM-001')
@@ -413,18 +410,11 @@ export function Planner({
             </section>
           )}
           <fieldset hidden={viewingList} disabled={viewingList || busy || !!retry}>
-            {!editing && (
+            {desk && !editing && (
               <Requests
                 schedule={schedule}
                 submit={submit}
                 resume={(row) => restore(row.tag, row)}
-              />
-            )}
-            {!desk && !editing && (
-              <Qualifications
-                expanded={qualifications}
-                schedule={schedule}
-                open={(unit) => restore(unit)}
               />
             )}
 
@@ -689,6 +679,11 @@ export function Planner({
                     <AskDesk
                       schedule={schedule}
                       visit={visit}
+                      openTraining={() =>
+                        window.location.assign(
+                          peer ? '/demo?peer=1&training=1' : '/demo?training=1',
+                        )
+                      }
                       submit={submit}
                       disabled={!ready || !valid}
                     />

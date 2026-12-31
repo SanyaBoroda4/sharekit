@@ -20,6 +20,7 @@ import { MemberImport } from './member-import'
 import { Directory } from './directory'
 import { AdminDesk, type DeskSelection } from './admin-desk'
 import { Planner } from './planner'
+import { MemberTraining } from './member-training'
 import { when, message } from '../../lib/schedule'
 import type { Selection } from '../../lib/booking-link'
 
@@ -110,14 +111,14 @@ function Member({
   state,
   plan,
   bookings,
-  qualifications,
+  training,
   act,
   cancel,
 }: {
   state: Extract<SignedIn, { view: 'member' }>
   plan: () => void
   bookings: () => void
-  qualifications: () => void
+  training: () => void
   act: Act
   cancel: () => void
 }) {
@@ -131,10 +132,10 @@ function Member({
         Book equipment
         <ArrowRight size={19} />
       </button>
-      <button className="demoText" onClick={qualifications}>
-        My qualifications
+      <button className="demoText" onClick={training}>
+        My training
         {state.requests
-          ? ' · ' + state.requests + ' training update' + (state.requests === 1 ? '' : 's')
+          ? ' · ' + state.requests + ' update' + (state.requests === 1 ? '' : 's')
           : ''}
         {state.renewals ? ' · ' + state.renewals + ' due for renewal' : ''}
         <ArrowRight size={16} />
@@ -204,17 +205,19 @@ function Member({
 export default function Workshop({
   peer,
   bookings,
+  trainingPage,
   requested,
 }: {
   peer: boolean
   bookings: boolean
+  trainingPage: boolean
   requested?: Selection
 }) {
   const [list, showList] = useState(bookings)
   const [intent, setIntent] = useState(requested)
   const [managedUnit, manageUnit] = useState<DeskSelection>()
   const [planning, plan] = useState(peer)
-  const [expanded, expand] = useState(false)
+  const [training, showTraining] = useState(trainingPage)
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -348,7 +351,7 @@ export default function Workshop({
     setIntent(undefined)
     manageUnit(undefined)
     showList(false)
-    expand(false)
+    showTraining(false)
     window.history.replaceState(null, '', '/demo')
     act('leave')
     window.scrollTo({ top: 0 })
@@ -360,6 +363,17 @@ export default function Workshop({
     showMembers(importList)
     heading.current?.focus()
   }
+  if (training && state?.view === 'member')
+    return (
+      <MemberTraining
+        key={state.revision}
+        initialDate={state.date}
+        revision={state.revision}
+        peer={peer}
+        switchAccount={switchAccount}
+        onChange={() => channel.current?.postMessage('refresh')}
+      />
+    )
   if (
     state &&
     state.view !== 'choose' &&
@@ -368,7 +382,6 @@ export default function Workshop({
     return (
       <Planner
         onChange={() => channel.current?.postMessage('refresh')}
-        qualifications={expanded}
         key={state.revision}
         initialDate={state.date}
         managedUnit={state.view === 'admin' ? managedUnit : undefined}
@@ -386,7 +399,6 @@ export default function Workshop({
           showList(false)
           if (!peer) window.history.replaceState(null, '', '/demo')
           plan(false)
-          expand(false)
           void refresh()
         }}
       />
@@ -466,10 +478,7 @@ export default function Workshop({
                 ) : state.view === 'member' ? (
                   <Member
                     bookings={() => openMemberPage(true)}
-                    qualifications={() => {
-                      expand(true)
-                      plan(true)
-                    }}
+                    training={() => window.location.assign('/demo?training=1')}
                     state={state}
                     act={act}
                     plan={() => plan(true)}
