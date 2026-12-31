@@ -3,8 +3,11 @@ import { readDemo } from './demo/read-demo'
 import { defaultSlot, forDate, type Availability, type Day, type Slot } from '../lib/catalogue'
 
 export function useAvailability(enabled: boolean) {
-  const [snapshot, set] = useState<Availability | null>(null)
-  const [failed, fail] = useState(false)
+  const [status, update] = useState<{
+    snapshot: Availability | null
+    role: Availability['role'] | null
+    failed: boolean
+  }>({ snapshot: null, role: null, failed: false })
   useEffect(() => {
     if (!enabled) return
     let stopped = false
@@ -25,15 +28,27 @@ export function useAvailability(enabled: boolean) {
         return res.json()
       }
       try {
-        const data = await readDemo(lookup, controller.signal)
+        const data: Availability = await readDemo(lookup, controller.signal)
+        if (!['admin', 'member', 'choose'].includes(data.role)) throw new Error()
         if (!stopped && !controller.signal.aborted) {
-          set(data)
-          fail(false)
+          update({ snapshot: data, role: data.role, failed: false })
         }
       } catch {
+        if (stopped || controller.signal.aborted) return
+        // The calendar can fail independently. Verify the account before choosing a homepage.
+        let role: Availability['role'] | null = null
+        try {
+          const view = await readDemo(async (signal) => {
+            const response = await fetch('/api/demo', { cache: 'no-store', signal })
+            if (!response.ok) return null
+            return (await response.json()).view
+          }, controller.signal)
+          if (view === 'admin' || view === 'member' || view === 'choose') role = view
+        } catch {
+          // Neither response identifies the current user. Offer a neutral retry.
+        }
         if (!stopped && !controller.signal.aborted) {
-          set(null)
-          fail(true)
+          update({ snapshot: null, role, failed: true })
         }
       } finally {
         if (!stopped && !controller.signal.aborted) timer = setTimeout(load, 15000)
@@ -55,7 +70,7 @@ export function useAvailability(enabled: boolean) {
       window.removeEventListener('pageshow', load)
     }
   }, [enabled])
-  return { snapshot, failed }
+  return status
 }
 
 // Indexes move when the workshop closes. Carry an actual calendar date across
