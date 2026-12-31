@@ -43,6 +43,8 @@ try {
     'supabase/migrations/20261229000500_booking_service.sql',
     'supabase/migrations/20261229000510_unreturned.sql',
     'tests/booking/service.sql',
+    'supabase/migrations/20261229000600_change_reservation.sql',
+    'tests/booking/changes.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {

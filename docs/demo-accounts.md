@@ -4,7 +4,7 @@
 
 ## Walkthrough
 
-1. Open **Try demo** in the header, or open **Menu → Try demo** on a phone. The demo runs on a dedicated local server. It is hidden on ordinary deployments.
+1. Open **Try demo** in the header, or open **Menu → Try demo** on a phone. The demo runs locally or on one explicitly enabled, protected preview branch. Ordinary deployments have no demo sign-in.
 2. Choose **Member** to sign in as Ada Baker. Pick a two-hour slot for the mirrorless camera and choose **Reserve demo camera**. Check the pickup date, return time and demo inbox.
 3. Choose **Switch account**, then **Admin** to sign in as Jordan Reyes. Search for **CAM-001**. Check the member and time, with one reservation and zero checkouts. Try CAM-002, then clear the search.
 4. Switch back to Ada. Reload, cancel the booking and check the desk again. A reset asks for confirmation and clears the booking and inbox for both fictional accounts in this browser.
@@ -34,4 +34,17 @@ Open [the local demo](http://127.0.0.1:3260/demo). Stop with Ctrl+C. For the aut
 
 The initial run failed because neither the entry link nor the two accounts existed. A second test caught an old reset confirmation staying open in a different tab after a new reservation. A missing browser cookie also needed an explicit recovery path.
 
-Hosted demo access, provider authentication, booking limits, conflict handling across equipment and real desk handover require their own checks. No shared demo password or real member record is needed here.
+## From search to a changed booking
+
+1. Search for **CAM-003** from the homepage. Choose its tag and a future open date from 11 am to 2 pm. Select **Book CAM-003**, then **Member**. The same camera, date and hours should appear. Nothing is reserved until **Confirm booking** succeeds.
+2. Under **My bookings**, choose **Move booking** and select another available time. Check that the old time stays on the reservation. Press **Confirm move** and look for **Booking moved**. Open **Browse equipment** and tap **My bookings** in the homepage header. Reload to check the new time.
+3. Use **My equipment → Switch account → Admin → Schedule & training**. On phones the homepage account link is inside Menu. Check the visit under Ada Baker. A second browser should have no such visit.
+4. Go back through **Pickup desk → Switch account → Member → Book equipment**. Cancel the visit and confirm. Both the camera and one place in the member allowance should be available again.
+
+The [connected browser checks](../tests/connected.demo.ts) cover another visitor taking the requested time, maintenance and the transition between catalogue and accounts. A photograph or a saved favourite never holds a unit. The database checks occupancy and eligibility at confirmation.
+
+## Protected preview
+
+Use a separate empty test database with fictional identities. Keep the owner connection outside the application. Limit the app to the review gateway and use a verified TLS connection. The scoped preview settings are SHAREKIT_REVIEW_BRANCH and SHAREKIT_REVIEW_DSN. Keep them off production and untrusted branches. Retain Vercel authentication. Check that an unsigned visit meets the access screen and that the public deployment rejects demo access. A review workspace expires after one day.
+
+To take the preview offline, remove the branch settings and disable the gateway login. Redeploy without the settings and check that /demo and /api/demo return 404. Earlier previews may keep settings until retired, so revoke database access independently. The demo does not provision customer accounts, send real messages or hand equipment over.

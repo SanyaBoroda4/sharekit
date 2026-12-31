@@ -7,6 +7,9 @@ begin
     or exists (select from sharekit.spaces) or exists (select from auth.users)
   then raise exception 'Requires the empty disposable access test database'; end if;
 end $$;
+-- Only this empty sentinel cluster can reach here. Keep the host's btree_gist extension.
+drop function if exists public.workshop_booking(jsonb);
+drop schema if exists booking cascade;
 drop function if exists public.import_members(jsonb,text), sharekit.roster(uuid,uuid,jsonb,text);
 drop function public.my_account(), public.desk_loans(), public.set_staff_access(uuid, boolean);
 drop policy own_profile on sharekit.members;

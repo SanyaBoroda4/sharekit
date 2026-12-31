@@ -1,0 +1,46 @@
+begin;
+do $$
+declare w uuid; a uuid; b uuid; p jsonb; r jsonb; move jsonb; cancel jsonb; d text; s uuid; original timestamptz; t timestamptz:=clock_timestamp();
+begin
+  insert into sharekit.spaces default values returning id into w;
+  insert into sharekit.members(space_id,display_name,membership) values(w,'Ada','active') returning id into a;
+  insert into sharekit.members(space_id,display_name,membership) values(w,'Sam','active') returning id into b;
+  insert into booking.units(space_id,tag) values(w,'A'),(w,'B'),(w,'C'),(w,'D');
+  d:=booking.calendar(w,t)->'days'->1->>'date';
+  p:=jsonb_build_object('op','reserve','tag','A','key',gen_random_uuid(),'date',d,'start',10,'end',12);
+  r:=booking.write(w,a,p);
+  s:=(r->>'id')::uuid;
+  assert s is not null;
+  select remind_at into original from booking.reminders where slot_id=s and kind='pickup';
+  assert original=lower(booking.requested(w,p,false,t))-interval '30 minutes';
+  assert booking.write(w,a,p||jsonb_build_object('tag','B','key',gen_random_uuid())) ? 'id';
+  assert booking.write(w,a,p||jsonb_build_object('tag','C','key',gen_random_uuid())) ? 'id';
+  assert booking.write(w,a,p||jsonb_build_object('tag','D','key',gen_random_uuid()))->>'error'='limit';
+  assert booking.write(w,b,p||jsonb_build_object('start',14,'end',16,'key',gen_random_uuid())) ? 'id';
+  move:=p||r||jsonb_build_object('op','move','start',13,'end',15,'key',gen_random_uuid());
+  cancel:=r||jsonb_build_object('op','cancel','tag','A','key',gen_random_uuid());
+  assert booking.write(w,b,move)->>'error'='stale';
+  assert booking.write(w,b,cancel)->>'error'='stale';
+  assert booking.write(w,a,move)->>'error'='conflict';
+  assert booking.write(w,a,move||jsonb_build_object('date',d::date+15))->>'error'='invalid';
+  assert (select remind_at=original from booking.reminders where slot_id=s);
+  assert (select period=booking.requested(w,p,false,t) and version=1 from booking.slots where id=s);
+  move:=move||jsonb_build_object('start',12,'end',14,'key',gen_random_uuid());
+  r:=booking.write(w,a,move);
+  assert r->>'version'='2';
+  assert booking.write(w,a,move)=r;
+  assert booking.used(w,a,t)=3;
+  assert (select remind_at=original+interval '2 hours' and version=2 from booking.reminders where slot_id=s);
+  assert booking.write(w,a,cancel)->>'error'='stale';
+  assert booking.write(w,b,p) ? 'id';
+  cancel:=cancel||r;
+  assert booking.write(w,a,cancel) ? 'id';
+  assert booking.used(w,a,t)=2;
+  assert not exists(select from booking.reminders where slot_id=s);
+  assert booking.write(w,b,p||jsonb_build_object('start',12,'end',14,'key',gen_random_uuid())) ? 'id';
+  insert into booking.slots(space_id,tag,period,state,owner_id)
+    values(w,'D',tstzrange(t-interval '1 hour',t+interval '1 hour'),'reserved',a) returning id into s;
+  assert booking.write(w,a,cancel||jsonb_build_object('id',s,'version',1,'tag','D','key',gen_random_uuid()))->>'error'='started';
+  assert booking.write(w,a,move||jsonb_build_object('id',s,'tag','D','key',gen_random_uuid()))->>'error'='started';
+end $$;
+rollback;

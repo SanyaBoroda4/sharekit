@@ -109,15 +109,18 @@ function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
 function Member({
   state,
   plan,
+  bookings,
   act,
   cancel,
 }: {
   state: Extract<SignedIn, { view: 'member' }>
   plan: () => void
+  bookings: () => void
   act: Act
   cancel: () => void
 }) {
-  const [slot, select] = useState(state.hour ?? times[0])
+  const [selected, select] = useState(state.quickTimes[0])
+  const slot = state.quickTimes.includes(selected) ? selected : state.quickTimes[0]
   return (
     <>
       <h1>My equipment</h1>
@@ -126,26 +129,33 @@ function Member({
         Book equipment
         <ArrowRight size={19} />
       </button>
-      {state.bookings.length > 0 && (
-        <button className="demoText" onClick={plan}>
-          My bookings ({state.bookings.length})<ArrowRight size={16} />
-        </button>
-      )}
+      <button className="demoText" onClick={bookings}>
+        My bookings ({state.bookings.length})<ArrowRight size={16} />
+      </button>
       <h2 className="quickTitle">Quick camera booking</h2>
       <div className="demoDate">
         <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
       </div>
       {state.hour === null ? (
         <>
-          <p>Choose two hours to borrow the camera.</p>
+          <p>
+            {slot
+              ? 'Choose two hours to borrow the camera.'
+              : 'No quick bookings available. Open Book equipment for more options.'}
+          </p>
           <div className="demoTimes" role="group" aria-label="Time of reservation">
             {times.map((start) => (
-              <button key={start} aria-pressed={start === slot} onClick={() => select(start)}>
+              <button
+                key={start}
+                disabled={!state.quickTimes.includes(start)}
+                aria-pressed={start === slot}
+                onClick={() => select(start)}
+              >
                 {span(start)}
               </button>
             ))}
           </div>
-          <button className="demoPrimary" onClick={() => act('reserve', slot)}>
+          <button disabled={!slot} className="demoPrimary" onClick={() => act('reserve', slot)}>
             Reserve demo camera <ArrowRight size={19} />
           </button>
         </>
@@ -181,7 +191,16 @@ function Member({
   )
 }
 
-export default function Workshop({ peer, requested }: { peer: boolean; requested?: Selection }) {
+export default function Workshop({
+  peer,
+  bookings,
+  requested,
+}: {
+  peer: boolean
+  bookings: boolean
+  requested?: Selection
+}) {
+  const [list, showList] = useState(bookings)
   const [intent, setIntent] = useState(requested)
   const [managedUnit, manageUnit] = useState<DeskSelection>()
   const [planning, plan] = useState(peer)
@@ -198,7 +217,12 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
   const resync = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
   const refresh = useCallback(
-    async (action?: DemoAction, hour?: number, revision?: string, roster?: RosterCommand) => {
+    async (
+      action?: DemoAction,
+      hour?: number,
+      revision?: string,
+      roster?: RosterCommand | { token: string },
+    ) => {
       if (!action || action === 'leave' || action === 'reset') {
         setState((prev) =>
           prev?.view === 'admin' && prev.people ? { ...prev, people: undefined } : prev,
@@ -288,11 +312,31 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
   useEffect(() => {
     if (confirm) dialog.current?.showModal()
   }, [confirm])
-  const act: Act = (action, hour) => void refresh(action, hour, state?.revision)
+  const act: Act = (action, hour) =>
+    void refresh(
+      action,
+      hour,
+      state?.revision,
+      action === 'cancel' && state?.view === 'member' && state.quickToken
+        ? { token: state.quickToken }
+        : undefined,
+    )
+  // The planner remounts when a second tab changes the workshop revision.
+  // Keep this tab's screen and address together across that refresh.
+  function openMemberPage(nextList: boolean) {
+    setIntent(undefined)
+    showList(nextList)
+    plan(!nextList)
+    const query = new URLSearchParams()
+    if (peer) query.set('peer', '1')
+    if (nextList) query.set('bookings', '1')
+    window.history.replaceState(null, '', query.size ? '/demo?' + query : '/demo')
+  }
   function switchAccount() {
     if (busy) return
     setIntent(undefined)
     manageUnit(undefined)
+    showList(false)
     window.history.replaceState(null, '', '/demo')
     act('leave')
     window.scrollTo({ top: 0 })
@@ -304,7 +348,11 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
     showMembers(importList)
     heading.current?.focus()
   }
-  if ((planning || intent) && state && state.view !== 'choose')
+  if (
+    state &&
+    state.view !== 'choose' &&
+    (planning || intent || ((peer || list) && state.view === 'member'))
+  )
     return (
       <Planner
         onChange={() => channel.current?.postMessage('refresh')}
@@ -312,16 +360,18 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
         initialDate={state.date}
         managedUnit={state.view === 'admin' ? managedUnit : undefined}
         switchAccount={state.view === 'admin' ? switchAccount : undefined}
+        bookings={list && state.view === 'member'}
+        showList={openMemberPage}
+        switchMember={state.view === 'member' && !peer ? switchAccount : undefined}
         requested={intent}
         revision={state.revision}
         peer={peer && state.view === 'member'}
         back={() => {
           manageUnit(undefined)
           window.scrollTo({ top: 0 })
-          if (intent) {
-            setIntent(undefined)
-            window.history.replaceState(null, '', '/demo')
-          }
+          setIntent(undefined)
+          showList(false)
+          if (!peer) window.history.replaceState(null, '', '/demo')
           plan(false)
           void refresh()
         }}
@@ -401,6 +451,7 @@ export default function Workshop({ peer, requested }: { peer: boolean; requested
                   <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
                   <Member
+                    bookings={() => openMemberPage(true)}
                     state={state}
                     act={act}
                     plan={() => plan(true)}
