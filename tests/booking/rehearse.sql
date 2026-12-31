@@ -12,3 +12,5 @@
 \ir service.sql
 \ir ../../supabase/migrations/20261229000600_change_reservation.sql
 \ir changes.sql
+\ir ../../supabase/migrations/20261229000700_induction.sql
+\ir induction.sql

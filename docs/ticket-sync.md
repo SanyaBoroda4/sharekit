@@ -2,7 +2,11 @@
 
 [SK-004](https://github.com/SanyaBoroda4/sharekit/issues/13) · DLV-03 · [Stage 4](https://modern-engineering-pathway.vercel.app/exercise/stages) · [Requirements](requirements.md) · [Estimate](estimate.md)
 
-The approved [backlog](../backlog/backlog.json) generates nine parent issues and 51 tasks. Of those tasks, 46 are in the MVP, four are deferred and one is unscheduled. The parent totals summarise their children. The 35-hour reserve is held separately in the estimate. Each task includes its source IDs, acceptance checks, estimate and confidence.
+The [backlog](../backlog/backlog.json) generates eleven parent issues and 60 tasks. Of those tasks, 46 are in the MVP, four are deferred and ten are unscheduled. The parent totals summarise their children. The 35-hour reserve is held separately in the estimate. Each task includes its source IDs, acceptance checks, estimate and confidence.
+
+Backlog version 19 adds EP-11 and SK-057 through SK-060 for inductions. Use version 19 or later for sync.
+
+EP-10 groups five follow-ups inspired by [ECC](https://github.com/affaan-m/ECC). They cover adviser evaluations, revision checks, regression tests, costs and release evidence. Backlog version 18 adds these six issues to the original 60. Use a checkout that includes EP-10 and SK-052 through SK-056 when syncing. Earlier versions will reject the new keys.
 
 [Delivery board](https://github.com/users/SanyaBoroda4/projects/1/views/2) · [Table view](https://github.com/users/SanyaBoroda4/projects/1) · [Sync pull request](https://github.com/SanyaBoroda4/sharekit/pull/61)
 
@@ -22,6 +26,12 @@ The owner authorised a public bootstrap from the approved backlog. The first iss
 | Project replay | 0 | 0 | 60 |
 
 The authenticated board API returned 60 distinct issues. An unauthenticated request to the public board page displayed the ShareKit project, the board view and SK-014. The public repository API returned all 60 issue URLs without a token. The project items API required authentication. These checks do not establish that a reviewer can access future previews or deployments.
+
+## Engineering follow-ups
+
+The version 18 preview listed six new issues and zero changes to the existing 60. The sync created [EP-10](https://github.com/SanyaBoroda4/sharekit/issues/66) and its five tasks, [SK-052](https://github.com/SanyaBoroda4/sharekit/issues/67), [SK-053](https://github.com/SanyaBoroda4/sharekit/issues/68), [SK-054](https://github.com/SanyaBoroda4/sharekit/issues/69), [SK-055](https://github.com/SanyaBoroda4/sharekit/issues/70) and [SK-056](https://github.com/SanyaBoroda4/sharekit/issues/71).
+
+The immediate read-back reported one pending change. A fresh dry run found zero pending changes, so no second write was needed. A separate project query verified all six cards in Todo, five children under #66 and 66 cards in total. The original 60 issue URLs matched the preflight receipt.
 
 ## Inspect without writing
 

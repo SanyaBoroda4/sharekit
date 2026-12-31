@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 19,
   "status": "Stages 1–3 approved. The 215-hour baseline includes a single 35-hour reserve. Voice agent deferred.",
   "items": [
     {
@@ -372,6 +372,69 @@
       "story": "Handover",
       "ac": "Test every link and both roles in a clean session. Complete all eight manifest sections and the retrospective.",
       "scope": "MVP"
+    },
+    {
+      "id": "DLV-09",
+      "source": "Adviser evaluation · Follow-up to #47",
+      "story": "As a maintainer, I want to see when the local model helps a visitor and when it gives a worse answer.",
+      "ac": "Run the same 18 fictional requests in guided and local model modes, three times per mode. Keep the expected outcomes under version control. Report first-run and three-run results, mode, model revision and differences per question. Include the missing projector, contact request and booking request. Reject a silent fallback as model evidence. A missing model must be shown as untested. Run without paid judges or member data. Record a separate result for fresh questions before claiming an improvement.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "DLV-10",
+      "source": "Release checks · Follow-up to #14 and #17",
+      "story": "As a reviewer, I want to know which checks ran against the exact change I am approving.",
+      "ac": "Use the existing build, lint, type, unit and browser checks. Match the tested commit to the current pull request and preview before crediting their results. Demonstrate that an earlier success cannot approve a new failing revision. Distinguish local, preview, physical phone and production results. Show untested targets explicitly. Keep a human in control of release approval.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "DLV-11",
+      "source": "Regression coverage · Follow-up to #16 and #34",
+      "story": "As a contributor, I want a fixed bug to stay fixed without asking another AI reviewer to rediscover it.",
+      "ac": "For each confirmed reproducible defect, record the original steps, a failing automated test on the affected revision and a pass on the fix. Show the test running on later changes. Demonstrate with a retired equipment tag or a mobile search issue. For hardware-only failures, document the device, exact steps and remaining manual check. Never pass a simulation off as a physical phone check.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "DLV-12",
+      "source": "Usage and costs · Follow-up to #36 and #47",
+      "story": "As project lead, I want to see which AI services were used and keep the exercise within its zero-spend constraint.",
+      "ac": "Record counts by tool, mode and outcome without retaining prompts, identifiers or credentials. Separate local runs, included allowances, known charges and unknown provider usage. Do not count an unknown amount as zero. Simulate a missing or exhausted allowance and verify that advice falls back to guided search without a paid request or extra reviewer. Show the totals and limitations in the handover report.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "DLV-13",
+      "source": "Delivery evidence · Follow-up to #23, #35 and #36",
+      "story": "As a reviewer, I want to follow one business rule from its source through testing and release.",
+      "ac": "Generate a report linking the requirement, issue, pull request, tested commit, checks, review disposition, preview and deployed revision. Flag missing links, inaccessible results and revision mismatches. Demonstrate the double-booking rule with an incomplete example and a complete synthetic example. Clearly separate examples from live evidence. Rerunning must produce no duplicate records or changes to GitHub. Exclude credentials, private URLs and personal records.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "REQ-046",
+      "source": "Product extension to REQ-008 · Brief §§3.2 and 4 · Follow-up to #25",
+      "story": "As a member, I want my existing induction recognised automatically for the equipment I learnt on.",
+      "ac": "Reuse current training for the exact unit at booking, on changes and at pickup. Require validity through the entire visit. Support a configurable period by equipment type including no fixed expiry. A staff-recorded change of model or operating controls invalidates earlier training for the affected unit immediately. Keep affected bookings visible with a warning. Preserve separate licence verification for the van.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "REQ-047",
+      "source": "Product extension to REQ-008 · Brief §§3.2 and 4 · Follow-up to #25",
+      "story": "As a member, I want to send my preferred equipment and time to the desk when training is missing.",
+      "ac": "An explicit request appears once in a separate staff queue, consumes no booking allowance and leaves equipment available. Show status to the member. Staff can record verified training or decline with a reason. Prevent duplicate requests and keep workshops and members isolated. Revoked access must go through staff.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "REQ-048",
+      "source": "Product extension to REQ-008 · Brief §§3.2 and 4 · Follow-up to #25",
+      "story": "As a member, I want to select an induction time offered by the workshop.",
+      "ac": "Allow staff to propose staffed times. Let the requesting member choose one, show the same appointment at the desk and prevent overlapping appointments for one trainer, unit or learner. Keep induction appointments separate from equipment reservations. Choosing a time never grants training.",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "REQ-049",
+      "source": "Product extension to REQ-008 · Brief §§3.2 and 4 · Follow-up to #25",
+      "story": "As a member, I want to see my qualifications and finish booking after training without starting over.",
+      "ac": "Show in-app status updates, renewal reminders within 30 days and training history. Restore the preferred visit after a grant. Recheck available times and offer an alternative if the original has gone. Suggest eligible similar equipment where possible. Require explicit confirmation. Keep messaging in the demo and use fictional accounts.",
+      "scope": "Unscheduled"
     }
   ],
   "epics": [
@@ -428,6 +491,18 @@
       "name": "Breakdown response",
       "title": "Borrower contact and breakdown response",
       "scope": "MVP"
+    },
+    {
+      "id": "EP-10",
+      "name": "Engineering practices",
+      "title": "ECC follow-ups for AI quality, costs and release checks",
+      "scope": "Unscheduled"
+    },
+    {
+      "id": "EP-11",
+      "name": "Inductions",
+      "title": "Help members qualify for restricted equipment and finish booking",
+      "scope": "Unscheduled"
     }
   ],
   "tickets": [
@@ -1043,6 +1118,105 @@
       "confidence": "L",
       "refs": [
         "REQ-045"
+      ]
+    },
+    {
+      "id": "SK-052",
+      "epic": "EP-10",
+      "title": "Compare guided and AI equipment advice on repeatable examples",
+      "scope": "Unscheduled",
+      "hours": 4,
+      "confidence": "M",
+      "refs": [
+        "DLV-09"
+      ]
+    },
+    {
+      "id": "SK-053",
+      "epic": "EP-10",
+      "title": "Verify each change against the revision that was actually tested",
+      "scope": "Unscheduled",
+      "hours": 3,
+      "confidence": "M",
+      "refs": [
+        "DLV-10"
+      ]
+    },
+    {
+      "id": "SK-054",
+      "epic": "EP-10",
+      "title": "Turn confirmed bugs into permanent regression tests",
+      "scope": "Unscheduled",
+      "hours": 2,
+      "confidence": "M",
+      "refs": [
+        "DLV-11"
+      ]
+    },
+    {
+      "id": "SK-055",
+      "epic": "EP-10",
+      "title": "Track AI usage and enforce the zero-spend limit",
+      "scope": "Unscheduled",
+      "hours": 3,
+      "confidence": "M",
+      "refs": [
+        "DLV-12"
+      ]
+    },
+    {
+      "id": "SK-056",
+      "epic": "EP-10",
+      "title": "Generate a trace from each requirement to its release evidence",
+      "scope": "Unscheduled",
+      "hours": 4,
+      "confidence": "M",
+      "refs": [
+        "DLV-13"
+      ]
+    },
+    {
+      "id": "SK-057",
+      "epic": "EP-11",
+      "title": "Check training dates and equipment changes automatically",
+      "scope": "Unscheduled",
+      "hours": 6,
+      "confidence": "M",
+      "refs": [
+        "REQ-046"
+      ]
+    },
+    {
+      "id": "SK-058",
+      "epic": "EP-11",
+      "title": "Request induction or renewal and track the staff response",
+      "scope": "Unscheduled",
+      "hours": 5,
+      "confidence": "M",
+      "refs": [
+        "REQ-047"
+      ]
+    },
+    {
+      "id": "SK-059",
+      "epic": "EP-11",
+      "title": "Offer induction appointments and let members choose a time",
+      "scope": "Unscheduled",
+      "hours": 5,
+      "confidence": "M",
+      "refs": [
+        "REQ-048"
+      ]
+    },
+    {
+      "id": "SK-060",
+      "epic": "EP-11",
+      "title": "Show qualifications, reminders and a return to booking",
+      "scope": "Unscheduled",
+      "hours": 5,
+      "confidence": "M",
+      "refs": [
+        "REQ-049"
       ]
     }
   ],
