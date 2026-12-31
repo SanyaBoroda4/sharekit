@@ -170,6 +170,32 @@
 .bookingsLink:hover {
   background: #ffe4ce;
 }
+.actions .memberMenu {
+  display: flex;
+}
+@media (min-width: 841px) and (max-width: 940px) {
+  .header:has(.memberMenu) nav {
+    display: none;
+  }
+}
+.menuAccount {
+  padding: 12px 14px;
+  background: #fff3e8;
+  border-radius: 16px;
+  margin: 12px 0 4px;
+}
+.menuAccount span,
+.menuAccount p {
+  font-size: 14px;
+  color: #704124;
+}
+.menu .menuAccount button {
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  font-weight: 700;
+  gap: 8px;
+}
 .menu .demoLink {
   display: flex;
   border-bottom: 1px solid var(--edge);

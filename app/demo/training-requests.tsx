@@ -43,6 +43,10 @@ export function AskDesk({
   if (existing)
     return (
       <div className="indAsk">
+        <p>
+          Your request lists {when(existing)} for equipment use. Changing the hours here won’t
+          change that request.
+        </p>
         <button className="planPrimary" onClick={openTraining}>
           <GraduationCap size={20} /> View training request <ArrowRight size={19} />
         </button>
@@ -50,7 +54,7 @@ export function AskDesk({
     )
   return (
     <div className="indAsk">
-      <p>Send your preferred time to the desk. This leaves the equipment free for others.</p>
+      <p>Send your preferred equipment time to staff. This won’t reserve the equipment.</p>
       <button
         className="planPrimary"
         disabled={disabled}
@@ -93,7 +97,10 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
         {tag}
         {r.model ? ' · ' + r.model : ''}
       </p>
-      <p>Preferred use · {when(r)} Eastern</p>
+      <p>Preferred equipment use · {when(r)} Eastern</p>
+      {!desk && r.status === 'waiting' && (
+        <p>Staff will offer times for a separate 1-hour induction here.</p>
+      )}
       {!desk && (
         <p>
           {r.reason ? reasons[r.reason] + '. ' : ''}

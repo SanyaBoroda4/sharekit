@@ -274,6 +274,32 @@
 .planTimeline button:disabled {
   opacity: 1;
 }
+.planner .rangeHint {
+  color: var(--pine);
+  font-size: 13px;
+  font-weight: 600;
+  margin: 14px 0 0;
+}
+.planWhen .planTimeline.range {
+  margin-top: 5px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+.planTimeline.range .closingHour span {
+  width: 3px;
+  background: currentColor;
+}
+.planTimeline.range .closingHour:disabled {
+  opacity: 0.6;
+}
+.planTimeline.range .closingHour:enabled {
+  color: var(--pine);
+  font-weight: 800;
+}
+.planner .trainingHint {
+  margin: 0 0 14px;
+  color: var(--pine);
+  line-height: 1.45;
+}
 .planTimeline span {
   display: block;
   height: 14px;
@@ -301,8 +327,10 @@
   color: var(--ink);
   font-weight: 800;
 }
-.planTimeline button:enabled:hover span {
-  outline: 2px solid var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .planTimeline button:enabled:hover span {
+    outline: 2px solid var(--accent);
+  }
 }
 .planLegend {
   gap: 18px;

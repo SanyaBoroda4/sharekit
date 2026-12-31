@@ -48,6 +48,7 @@ import {
   unitStatus,
 } from '../lib/catalogue'
 import Adviser from './adviser'
+import { SwitchAccount } from './demo/switch-account'
 import { captureTiles, panelMotion, pulse } from './motion'
 import { nextOpening } from '../lib/window'
 import { useNavigation, type PanelTrigger, type Sheet } from './navigation'
@@ -364,7 +365,6 @@ function MemberCatalogue({
   const { days: dates, slot, setSlot, expired } = useWorkshop(initialDays)
   const days = demo ? dates.map((day) => ({ ...day, live: snapshot })) : dates
   const loading = demo && !snapshot
-  const account = role === 'member' ? 'My equipment' : 'Try demo'
   const navStack = useNavigation()
   const { current, previous, close } = navStack
   const panel = current?.name
@@ -684,7 +684,7 @@ function MemberCatalogue({
             ) : (
               demo && (
                 <Link href="/demo" className="demoLink" prefetch={false}>
-                  {account}
+                  Try demo
                 </Link>
               )
             )}
@@ -708,7 +708,7 @@ function MemberCatalogue({
               <span>Ask AI</span>
             </button>
             <button
-              className="icon mobile"
+              className={'icon mobile' + (role === 'member' ? ' memberMenu' : '')}
               aria-label="Menu"
               onClick={(e) => navStack.open('menu', undefined, e.currentTarget)}
             >
@@ -1084,9 +1084,11 @@ function MemberCatalogue({
           {panel === 'menu' && (
             <div className="menu">
               <h2>ShareKit</h2>
+              {demo && role === 'member' && <SwitchAccount />}
               {demo && (
                 <Link href="/demo" className="demoLink" prefetch={false}>
-                  {account} <ArrowUpRight size={17} />
+                  {role === 'member' ? 'My equipment' : 'Try demo · Choose account'}
+                  <ArrowUpRight size={17} />
                 </Link>
               )}
               {nav}

@@ -192,6 +192,7 @@ export function Planner({
     end: initialVisit?.end ?? 12,
   })
   const [editing, edit] = useState<Entry | null>(null)
+  const [pickingEnd, pickEnd] = useState(false)
   const [previous, remember] = useState<Visit | null>(null)
   const viewingList = bookings && !editing
   const [cancelling, cancel] = useState<Entry | null>(null)
@@ -256,6 +257,7 @@ export function Planner({
     window.scrollTo({ top: 0 })
   }
   function viewBookings() {
+    pickEnd(false)
     cancel(null)
     edit(null)
     remember(null)
@@ -264,13 +266,23 @@ export function Planner({
   }
 
   // A change is a local draft until the member confirms the complete interval.
-  function choose(next: Visit) {
+  function choose(next: Visit, awaitEnd = false) {
     if (editLocked || busy || retry) return
     clear()
+    pickEnd(awaitEnd)
     select(next)
+  }
+  function tapHour(h: number) {
+    if (pickingEnd && h > visit.start) {
+      choose({ ...visit, end: h })
+    } else if (h < 18) {
+      // Keep the existing duration as a one-tap shortcut until an end is chosen.
+      choose({ ...visit, start: h, end: Math.min(18, h + visit.end - visit.start) }, !desk)
+    }
   }
   function confirmMove() {
     if (!editing || !canSave || editLocked || retry) return
+    pickEnd(false)
     void submit(
       { op: 'move', tag, id: editing.id, version: editing.version, ...visit },
       'Booking moved · ' + tag + ' · ' + when(visit) + ' Eastern time',
@@ -282,6 +294,7 @@ export function Planner({
     )
   }
   function chooseTag(nextTag: string) {
+    pickEnd(false)
     clear()
     setTag(nextTag)
     if (gear[typeFor(nextTag)].daily && first > 9) {
@@ -290,6 +303,7 @@ export function Planner({
     }
   }
   function restore(unit: string, preferred?: Visit) {
+    pickEnd(false)
     edit(null)
     cancel(null)
     clear()
@@ -298,6 +312,7 @@ export function Planner({
     requestAnimationFrame(() => document.getElementById('visitDate')?.focus())
   }
   function startEdit(entry: Entry) {
+    pickEnd(false)
     clear()
     cancel(null)
     setTag(entry.tag)
@@ -490,9 +505,14 @@ export function Planner({
                   </div>
                 )}
                 <div className="planLine">
-                  <h2>{desk ? 'Maintenance' : 'Choose a time'}</h2>
+                  <h2>{desk ? 'Maintenance' : 'Equipment time'}</h2>
                   <span>Eastern time</span>
                 </div>
+                {!desk && !editing && synced && warning === 'training' && (
+                  <p className="trainingHint">
+                    Choose when you want to use the equipment. Staff offer a separate 1-hour induction.
+                  </p>
+                )}
                 {editing && !moved && !outdated && (
                   <p className="moveHint">Your current booking stays in place until you confirm.</p>
                 )}
@@ -570,7 +590,18 @@ export function Planner({
                     </select>
                   </label>
                 </div>
-                <div className="planTimeline" role="group" aria-label="Schedule by hour">
+                {!desk && !item.daily && (
+                  <p className="rangeHint" aria-live="polite">
+                    {pickingEnd
+                      ? 'From ' + hour(visit.start) + ' · Tap your end time'
+                      : 'Tap a start time, then an end time.'}
+                  </p>
+                )}
+                <div
+                  className={'planTimeline' + (!desk && !item.daily ? ' range' : '')}
+                  role="group"
+                  aria-label="Schedule by hour"
+                >
                   {hours.map((h) => {
                     const taken = conflict({ ...visit, start: h, end: h + 1 }, blocks)
                     const status =
@@ -591,13 +622,7 @@ export function Planner({
                         data-cell={status}
                         aria-pressed={h >= visit.start && h < visit.end}
                         disabled={item.daily || h < first || editLocked}
-                        onClick={() =>
-                          choose({
-                            ...visit,
-                            start: h,
-                            end: Math.min(18, h + visit.end - visit.start),
-                          })
-                        }
+                        onClick={() => tapHour(h)}
                       >
                         <span />
                         {h % 12 || 12}
@@ -605,6 +630,16 @@ export function Planner({
                       </button>
                     )
                   })}
+                  {!desk && !item.daily && (
+                    <button
+                      className="closingHour"
+                      aria-label="6 pm · Closing time"
+                      disabled={!pickingEnd || editLocked}
+                      onClick={() => tapHour(18)}
+                    >
+                      <span />6
+                    </button>
+                  )}
                 </div>
                 <div className="planLegend">
                   <span>Free</span>

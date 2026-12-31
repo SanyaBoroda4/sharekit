@@ -181,6 +181,27 @@
     sans-serif;
   letter-spacing: 0;
 }
+.accountPicker {
+  max-width: 490px;
+  margin: min(4vh, 48px) auto 0;
+}
+@media (max-height: 480px) and (min-width: 620px) {
+  .accountPicker {
+    max-width: 620px;
+    margin-top: 0;
+  }
+  .accountPicker .demoBody {
+    padding-top: 0;
+  }
+  .accountPicker .accountChoices {
+    grid-template-columns: 1fr 1fr;
+    margin-block: 12px;
+  }
+  .accountPicker .demoView h1 {
+    font-size: 32px;
+    margin-bottom: 8px;
+  }
+}
 .demoWorkspace {
   display: grid;
   grid-template-columns: 46% 1fr;

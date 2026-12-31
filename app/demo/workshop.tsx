@@ -219,6 +219,7 @@ export default function Workshop({
   const [planning, plan] = useState(peer)
   const [training, showTraining] = useState(trainingPage)
   const [state, setState] = useState<DemoState | null>(null)
+  const choosingAccount = state?.view === 'choose' && !intent
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [members, showMembers] = useState(false)
@@ -442,10 +443,12 @@ export default function Workshop({
               ? 'rosterWorkspace'
               : state?.view === 'admin'
                 ? 'staffWorkspace'
-                : 'demoWorkspace'
+                : choosingAccount
+                  ? 'accountPicker'
+                  : 'demoWorkspace'
         }
       >
-        {state && state.view !== 'admin' && (
+        {state && !choosingAccount && state.view !== 'admin' && (
           <Poster requested={intent} reserved={!!(state.view === 'member' && state.hour)} />
         )}
         <div className="demoBody" ref={heading} tabIndex={-1}>
