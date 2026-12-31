@@ -9,17 +9,16 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
-  FileSpreadsheet,
   Inbox,
   MapPin,
   RefreshCw,
-  Search,
   UsersRound,
 } from 'lucide-react'
 import { gear, hour } from '../../lib/catalogue'
 import { times, type DemoAction, type DemoState, type RosterCommand } from '../../lib/demo'
 import { MemberImport } from './member-import'
 import { Directory } from './directory'
+import { AdminDesk, type DeskSelection } from './admin-desk'
 import { Planner } from './planner'
 import { when, message } from '../../lib/schedule'
 import type { Selection } from '../../lib/booking-link'
@@ -192,86 +191,6 @@ function Member({
   )
 }
 
-function Admin({
-  state,
-  plan,
-  open,
-  directory,
-}: {
-  state: Extract<SignedIn, { view: 'admin' }>
-  plan: () => void
-  open: () => void
-  directory: () => void
-}) {
-  const [query, search] = useState('')
-  const matches = state.bookings.filter((b) => b.tag.includes(query.trim().toUpperCase()))
-  return (
-    <>
-      <h1>Pickup desk</h1>
-      <button className="openPlan" onClick={plan}>
-        <CalendarDays size={20} />
-        Schedule &amp; training
-        <ArrowRight size={19} />
-      </button>
-      <div className="demoDate">
-        <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
-      </div>
-      <div className="deskCounts">
-        <span>
-          {state.bookings.length} {state.bookings.length === 1 ? 'reservation' : 'reservations'}
-        </span>
-        <span>0 checked out</span>
-      </div>
-      <label className="deskSearch">
-        <Search size={19} />
-        <input
-          type="search"
-          aria-label="Find by asset tag"
-          placeholder="Find by asset tag"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-          autoComplete="off"
-        />
-      </label>
-      {!state.bookings.length ? (
-        <div className="deskEmpty">
-          <strong>No reservations yet</strong>
-          <p>Switch to Member and reserve the camera to see it here.</p>
-        </div>
-      ) : !matches.length ? (
-        <div className="deskEmpty">
-          <strong>No matching reservations</strong>
-          <button className="demoText" onClick={() => search('')}>
-            Clear search
-          </button>
-        </div>
-      ) : (
-        matches.map((entry) => (
-          <article key={entry.id} className="deskReservation">
-            <div>
-              <b>{entry.tag}</b>
-              <strong>
-                <Check size={16} /> Reserved
-              </strong>
-            </div>
-            <h2>{entry.name}</h2>
-            <p>{when(entry)}</p>
-            {entry.warning && <p>Check before pickup · {entry.warning}</p>}
-          </article>
-        ))
-      )}
-      <div className="deskActions">
-        <button className="openRoster" onClick={directory}>
-          <UsersRound size={20} /> Members <ArrowRight size={18} />
-        </button>
-        <button className="openRoster" onClick={open}>
-          <FileSpreadsheet size={20} /> Import members <ArrowRight size={18} />
-        </button>
-      </div>
-    </>
-  )
-}
-
 export default function Workshop({
   peer,
   bookings,
@@ -283,6 +202,7 @@ export default function Workshop({
 }) {
   const [list, showList] = useState(bookings)
   const [intent, setIntent] = useState(requested)
+  const [managedUnit, manageUnit] = useState<DeskSelection>()
   const [planning, plan] = useState(peer)
   const [state, setState] = useState<DemoState | null>(null)
   const [error, setError] = useState('')
@@ -354,6 +274,7 @@ export default function Workshop({
         // reservation or account loaded by a later refresh from another tab.
         ask(null)
         setState(updated)
+        if (updated.view !== 'admin') manageUnit(undefined)
         if (updated.view === 'choose' || action === 'leave') plan(false)
         if (updated.view !== 'admin' || action === 'directory') showMembers(false)
         if (action && action !== 'preview') {
@@ -411,6 +332,15 @@ export default function Workshop({
     if (nextList) query.set('bookings', '1')
     window.history.replaceState(null, '', query.size ? '/demo?' + query : '/demo')
   }
+  function switchAccount() {
+    if (busy) return
+    setIntent(undefined)
+    manageUnit(undefined)
+    showList(false)
+    window.history.replaceState(null, '', '/demo')
+    act('leave')
+    window.scrollTo({ top: 0 })
+  }
   function navigate(importList: boolean) {
     setState((prev) =>
       prev?.view === 'admin' ? { ...prev, people: undefined, roster: undefined } : prev,
@@ -428,12 +358,17 @@ export default function Workshop({
         onChange={() => channel.current?.postMessage('refresh')}
         key={state.revision}
         initialDate={state.date}
+        managedUnit={state.view === 'admin' ? managedUnit : undefined}
+        switchAccount={state.view === 'admin' ? switchAccount : undefined}
         bookings={list && state.view === 'member'}
         showList={openMemberPage}
+        switchMember={state.view === 'member' && !peer ? switchAccount : undefined}
         requested={intent}
         revision={state.revision}
         peer={peer && state.view === 'member'}
         back={() => {
+          manageUnit(undefined)
+          window.scrollTo({ top: 0 })
           setIntent(undefined)
           showList(false)
           if (!peer) window.history.replaceState(null, '', '/demo')
@@ -444,39 +379,59 @@ export default function Workshop({
     )
   return (
     <main className="demoPage">
-      <header>
-        <Link className="demoHome" href="/">
-          <ArrowLeft size={18} /> Equipment
-        </Link>
-        <span>
-          ShareKit <b>Demo</b>
-        </span>
-      </header>
+      {state?.view === 'admin' ? (
+        <header className="staffBar">
+          <span>
+            ShareKit <b>Admin</b>
+          </span>
+          <div className="demoIdentity">
+            <b className="avatar admin" aria-hidden="true">
+              JR
+            </b>
+            <div>
+              <strong>{state.name}</strong>
+              <small>Admin</small>
+            </div>
+            <button onClick={switchAccount} disabled={busy}>
+              <UsersRound size={16} />
+              Switch account
+            </button>
+          </div>
+        </header>
+      ) : (
+        <header>
+          <Link className="demoHome" href="/">
+            <ArrowLeft size={18} /> Equipment
+          </Link>
+          <span>
+            ShareKit <b>Demo</b>
+          </span>
+        </header>
+      )}
       <div
         className={
           people
             ? 'rosterWorkspace directoryWorkspace'
             : importing
               ? 'rosterWorkspace'
-              : 'demoWorkspace'
+              : state?.view === 'admin'
+                ? 'staffWorkspace'
+                : 'demoWorkspace'
         }
       >
-        {!people && !importing && (
-          <Poster
-            requested={intent}
-            reserved={!!(state && state.view !== 'choose' && state.hour)}
-          />
+        {state && state.view !== 'admin' && (
+          <Poster requested={intent} reserved={!!(state.view === 'member' && state.hour)} />
         )}
         <div className="demoBody" ref={heading} tabIndex={-1}>
           <fieldset disabled={busy} aria-busy={busy}>
-            {state && state.view !== 'choose' && (
+            {state?.view === 'member' && (
               <div className="demoIdentity">
-                <b className={'avatar ' + state.view}>{state.view === 'member' ? 'AB' : 'JR'}</b>
+                <b className="avatar member">AB</b>
                 <div>
                   <strong>{state.name}</strong>
-                  <small>{state.view === 'member' ? 'Member' : 'Admin'}</small>
+                  <small>Member</small>
                 </div>
-                <button onClick={() => act('leave')}>
+                <button onClick={switchAccount}>
                   <UsersRound size={16} /> Switch account
                 </button>
               </div>
@@ -517,9 +472,17 @@ export default function Workshop({
                     run={(action, data) => void refresh(action, undefined, state.revision, data)}
                   />
                 ) : (
-                  <Admin
-                    state={state}
-                    plan={() => plan(true)}
+                  <AdminDesk
+                    bookings={state.bookings}
+                    plan={() => {
+                      plan(true)
+                      window.scrollTo({ top: 0 })
+                    }}
+                    manage={(unit) => {
+                      manageUnit(unit)
+                      plan(true)
+                      window.scrollTo({ top: 0 })
+                    }}
                     open={() => navigate(true)}
                     directory={() => act('directory')}
                   />
