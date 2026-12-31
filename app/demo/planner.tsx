@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
+import type { DeskSelection } from './admin-desk'
 import type { Selection } from '../../lib/booking-link'
 import {
   ArrowLeft,
@@ -35,6 +36,8 @@ type Config = {
   peer: boolean
   initialDate: string
   requested?: Selection
+  managedUnit?: DeskSelection
+  switchAccount?: () => void
   back: () => void
   onChange: () => void
 }
@@ -151,12 +154,22 @@ function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
   )
 }
 
-export function Planner({ revision, peer, initialDate, requested, onChange, back }: Config) {
-  const [tag, setTag] = useState(requested?.tag ?? 'CAM-001')
+export function Planner({
+  managedUnit,
+  switchAccount,
+  revision,
+  peer,
+  initialDate,
+  requested,
+  onChange,
+  back,
+}: Config) {
+  const initialVisit = managedUnit?.visit ?? requested
+  const [tag, setTag] = useState(managedUnit?.tag ?? requested?.tag ?? 'CAM-001')
   const [choice, select] = useState<Visit>({
-    date: requested?.date ?? initialDate,
-    start: requested?.start ?? 10,
-    end: requested?.end ?? 12,
+    date: initialVisit?.date ?? initialDate,
+    start: initialVisit?.start ?? 10,
+    end: initialVisit?.end ?? 12,
   })
   const id = typeFor(tag)
   const item = gear[id]
@@ -164,6 +177,16 @@ export function Planner({ revision, peer, initialDate, requested, onChange, back
   const { schedule, ready, busy, offline, expired, result, submit, clear, refresh, retry } =
     useSchedule(revision, peer, tag, visit, onChange)
   const desk = schedule?.desk
+  // A desk shortcut identifies a visit. Only the current schedule can authorize its actions.
+  const pickup =
+    desk && managedUnit?.visit && tag === managedUnit.tag
+      ? schedule.entries.find(
+          (entry) =>
+            entry.id === managedUnit.visit?.id &&
+            entry.version === managedUnit.visit?.version &&
+            entry.state === 'reserved',
+        )
+      : undefined
   const days = schedule?.calendar.days ?? []
   const first = days.find((d) => d.date === visit.date)?.first ?? 19
   const valid = visit.start >= first && visit.end <= 18 && visit.start < visit.end
@@ -195,14 +218,20 @@ export function Planner({ revision, peer, initialDate, requested, onChange, back
   const heading = desk ? 'Workshop schedule' : 'Book equipment'
   return (
     <main className="planner">
-      <header className="planTop">
+      <header className={switchAccount ? 'planTop staffPlan' : 'planTop'}>
         <button onClick={back}>
           <ArrowLeft size={18} />
-          {desk ? 'Pickup desk' : 'My equipment'}
+          {switchAccount ? 'Pickup desk' : 'My equipment'}
         </button>
-        <Link href="/" className="deskLink">
-          Browse equipment <ArrowUpRight size={15} />
-        </Link>
+        {switchAccount ? (
+          <button className="staffSwitch" onClick={switchAccount} disabled={busy}>
+            <UsersRound size={16} /> Switch account
+          </button>
+        ) : (
+          <Link href="/" className="deskLink">
+            Browse equipment <ArrowUpRight size={15} />
+          </Link>
+        )}
       </header>
       {expired ? (
         <p role="alert">This session has changed. Go back to sign in again.</p>
@@ -228,6 +257,20 @@ export function Planner({ revision, peer, initialDate, requested, onChange, back
               <span>{desk ? 'Admin' : Math.max(0, 3 - schedule.used) + ' of 3 bookings left'}</span>
             </div>
           </div>
+          {pickup && (
+            <section aria-label="Selected reservation" className="staffPickup">
+              <div>
+                <b>
+                  {pickup.name} · {pickup.tag}
+                </b>
+                <span>{when(pickup)} Eastern time</span>
+                {pickup.warning && <strong>{message[pickup.warning]}</strong>}
+              </div>
+              <fieldset disabled={!ready || !!retry}>
+                <DeskCheck key={pickup.id + '-' + pickup.version} entry={pickup} submit={submit} />
+              </fieldset>
+            </section>
+          )}
           <fieldset disabled={busy || !!retry}>
             <div className="planGrid">
               <div className="planItem">
@@ -262,6 +305,11 @@ export function Planner({ revision, peer, initialDate, requested, onChange, back
                   {item.area} · {item.storage} · {item.daily ? 'Full day' : 'Hourly'}
                 </p>
                 {item.training && <p className="planRule">{item.training}</p>}
+                {desk && (
+                  <Link href="/" className="deskLink">
+                    Browse equipment <ArrowUpRight size={15} />
+                  </Link>
+                )}
                 {desk && synced && <Clearances key={tag} schedule={schedule} submit={submit} />}
               </div>
               <section className="planWhen">
@@ -516,7 +564,7 @@ export function Planner({ revision, peer, initialDate, requested, onChange, back
                       Release block
                     </button>
                   )}
-                  {desk && entry.state === 'reserved' && (
+                  {desk && entry.state === 'reserved' && entry.id !== pickup?.id && (
                     <DeskCheck entry={entry} submit={submit} />
                   )}
                 </article>
