@@ -334,9 +334,33 @@
   font-size: 14px;
 }
 .demoReset {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   min-height: 44px;
-  margin-top: 16px;
-  color: var(--soft);
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  color: #754022;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.demoReset:hover {
+  background: #fff4e8;
+}
+.demoPage .demoResetNotice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 16px;
+  color: #21563e;
+  background: #eef7f0;
+  border-radius: 16px;
+  font-weight: 650;
+  margin-bottom: 20px;
+}
+.demoResetNotice svg {
+  flex: none;
 }
 .demoIdentity {
   gap: 12px;
@@ -459,12 +483,29 @@
 .demoConfirm p {
   margin: 12px 0 24px;
 }
+.demoConfirm p span,
+.demoConfirm p strong {
+  display: block;
+  margin-top: 10px;
+}
+.demoConfirm p strong {
+  color: #982c10;
+}
 .demoConfirm div {
   display: flex;
   gap: 14px;
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
+}
+.demoConfirm .demoText {
+  padding: 0 9px;
+  border-radius: 28px;
+}
+.demoConfirm button:focus-visible,
+.demoReset:focus-visible {
+  outline: 2px solid #a13407;
+  outline-offset: 2px;
 }
 .demoConfirm .demoPrimary {
   width: auto;
@@ -566,8 +607,10 @@
   .demoPage .demoNote {
     font-size: 13px;
   }
-  .demoReset {
-    margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .demoPage header:not(.staffBar) > span {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -621,9 +664,6 @@
   margin-left: auto;
   color: var(--rust);
   flex: none;
-}
-.memberHome .demoReset {
-  margin-top: 20px;
 }
 .demoQuick {
   border-top: 1px solid var(--edge);

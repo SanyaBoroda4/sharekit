@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import { clearDemoLists } from '../lists'
 import { readDemo } from './read-demo'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -218,18 +219,23 @@ function Member({
 }
 
 export default function Workshop({
-  peer,
+  peer: initialPeer,
+  resetPrompt,
   bookings,
   trainingPage,
   requestsPage,
   requested,
 }: {
   peer: boolean
+  resetPrompt?: boolean
   bookings: boolean
   trainingPage: boolean
   requestsPage: boolean
   requested?: Selection
 }) {
+  const [peer, setPeer] = useState(initialPeer)
+  const promptOnce = useRef(resetPrompt)
+  const [resetMessage, setResetMessage] = useState('')
   const [list, showList] = useState(bookings)
   const [intent, setIntent] = useState(requested)
   const [managedUnit, manageUnit] = useState<DeskSelection>()
@@ -250,6 +256,17 @@ export default function Workshop({
   const inFlight = useRef(false)
   const resync = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
+  const clearSelection = useCallback(() => {
+    setIntent(undefined)
+    manageUnit(undefined)
+    showRequests(false)
+    setMove(undefined)
+    showList(false)
+    showTraining(false)
+    setPeer(false)
+    window.history.replaceState(null, '', '/demo')
+    window.scrollTo({ top: 0 })
+  }, [])
   const refresh = useCallback(
     async (
       action?: DemoAction,
@@ -270,6 +287,7 @@ export default function Workshop({
       inFlight.current = true
       setBusy(true)
       setError('')
+      if (action) setResetMessage('')
       try {
         const read = () => readDemo((signal) => fetch('/api/demo', { cache: 'no-store', signal }))
         let res = action
@@ -279,6 +297,7 @@ export default function Workshop({
               body: JSON.stringify({ action, hour, ...roster }),
             })
           : await read()
+        const didReset = action === 'reset' && res.ok
         if (res.status === 409) {
           const { error } = await res.json()
           res = await read()
@@ -288,6 +307,16 @@ export default function Workshop({
         }
         if (!res.ok) throw new Error()
         let updated: DemoState = await res.json()
+        if (didReset) {
+          clearSelection()
+          const cleared = await clearDemoLists()
+          setResetMessage(
+            cleared
+              ? 'Demo reset. You can start fresh.'
+              : 'Workshop reset. This browser blocked clearing saved and recently viewed items.',
+          )
+          channel.current?.postMessage('reset')
+        }
         // A second tab can switch accounts while the directory is loading.
         // Discard the old answer before it can render, then check the shared session again.
         while (resync.current) {
@@ -306,13 +335,18 @@ export default function Workshop({
         }
         // A confirmation belongs to the view that opened it. Never apply it to a
         // reservation or account loaded by a later refresh from another tab.
-        ask(null)
+        if (promptOnce.current) {
+          // A link can open the question. Only the confirmation button can erase data.
+          promptOnce.current = false
+          window.history.replaceState(null, '', '/demo')
+          ask('reset')
+        } else ask(null)
         setState(updated)
         if (updated.view !== 'admin') manageUnit(undefined)
         if (updated.view === 'choose' || action === 'leave') plan(false)
         if (updated.view !== 'admin' || action === 'directory') showMembers(false)
         if (action && action !== 'preview') {
-          if (action !== 'directory') channel.current?.postMessage('refresh')
+          if (action !== 'directory' && !didReset) channel.current?.postMessage('refresh')
           if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
             heading.current?.focus()
         }
@@ -325,11 +359,16 @@ export default function Workshop({
         inFlight.current = false
       }
     },
-    [],
+    [clearSelection],
   )
   useEffect(() => {
-    function sync() {
+    function sync(event?: Event) {
       dialog.current?.close()
+      if (event instanceof MessageEvent && event.data === 'reset') {
+        promptOnce.current = false
+        clearSelection()
+        setResetMessage('Demo reset in another tab.')
+      }
       void refresh()
     }
     const updates =
@@ -343,7 +382,7 @@ export default function Workshop({
       channel.current = null
       updates?.close()
     }
-  }, [refresh])
+  }, [refresh, clearSelection])
   useEffect(() => {
     if (confirm) dialog.current?.showModal()
   }, [confirm])
@@ -377,15 +416,8 @@ export default function Workshop({
   }
   function switchAccount() {
     if (busy) return
-    setIntent(undefined)
-    manageUnit(undefined)
-    showRequests(false)
-    setMove(undefined)
-    showList(false)
-    showTraining(false)
-    window.history.replaceState(null, '', '/demo')
+    clearSelection()
     act('leave')
-    window.scrollTo({ top: 0 })
   }
   function navigate(importList: boolean) {
     setState((prev) =>
@@ -438,6 +470,11 @@ export default function Workshop({
         }}
       />
     )
+  const resetButton = state && (
+    <button className="demoReset" disabled={busy} onClick={() => ask('reset')}>
+      <RefreshCw size={15} /> Reset demo
+    </button>
+  )
   return (
     <main className="demoPage">
       {state?.view === 'admin' ? (
@@ -445,6 +482,7 @@ export default function Workshop({
           <span>
             ShareKit <b>Admin</b>
           </span>
+          {resetButton}
           <div className="demoIdentity">
             <b className="avatar admin" aria-hidden="true">
               JR
@@ -467,6 +505,7 @@ export default function Workshop({
           <span>
             ShareKit <b>Demo</b>
           </span>
+          {resetButton}
         </header>
       )}
       <div
@@ -498,6 +537,11 @@ export default function Workshop({
                   <UsersRound size={16} /> Switch account
                 </button>
               </div>
+            )}
+            {choosingAccount && resetMessage && (
+              <p role="status" className="demoResetNotice">
+                <Check size={17} /> {resetMessage}
+              </p>
             )}
             {error && <p role="alert">{error}</p>}
             {!state &&
@@ -555,11 +599,6 @@ export default function Workshop({
                 )}
               </div>
             )}
-            {state && (
-              <button className="demoReset" onClick={() => ask('reset')}>
-                <RefreshCw size={14} /> Reset demo
-              </button>
-            )}
           </fieldset>
         </div>
       </div>
@@ -567,16 +606,26 @@ export default function Workshop({
         <dialog
           ref={dialog}
           aria-labelledby="confirmTitle"
+          aria-describedby="confirmInfo"
           className="demoConfirm"
           onClose={() => ask(null)}
         >
           <h2 id="confirmTitle">
             {confirm === 'reset' ? 'Reset your demo?' : 'Cancel this reservation?'}
           </h2>
-          <p>
-            {confirm === 'reset'
-              ? 'This clears the booking, inbox and imported profiles for both demo accounts in this browser.'
-              : 'The camera will be available again in your demo.'}
+          <p id="confirmInfo">
+            {confirm === 'reset' ? (
+              <>
+                All demo accounts in this browser will lose their bookings, verified inductions,
+                training requests, licence checks, imported members and messages.
+                <span>
+                  Saved and recently viewed items will clear. Workshop settings will reset.
+                </span>
+                <strong>This can’t be undone.</strong>
+              </>
+            ) : (
+              'The camera will be available again in your demo.'
+            )}
           </p>
           <div>
             <button className="demoText" onClick={() => dialog.current?.close()}>

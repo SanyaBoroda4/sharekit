@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
+import { fullyVisible } from './visible-control'
+
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const box = (p: Page, name: string) => p.getByRole('combobox', { name, exact: true })
 async function switchTo(p: Page, desk: boolean, training = false) {
@@ -90,6 +92,61 @@ test('a private request leaves the laser free until a verified grant books the o
   await expect(button(p, 'Request induction')).toBeEnabled()
   await expect(button(p, 'Confirm booking')).toBeDisabled()
 })
+test('reset at the desk removes completed inductions, automatic bookings and pending training', async ({
+  page: p,
+  context,
+}) => {
+  // Two requests, a completed induction and a second live tab on a phone.
+  test.slow()
+  await p.setViewportSize({ width: 393, height: 852 })
+  await ask(p)
+  await switchTo(p, true, true)
+  await button(p, 'Record completed induction').click()
+  await button(p, 'Confirm training').click()
+  await expect(p.getByRole('region', { name: 'Induction updates' })).toHaveCount(0)
+  await switchTo(p, false)
+  await box(p, 'Equipment').selectOption('VAN')
+  await box(p, 'Workshop date').selectOption({ index: 2 })
+  await button(p, 'Request induction').click()
+  await expect(p.getByText('Awaiting training', { exact: true })).toBeVisible()
+  await button(p, 'My equipment').click()
+  await expect(button(p, 'My bookings (1)')).toBeVisible()
+  await expect(p.getByText('Booking confirmed after training')).toBeVisible()
+  await button(p, 'Switch account').click()
+  await button(p, 'Sign in as Admin').click()
+  await expect(button(p, 'Training requests (1)')).toBeVisible()
+  await fullyVisible(button(p, 'Reset demo'))
+  const other = await context.newPage()
+  await other.goto('/demo?requests=1')
+  await expect(other.getByRole('region', { name: 'Induction updates' })).toContainText('VAN-001')
+  await button(p, 'Reset demo').click()
+  await expect(p.getByRole('dialog')).toContainText('verified inductions')
+  await button(p, 'Keep demo').click()
+  await expect(button(p, 'Training requests (1)')).toBeVisible()
+  await expect(button(p, 'Open LSR-001')).toBeVisible()
+  await button(p, 'Reset demo').click()
+  await button(p, 'Confirm reset').click()
+  await expect(p.getByRole('status')).toContainText('Demo reset')
+  await expect(button(other, 'Sign in as Admin')).toBeVisible()
+  await button(other, 'Sign in as Admin').click()
+  await expect(button(other, 'Training requests (0)')).toBeVisible()
+  await expect(other.getByText('No reservations yet')).toBeVisible()
+  await other.close()
+  await p.reload()
+  await button(p, 'Switch account').click()
+  await button(p, 'Sign in as Member').click()
+  await expect(button(p, 'My bookings (0)')).toBeVisible()
+  await button(p, 'My training').click()
+  await expect(p.getByText('No training requests to review.')).toBeVisible()
+  await expect(p.getByText(/No training recorded yet/)).toBeVisible()
+  await expect(p.getByText('Training history')).toHaveCount(0)
+  await button(p, 'My equipment').click()
+  await button(p, 'Book equipment').click()
+  await box(p, 'Equipment').selectOption('LSR')
+  await expect(button(p, 'Request induction')).toBeEnabled()
+  await expect(button(p, 'Confirm booking')).toBeDisabled()
+})
+
 test('a staff decline explains the reason and the member can ask again', async ({ page: p }) => {
   await ask(p)
   await switchTo(p, true, true)

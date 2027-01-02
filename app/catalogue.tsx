@@ -28,6 +28,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Menu,
+  RefreshCw,
   Heart,
   SquarePlus,
 } from 'lucide-react'
@@ -1092,6 +1093,11 @@ function MemberCatalogue({
                 </Link>
               )}
               {nav}
+              {demo && (
+                <Link href="/demo?reset=1" className="demoLink" prefetch={false}>
+                  <RefreshCw size={17} /> Reset demo
+                </Link>
+              )}
               {!installation.standalone && (
                 <button onClick={() => navStack.open('install')}>
                   <SquarePlus size={17} /> Add to Home Screen

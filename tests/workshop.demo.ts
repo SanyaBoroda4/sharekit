@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fullyVisible } from './visible-control'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -67,6 +68,53 @@ test('a second browser starts clean and can reset only its own demo', async ({ p
   } finally {
     await other.close()
   }
+})
+
+test('the phone menu offers a safe reset and only clears demo lists after success', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/demo')
+  await fullyVisible(button(page, 'Reset demo'))
+  await choose(page, 'Member')
+  await fullyVisible(button(page, 'Reset demo'))
+  await page.evaluate(() => {
+    localStorage.setItem('sharekit.saved.v1', '["CAM"]')
+    localStorage.setItem('sharekit.saved.v2.LSR', '1')
+    localStorage.setItem('sharekit.recent.v1', '["CAM","LSR"]')
+    localStorage.setItem('unrelated', 'stay')
+  })
+  const storage = () => page.evaluate(() => ({ ...localStorage }))
+  const before = await storage()
+  await page.goto('/')
+  await button(page, 'Menu').click()
+  const link = page.getByRole('link', { name: 'Reset demo' })
+  await expect(link).toBeVisible()
+  await link.click()
+  await expect(button(page, 'Keep demo')).toBeFocused()
+  await fullyVisible(button(page, 'Confirm reset'))
+  await button(page, 'Keep demo').click()
+  expect(await storage()).toEqual(before)
+  await page.route('**/api/demo', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 409, json: { error: 'stale' } })
+      : route.continue(),
+  )
+  await button(page, 'Reset demo').click()
+  await button(page, 'Confirm reset').click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(await storage()).toEqual(before)
+  await page.unroute('**/api/demo')
+  await button(page, 'Reset demo').click()
+  await button(page, 'Confirm reset').click()
+  await expect(button(page, 'Sign in as Member')).toBeVisible()
+  expect(await storage()).toEqual({ unrelated: 'stay' })
+  await page.reload()
+  await expect(button(page, 'Sign in as Member')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Equipment', exact: true }).click()
+  await expect(button(page, 'Saved equipment, 0')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Recently viewed' })).toHaveCount(0)
 })
 
 test('another tab cannot confirm an old reset after a new booking', async ({ page, context }) => {

@@ -12,6 +12,16 @@ export const metadata = { title: 'Demo accounts · ShareKit' }
 export default async function Demo({ searchParams }: { searchParams: Promise<Query> }) {
   if (!demoOrigin()) notFound()
   const query = await searchParams
+  if (query.reset === '1')
+    return (
+      <Workshop
+        resetPrompt
+        peer={false}
+        bookings={false}
+        trainingPage={false}
+        requestsPage={false}
+      />
+    )
   const peer = query.peer === '1'
   const training = query.training === '1'
   const requests = !peer && !training && query.requests === '1'
