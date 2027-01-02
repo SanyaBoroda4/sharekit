@@ -606,7 +606,7 @@
     "area": "Vehicle bay",
     "storage": "Parking space V1",
     "contents": "Two front seats, a cargo partition, tie-down straps and a folding trolley. Collect keys at the desk.",
-    "training": "Van training and a valid driver’s licence verified by staff through the return date are required.",
+    "training": "Van training is required to book. Bring your original driving licence to pickup. It must be valid through the return date.",
     "daily": true,
     "onsite": false,
     "codes": [

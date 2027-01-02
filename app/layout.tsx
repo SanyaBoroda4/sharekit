@@ -8,7 +8,10 @@ export const metadata: Metadata = {
   description: 'Browse shared workshop tools and find equipment for your next project.',
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: 'ShareKit', statusBarStyle: 'default' },
-  icons: { apple: { url: '/sharekit-180.png', sizes: '180x180', type: 'image/png' } },
+  icons: {
+    icon: '/sharekit-192.png',
+    apple: { url: '/sharekit-180.png', sizes: '180x180', type: 'image/png' },
+  },
 }
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

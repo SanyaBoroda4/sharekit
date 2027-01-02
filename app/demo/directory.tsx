@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, ChevronDown, FileSpreadsheet, Search, X } from 'lucide-react'
 import type { DemoPerson } from '../../lib/demo'
-import { when, type Entry } from '../../lib/schedule'
+import { matchesMember, when, type Entry } from '../../lib/schedule'
 
 const statusLabels = { active: 'Active', pending: 'Pending', disabled: 'Disabled' } as const
 const roles = { member: 'Member', admin: 'Admin', staff: 'Staff' }
@@ -14,17 +14,19 @@ const pageSize = 20
 type Filter = 'all' | DemoPerson['status']
 
 export function Directory({
+  initialSearch,
   people,
   bookings,
   back,
   openImport,
 }: {
+  initialSearch: string
   people: DemoPerson[]
   bookings: Entry[]
   back: () => void
   openImport: () => void
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialSearch)
   const [status, filter] = useState<Filter>('all')
   const [expanded, expand] = useState<DemoPerson | null>(null)
   const [limit, setLimit] = useState(pageSize)
@@ -33,7 +35,7 @@ export function Directory({
   const results = people.filter(
     (p) =>
       (status === 'all' || p.status === status) &&
-      (p.name.toLowerCase().includes(term) || p.email?.toLowerCase().includes(term)),
+      (matchesMember(p.name, term) || p.email?.toLowerCase().includes(term)),
   )
   const filters: Filter[] = ['all', 'active', 'pending']
   if (people.some((p) => p.status === 'disabled')) filters.push('disabled')
@@ -55,9 +57,7 @@ export function Directory({
           Import members
         </button>
       </div>
-      <h1>
-        Members<span aria-hidden="true">.</span>
-      </h1>
+      <h1>Members</h1>
       <div className="deskSearch personSearch">
         <Search size={21} aria-hidden="true" />
         <input

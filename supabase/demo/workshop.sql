@@ -44,7 +44,7 @@ create index on review.rooms (expires_at);
 
 -- Each command takes the digest of the server-issued cookie and no workshop or person ID.
 -- A revision belongs to one room. It changes after every successful write.
-create function review.step(key_hash text, expected uuid, action text, requested_hour int,
+create or replace function review.step(key_hash text, expected uuid, action text, requested_hour int,
   batch jsonb default null, proof text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -52,23 +52,40 @@ declare
   actor sharekit.members;
   borrower sharekit.members;
   day_after date := (now() at time zone 'America/New_York')::date + 1;
-  expired uuid;
+  discarded uuid;
   result jsonb;
   report jsonb;
   quick booking.slots;
   start_hour int;
   bookings jsonb;
+  training jsonb;
 begin
   if action = 'new' then
     -- Serialize cleanup, the capacity check and creation across first visits.
     perform pg_advisory_xact_lock(730019);
-    for expired in delete from review.rooms where expires_at <= now() returning space_id loop
-      delete from booking.slots where space_id=expired;
-      delete from booking.units where space_id=expired;
-      delete from sharekit.members where space_id = expired;
-      delete from sharekit.spaces where id = expired;
+  else
+    select * into room from review.rooms where digest = key_hash and expires_at > now() for update;
+    if not found then return '{"error":"expired"}'; end if;
+    if action <> 'read' and room.revision is distinct from expected then return '{"error":"stale"}'; end if;
+  end if;
+
+  if action in ('new','reset') then
+    -- Reset only the locked browser's fictional room. Rebuild it atomically with
+    -- the same defaults as a first visit, without extending the cookie lifetime.
+    if action='reset' and exists(select from sharekit.members
+      where space_id=room.space_id and auth_id is not null) then return '{"error":"denied"}'; end if;
+    for discarded in delete from review.rooms
+      where (action='new' and expires_at<=now())
+         or (action='reset' and digest=key_hash and space_id=room.space_id)
+      returning space_id loop
+      delete from booking.slots where space_id=discarded;
+      delete from booking.units where space_id=discarded;
+      delete from sharekit.loan_history where space_id=discarded;
+      delete from sharekit.staff_changes where space_id=discarded;
+      delete from sharekit.members where space_id=discarded;
+      delete from sharekit.spaces where id=discarded;
     end loop;
-    if (select count(*) from review.rooms) >= 512 then return '{"error":"full"}'; end if;
+    if action='new' and (select count(*) from review.rooms) >= 512 then return '{"error":"full"}'; end if;
     if extract(isodow from day_after) = 7 then day_after := day_after + 1; end if;
     insert into sharekit.spaces default values returning id into room.space_id;
     perform review.equip(room.space_id,day_after);
@@ -76,37 +93,18 @@ begin
       values (room.space_id, 'Ada Baker', 'active','ada.baker@example.org') returning id into room.member_id;
     insert into sharekit.members(space_id, display_name, membership, role, contact)
       values (room.space_id, 'Jordan Reyes', 'active', 'admin','jordan.reyes@example.org') returning id into room.admin_id;
-    insert into review.rooms(digest, space_id, member_id, admin_id, pickup)
-      values (key_hash, room.space_id, room.member_id, room.admin_id, day_after) returning * into room;
-  else
-    select * into room from review.rooms where digest = key_hash and expires_at > now() for update;
-    if not found then return '{"error":"expired"}'; end if;
-    if action <> 'read' and room.revision is distinct from expected then return '{"error":"stale"}'; end if;
+    insert into review.rooms(digest, space_id, member_id, admin_id, pickup, expires_at)
+      values (key_hash, room.space_id, room.member_id, room.admin_id, day_after,
+        coalesce(room.expires_at,now()+interval '1 day')) returning * into room;
+    return jsonb_build_object('revision',room.revision,'view','choose');
   end if;
 
-  if action in ('leave','reset') then
-    delete from booking.viewers where space_id=room.space_id;
-  end if;
   if action in ('member','admin') and room.actor_id is null then
     room.actor_id := case action when 'member' then room.member_id else room.admin_id end;
-  elsif action in ('leave','reset') then
+  elsif action='leave' then
+    delete from booking.viewers where space_id=room.space_id;
     room.actor_id := null;
-    if action = 'reset' then
-      delete from sharekit.members where space_id=room.space_id
-        and membership='pending' and auth_id is null and role='member';
-      delete from booking.slots where space_id=room.space_id;
-      delete from booking.units where space_id=room.space_id;
-      delete from booking.receipts where space_id=room.space_id;
-      if room.peer_id is not null then
-        update review.rooms set peer_id=null where digest=key_hash;
-        delete from sharekit.members where space_id=room.space_id and id=room.peer_id;
-      end if;
-      if extract(isodow from day_after)=7 then day_after:=day_after+1; end if;
-      room.pickup:=day_after;
-      perform review.equip(room.space_id,room.pickup);
-      room.notice := null;
-    end if;
-  elsif action not in ('new','read','reserve','cancel','preview','import','directory') or action is null then
+  elsif action not in ('read','reserve','cancel','preview','import','directory') or action is null then
     return '{"error":"denied"}';
   end if;
 
@@ -163,7 +161,7 @@ begin
   if action='directory' and actor.role is distinct from 'admin' then
     return '{"error":"denied"}';
   end if;
-  if action not in ('new','read','preview','directory') and (action<>'import' or report ? 'added') then
+  if action not in ('read','preview','directory') and (action<>'import' or report ? 'added') then
     update review.rooms set actor_id = room.actor_id, pickup=room.pickup,
       notice = room.notice, revision = gen_random_uuid()
     where digest = key_hash returning * into room;
@@ -171,6 +169,13 @@ begin
 
   result := jsonb_build_object('revision',room.revision,'view',coalesce(actor.role,'choose'));
   if room.actor_id is null then return result; end if;
+  training:=booking.request_list(room.space_id,actor.id,actor.role='admin');
+  result:=result||jsonb_build_object('requests',jsonb_array_length(training));
+  if actor.role='member' then
+    result:=result||jsonb_build_object('renewals',(select count(*) from
+      jsonb_array_elements(booking.qualifications(room.space_id,actor.id)) q
+      where q->>'soon'='true' or q->>'state' in ('expired','changed')));
+  end if;
   bookings:=booking.entries(room.space_id,actor.id,actor.role='admin',clock_timestamp());
   result := result || jsonb_build_object('name',actor.display_name,'date',room.pickup,
     'hour',start_hour,'bookings',(select coalesce(jsonb_agg(e),'[]') from jsonb_array_elements(bookings) e where e->>'state'<>'maintenance'));
@@ -189,7 +194,10 @@ begin
     result := result || jsonb_build_object('borrower',borrower.display_name);
   end if;
   if actor.role='admin' then
-    result := result || jsonb_build_object('pending',(select count(*) from sharekit.members
+    result := result || jsonb_build_object('agenda',jsonb_build_object(
+      'today',(now() at time zone 'America/New_York')::date,
+      'days',booking.calendar(room.space_id,now())->'days','training',training),
+      'pending',(select count(*) from sharekit.members
       where space_id=room.space_id and membership='pending'));
     if report is not null then result := result || jsonb_build_object('roster',report); end if;
     -- Only an explicit directory request returns the fictional profiles. Never return auth

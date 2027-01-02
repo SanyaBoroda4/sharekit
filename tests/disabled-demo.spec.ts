@@ -4,6 +4,14 @@ test('normal deployments have no demo entry point or role switching', async ({ p
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'See search results' })).toBeEnabled()
   await expect(page.getByRole('link', { name: 'Try demo', includeHidden: true })).toHaveCount(0)
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  if (await menu.isVisible()) {
+    await menu.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  }
+  await expect(page.getByText('Reset demo', { exact: true })).toHaveCount(0)
+  expect((await page.request.get('/demo?reset=1')).status()).toBe(404)
+  expect((await page.request.post('/api/demo', { data: { action: 'reset' } })).status()).toBe(404)
   expect((await page.request.get('/demo')).status()).toBe(404)
   expect((await page.request.get('/api/demo')).status()).toBe(404)
   const booking = { op: 'view', tag: 'CAM-001' }

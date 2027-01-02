@@ -55,6 +55,39 @@ begin
 end $$;
 
 reset role;
+-- Reset should restore the same clean workshop as a first visit, including
+-- settings that belong to a workshop rather than to individual machines.
+do $$
+declare
+  r review.rooms;
+  fresh review.rooms;
+  untouched review.rooms;
+  answer jsonb;
+begin
+  select * into r from review.rooms where digest=repeat('b',64);
+  select * into untouched from review.rooms where digest=repeat('a',64);
+  insert into booking.renewals values(r.space_id,'LSR',36);
+  insert into booking.closures values(r.space_id,r.pickup+2);
+  update booking.units set held=true, model_revision=2 where space_id=r.space_id and tag='LSR-001';
+  insert into booking.clearance(space_id,tag,member_id,kind,granted,checked_by,checked_at,valid_through)
+    values(r.space_id,'VAN-001',r.member_id,'licence',true,r.admin_id,now(),r.pickup+90);
+  answer:=review.step(r.digest,r.revision,'reset',null);
+  assert answer->>'view'='choose';
+  select * into fresh from review.rooms where digest=r.digest;
+  assert fresh.revision<>r.revision and fresh.expires_at=r.expires_at;
+  assert review.step(r.digest,r.revision,'reset',null)->>'error'='stale';
+  assert review.book(r.digest,r.revision,'{}',false)->>'error'='stale_session';
+  assert booking.training_months(fresh.space_id,'LSR-001')=12;
+  assert not exists(select from booking.closures where space_id in (r.space_id,fresh.space_id));
+  assert not exists(select from booking.clearance where space_id in (r.space_id,fresh.space_id));
+  assert not exists(select from booking.units where space_id=fresh.space_id and (held or model_revision<>1));
+  assert (select count(*) from booking.units where space_id=fresh.space_id)=(select count(*) from review.inventory);
+  assert (select count(*) from booking.slots where space_id=fresh.space_id)=1;
+  assert exists(select from booking.slots where space_id=fresh.space_id and state='maintenance' and tag='CAM-002');
+  assert review.step(untouched.digest,null,'read',null)->>'hour'='14';
+  assert (select revision from review.rooms where digest=untouched.digest)=untouched.revision;
+end $$;
+
 -- The next visit must not restore an expired workshop or leave its inbox behind.
 update review.rooms set expires_at = now() - interval '1 second' where digest = repeat('b',64);
 do $$

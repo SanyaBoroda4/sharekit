@@ -1,6 +1,13 @@
 'use client'
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import Image from 'next/image'
 import { EquipmentPhoto } from './equipment-photo'
 import Link from 'next/link'
@@ -28,6 +35,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Menu,
+  RefreshCw,
   Heart,
   SquarePlus,
 } from 'lucide-react'
@@ -48,6 +56,9 @@ import {
   unitStatus,
 } from '../lib/catalogue'
 import Adviser from './adviser'
+import { Pending } from './pending'
+import { useRouter } from 'next/navigation'
+import { SwitchAccount } from './demo/switch-account'
 import { captureTiles, panelMotion, pulse } from './motion'
 import { nextOpening } from '../lib/window'
 import { useNavigation, type PanelTrigger, type Sheet } from './navigation'
@@ -151,7 +162,8 @@ function TimePicker({
   const [draft, edit] = useState(() => ({ iso: days[value.day].iso, slot: value }))
   const retained = onDate(days, draft.iso, draft.slot)
   const current = retained ?? value
-  const s = daily && days[current.day].earliest > 9 ? { ...current, day: current.day + 1 } : current
+  const s =
+    daily && days[current.day].earliest > 9 ? { ...current, day: current.day + 1 } : current
   function set(slot: Slot) {
     edit({ iso: days[slot.day].iso, slot })
   }
@@ -323,10 +335,11 @@ function UnitPicker({
 
 export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; demo: boolean }) {
   const availability = useAvailability(demo)
+  const router = useRouter()
   const admin = availability.role === 'admin'
   useEffect(() => {
-    if (admin) window.location.replace('/demo')
-  }, [admin])
+    if (admin) router.replace('/demo')
+  }, [admin, router])
   if (demo && availability.failed && !availability.role) {
     return (
       <main className="wrap">
@@ -341,7 +354,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   if (admin || (demo && !availability.role)) {
     return (
       <main className="wrap">
-        <p role="status">Opening Northfield Workshop…</p>
+        <Pending />
       </main>
     )
   }
@@ -364,7 +377,6 @@ function MemberCatalogue({
   const { days: dates, slot, setSlot, expired } = useWorkshop(initialDays)
   const days = demo ? dates.map((day) => ({ ...day, live: snapshot })) : dates
   const loading = demo && !snapshot
-  const account = role === 'member' ? 'My equipment' : 'Try demo'
   const navStack = useNavigation()
   const { current, previous, close } = navStack
   const panel = current?.name
@@ -684,7 +696,7 @@ function MemberCatalogue({
             ) : (
               demo && (
                 <Link href="/demo" className="demoLink" prefetch={false}>
-                  {account}
+                  Try demo
                 </Link>
               )
             )}
@@ -708,7 +720,7 @@ function MemberCatalogue({
               <span>Ask AI</span>
             </button>
             <button
-              className="icon mobile"
+              className={'icon mobile' + (role === 'member' ? ' memberMenu' : '')}
               aria-label="Menu"
               onClick={(e) => navStack.open('menu', undefined, e.currentTarget)}
             >
@@ -1038,7 +1050,9 @@ function MemberCatalogue({
           {!matches.length && (
             <div className="empty">
               <h3>
-                {savedOnly && !saved.length ? 'Your saved list is empty' : 'No matching equipment'}
+                {savedOnly && !saved.length
+                  ? 'Your saved list is empty'
+                  : 'No matching equipment'}
               </h3>
               <p>
                 {recovery ??
@@ -1084,12 +1098,19 @@ function MemberCatalogue({
           {panel === 'menu' && (
             <div className="menu">
               <h2>ShareKit</h2>
+              {demo && role === 'member' && <SwitchAccount />}
               {demo && (
                 <Link href="/demo" className="demoLink" prefetch={false}>
-                  {account} <ArrowUpRight size={17} />
+                  {role === 'member' ? 'My equipment' : 'Try demo · Choose account'}
+                  <ArrowUpRight size={17} />
                 </Link>
               )}
               {nav}
+              {demo && (
+                <Link href="/demo?reset=1" className="demoLink" prefetch={false}>
+                  <RefreshCw size={17} /> Reset demo
+                </Link>
+              )}
               {!installation.standalone && (
                 <button onClick={() => navStack.open('install')}>
                   <SquarePlus size={17} /> Add to Home Screen
@@ -1202,8 +1223,8 @@ function MemberCatalogue({
               />
               {!stockFirst && stock}
               <p className="note">
-                {demo ? 'Fictional bookings only. ' : 'Sample times only. '}Saving an item does not
-                reserve it. Check any fees at the desk.
+                {demo ? 'Fictional bookings only. ' : 'Sample times only. '}Saving an item does
+                not reserve it. Check any fees at the desk.
               </p>
               <div className="row">
                 {fave(item, true)}

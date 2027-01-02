@@ -5,6 +5,7 @@ import { command, type DemoState } from '../../../lib/demo'
 import { demoOrigin } from '../../../lib/demo-config'
 import { parseRoster, type RosterSample } from '../../../lib/roster'
 import { sampleCSV } from '../../../lib/roster-samples'
+import { matchesMember } from '../../../lib/schedule'
 import { bookingReply } from '../../../lib/booking-http'
 
 const cookie =
@@ -121,6 +122,29 @@ export async function POST(req: NextRequest) {
   )
     return failure(400)
   const body = await req.json().catch(() => null)
+  if (body?.action === 'memberNames') {
+    if (
+      Object.keys(body).length !== 2 ||
+      typeof body.term !== 'string' ||
+      !body.term.trim() ||
+      body.term.length > 80
+    )
+      return failure(400)
+    try {
+      // Reuse the existing directory check for the current room and sign-in.
+      // Keep emails, IDs, membership status and the full roster off the wire.
+      const state = await run(key, revision, 'directory', null)
+      if (!('view' in state) || state.view !== 'admin' || !state.people) return failure(403)
+      const names = [
+        ...new Set(
+          state.people.filter((p) => matchesMember(p.name, body.term)).map((p) => p.name),
+        ),
+      ].slice(0, 6)
+      return NextResponse.json({ names }, { headers })
+    } catch {
+      return failure(503)
+    }
+  }
   if (body?.action === 'booking') {
     if (typeof body.peer !== 'boolean' || !body.request || Object.keys(body).length !== 3)
       return failure(400)
@@ -149,7 +173,10 @@ export async function POST(req: NextRequest) {
       'sample' in input ? input.sample : undefined,
       'token' in input ? input.token : undefined,
     )
-    if ('error' in value && ['conflict', 'limit', 'hold', 'awaiting_return'].includes(value.error))
+    if (
+      'error' in value &&
+      ['conflict', 'limit', 'hold', 'awaiting_return'].includes(value.error)
+    )
       return bookingReply({ error: value.error }, 409)
     if ('error' in value)
       return failure(value.error === 'stale' || value.error === 'expired' ? 409 : 403)

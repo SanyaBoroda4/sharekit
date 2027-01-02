@@ -44,8 +44,9 @@ export async function checkBookings(db) {
     console.log(
       'Independent connections · one winner for member vs member and member vs maintenance',
     )
-    const date = (await db.query("select booking.calendar($1,now())->'days'->1->>'date' as d", [w]))
-      .rows[0].d
+    const date = (
+      await db.query("select booking.calendar($1,now())->'days'->1->>'date' as d", [w])
+    ).rows[0].d
     const request = (tag, op = 'reserve') => ({
       op,
       tag,
@@ -58,13 +59,17 @@ export async function checkBookings(db) {
       (await sessions[i].query('select booking.write($1,$2,$3) as r', [w, actor, p])).rows[0].r
     // Different units do not share a unit lock. The trainer can meet only one learner.
     const tags = ['LSR-001', 'JIG-001']
+    await db.query(
+      "insert into review.rooms(digest,space_id,member_id,admin_id,pickup) values(repeat('d',64),$1,$2,$3,$4)",
+      [w, users[0], users[2], date],
+    )
     const choices = []
     for (const [i, tag] of tags.entries()) {
       await db.query('insert into booking.units(space_id,tag,training) values($1,$2,true)', [
         w,
         tag,
       ])
-      const { id } = await run(i, { ...request(tag, 'induct'), revision: 1 })
+      const { id } = await run(i, { ...request(tag, 'induct'), start: 16, end: 17, revision: 1 })
       assert.ok(id)
       const time = { date, start: 9, end: 10 }
       const offered = await run(2, {
@@ -82,6 +87,81 @@ export async function checkBookings(db) {
     assert.equal(outcomes.filter((r) => r.ok).length, 1)
     assert.equal(outcomes.filter((r) => r.error === 'session_busy').length, 1)
     console.log('One trainer, two concurrent learners, one confirmed induction')
+    // Race a second time, this time moving two confirmed appointments.
+    const current = async (i) =>
+      (await db.query('select booking.request_list($1,$2,false)->0 as r', [w, users[i]])).rows[0]
+        .r
+    const edit = (i, row, start) => ({
+      ...choices[i],
+      key: randomUUID(),
+      calendarVersion: row.calendarVersion,
+      start,
+      end: start + 1,
+    })
+    const loser = outcomes.findIndex((r) => r.error)
+    const pending = await current(loser)
+    assert.ok(!pending.openings.some((time) => time.date === date && time.start === 9))
+    assert.ok((await run(loser, edit(loser, pending, 10))).ok)
+    const before = await Promise.all([current(0), current(1)])
+    const edits = before.map((row, i) => edit(i, row, 12))
+    const moved = await Promise.all(edits.map((p, i) => run(i, p)))
+    assert.equal(moved.filter((r) => r.ok).length, 1)
+    assert.equal(moved.filter((r) => r.error === 'session_busy').length, 1)
+    for (const [i, result] of moved.entries()) {
+      const row = await current(i)
+      assert.equal(row.lesson.start, result.ok ? 12 : before[i].lesson.start)
+      assert.ok(!row.openings.some((time) => time.date === date && time.start === 12))
+      if (result.ok) {
+        assert.deepEqual(await run(i, edits[i]), result)
+        assert.equal((await run(i, edit(i, before[i], 13))).error, 'lesson_changed')
+        assert.ok(
+          row.openings.some(
+            (time) => time.date === date && time.start === before[i].lesson.start,
+          ),
+        )
+      }
+    }
+    assert.equal(
+      (
+        await db.query('select * from review.lesson_changes where space_id=$1 and trainer=$2', [
+          w,
+          users[2],
+        ])
+      ).rowCount,
+      3,
+    )
+    console.log(
+      'Simultaneous edits keep one trainer appointment and preserve the other original hour',
+    )
+    // The grant and a second member compete for the exact same equipment time.
+    const laser = 'LSR-002'
+    await db.query('insert into booking.units(space_id,tag,training) values($1,$2,true)', [
+      w,
+      laser,
+    ])
+    const intent = await run(0, { ...request(laser, 'induct'), revision: 1, autoBook: true })
+    assert.ok(intent.id)
+    const grant = (i) => ({
+      op: 'train',
+      member: users[i],
+      revision: 1,
+      tag: laser,
+      key: randomUUID(),
+    })
+    assert.ok((await run(2, grant(1))).ok)
+    const completed = { ...grant(0), request: intent.id }
+    const [training, competitor] = await Promise.all([run(2, completed), run(1, request(laser))])
+    assert.ok(training.ok)
+    assert.deepEqual(await run(2, completed), training)
+    assert.equal([training.booking, competitor.id].filter(Boolean).length, 1)
+    assert.equal(training.booking ? competitor.error : training.bookingError, 'conflict')
+    const winner = await db.query(
+      'select owner_id from booking.slots where space_id=$1 and tag=$2',
+      [w, laser],
+    )
+    assert.deepEqual(winner.rows, [{ owner_id: users[training.booking ? 0 : 1] }])
+    await db.query('delete from booking.slots where space_id=$1 and tag=$2', [w, laser])
+    console.log('Training completion vs another reservation · one winner and a stable retry')
     const first = request('CAM-1')
     // A forged actor is rejected. Now use two genuine sessions for the same member.
     assert.equal((await run(1, first, users[0])).error, 'denied')
@@ -114,12 +194,15 @@ export async function checkBookings(db) {
     const saved = (await db.query('select state,version from booking.slots where id=$1', [a.id]))
       .rows[0]
     assert.equal(saved.version, 2)
-    const notices = await db.query('select version from booking.reminders where slot_id=$1', [a.id])
+    const notices = await db.query('select version from booking.reminders where slot_id=$1', [
+      a.id,
+    ])
     assert.deepEqual(notices.rows, saved.state === 'reserved' ? [{ version: 2 }] : [])
     console.log('Concurrent move and cancellation preserve exactly one decision and its reminder')
   } finally {
     await Promise.all(sessions.map((s) => s.end()))
     await db.query('delete from booking.slots where space_id=$1', [w])
+    await db.query('delete from review.rooms where space_id=$1', [w])
     await db.query('delete from booking.units where space_id=$1', [w])
     await db.query('delete from sharekit.members where space_id=$1', [w])
     await db.query('delete from sharekit.spaces where id=$1', [w])

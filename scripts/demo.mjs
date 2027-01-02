@@ -51,8 +51,20 @@ try {
     'tests/booking/induction_requests.sql',
     'supabase/migrations/20261229000900_induction_sessions.sql',
     'tests/booking/induction_sessions.sql',
+    'supabase/migrations/20261229001000_qualification_updates.sql',
+    'tests/booking/induction_updates.sql',
+    'supabase/migrations/20261229001100_automatic_booking.sql',
+    'tests/booking/automatic_booking.sql',
+    'supabase/migrations/20261231000100_keep_ready_request.sql',
+    'tests/booking/resume_training.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
+    'supabase/demo/desk.sql',
+    'tests/access/desk.sql',
+    'supabase/demo/lesson_calendar.sql',
+    'tests/access/lesson_calendar.sql',
+    'supabase/demo/renewal_move.sql',
+    'tests/access/renewal_move.sql',
   ]) {
     await db.query(await readFile(file, 'utf8'))
     if (file === 'supabase/demo/workshop.sql') {

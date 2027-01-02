@@ -1,6 +1,8 @@
 'use client'
 
+import { Pending } from '../pending'
 import Image from 'next/image'
+import { clearDemoLists } from '../lists'
 import { readDemo } from './read-demo'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -20,8 +22,10 @@ import { MemberImport } from './member-import'
 import { Directory } from './directory'
 import { AdminDesk, type DeskSelection } from './admin-desk'
 import { Planner } from './planner'
-import { when, message } from '../../lib/schedule'
-import type { Selection } from '../../lib/booking-link'
+import { TrainingPage } from './member-training'
+import { BookingNotices } from './booking-notices'
+import { when, message, type Entry } from '../../lib/schedule'
+import { selection, type Selection } from '../../lib/booking-link'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -35,11 +39,11 @@ function pickup(iso: string) {
   })
 }
 
-function Poster({ reserved, requested }: { reserved: boolean; requested?: Selection }) {
-  const code = requested?.item ?? 'CAM'
+function Poster({ requested }: { requested: Selection }) {
+  const code = requested.item
   const product = gear[code]
   return (
-    <aside className={'demoPoster' + (reserved ? ' isReserved' : '')} aria-label="Demo equipment">
+    <aside className="demoPoster" aria-label="Demo equipment">
       <div className="posterTop">
         <MapPin size={17} /> Northfield Workshop
       </div>
@@ -52,7 +56,7 @@ function Poster({ reserved, requested }: { reserved: boolean; requested?: Select
         loading="eager"
       />
       <div className="posterCaption">
-        <span>{requested?.tag ?? tag}</span>
+        <span>{requested.tag}</span>
         <h2>{product.name}</h2>
         <p>
           {product.area} · {product.storage}
@@ -68,9 +72,7 @@ type Act = (action: DemoAction, hour?: number) => void
 function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
   return (
     <>
-      <h1>
-        Choose an account<span>.</span>
-      </h1>
+      <h1>Choose an account</h1>
       {requested ? (
         <>
           <strong>{gear[requested.item].name}</strong>
@@ -99,8 +101,8 @@ function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
         </button>
       </div>
       <p className="demoNote">
-        Both fictional accounts share this browser’s demo. Other browsers start fresh. No emails or
-        texts are sent.
+        Both fictional accounts share this browser’s demo. Other browsers start fresh. No emails
+        or texts are sent.
       </p>
     </>
   )
@@ -110,101 +112,141 @@ function Member({
   state,
   plan,
   bookings,
+  training,
+  move,
   act,
   cancel,
 }: {
   state: Extract<SignedIn, { view: 'member' }>
   plan: () => void
   bookings: () => void
+  training: () => void
+  move: (entry: Entry) => void
   act: Act
   cancel: () => void
 }) {
+  const showCamera = state.hour !== null || (!state.bookings.length && !state.requests)
   const [selected, select] = useState(state.quickTimes[0])
   const slot = state.quickTimes.includes(selected) ? selected : state.quickTimes[0]
   return (
     <>
       <h1>My equipment</h1>
+      <BookingNotices entries={state.bookings} move={move} />
       <button className="openPlan" onClick={plan}>
         <CalendarDays size={20} />
         Book equipment
         <ArrowRight size={19} />
       </button>
-      <button className="demoText" onClick={bookings}>
-        My bookings ({state.bookings.length})<ArrowRight size={16} />
-      </button>
-      <h2 className="quickTitle">Quick camera booking</h2>
-      <div className="demoDate">
-        <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
-      </div>
-      {state.hour === null ? (
-        <>
-          <p>
-            {slot
-              ? 'Choose two hours to borrow the camera.'
-              : 'No quick bookings available. Open Book equipment for more options.'}
-          </p>
-          <div className="demoTimes" role="group" aria-label="Time of reservation">
-            {times.map((start) => (
+      <nav aria-label="Member tools">
+        <button className="demoText" onClick={bookings}>
+          My bookings ({state.bookings.length})<ArrowRight size={16} />
+        </button>
+        <button className="demoText" onClick={training}>
+          My training
+          {state.requests
+            ? ' · ' + state.requests + ' update' + (state.requests === 1 ? '' : 's')
+            : ''}
+          {state.renewals ? ' · ' + state.renewals + ' due for renewal' : ''}
+          <ArrowRight size={16} />
+        </button>
+      </nav>
+      {showCamera && (
+        <section className="demoQuick">
+          <h2 className="quickTitle">Quick camera booking</h2>
+          <div className="demoDate">
+            <CalendarDays size={18} /> {pickup(state.date)} · Eastern time
+          </div>
+          {state.hour === null ? (
+            <>
+              <p>
+                {slot
+                  ? 'Choose two hours to borrow the camera.'
+                  : 'No quick bookings available. Open Book equipment for more options.'}
+              </p>
+              <div className="demoTimes" role="group" aria-label="Time of reservation">
+                {times.map((start) => (
+                  <button
+                    key={start}
+                    disabled={!state.quickTimes.includes(start)}
+                    aria-pressed={start === slot}
+                    onClick={() => select(start)}
+                  >
+                    {span(start)}
+                  </button>
+                ))}
+              </div>
               <button
-                key={start}
-                disabled={!state.quickTimes.includes(start)}
-                aria-pressed={start === slot}
-                onClick={() => select(start)}
+                disabled={!slot}
+                className="demoPrimary"
+                onClick={() => act('reserve', slot)}
               >
-                {span(start)}
+                Reserve demo camera <ArrowRight size={19} />
               </button>
-            ))}
-          </div>
-          <button disabled={!slot} className="demoPrimary" onClick={() => act('reserve', slot)}>
-            Reserve demo camera <ArrowRight size={19} />
-          </button>
-        </>
-      ) : (
-        <>
-          <div className="demoConfirmed">
-            <b>
-              <Check size={18} /> Reserved
-            </b>
-            <strong>{span(state.hour)}</strong>
+            </>
+          ) : (
+            <>
+              <div className="demoConfirmed">
+                <b>
+                  <Check size={18} /> Reserved
+                </b>
+                <strong>{span(state.hour)}</strong>
+                <p>
+                  Collect {tag} at the front desk. Return it by {hour(state.hour + 2)}.
+                </p>
+              </div>
+              <button className="demoText" onClick={cancel}>
+                Cancel reservation
+              </button>
+            </>
+          )}
+          <section aria-label="Demo inbox" className="demoInbox" aria-live="polite">
+            <strong>
+              <Inbox size={17} /> Demo inbox
+            </strong>
             <p>
-              Collect {tag} at the front desk. Return it by {hour(state.hour + 2)}.
+              {!state.notice
+                ? 'No messages yet.'
+                : state.notice === 'cancelled'
+                  ? tag + ' reservation cancelled.'
+                  : tag + ' reserved for ' + pickup(state.date) + ', ' + span(state.hour!) + '.'}
             </p>
-          </div>
-          <button className="demoText" onClick={cancel}>
-            Cancel reservation
-          </button>
-        </>
+          </section>
+        </section>
       )}
-      <section aria-label="Demo inbox" className="demoInbox" aria-live="polite">
-        <strong>
-          <Inbox size={17} /> Demo inbox
-        </strong>
-        <p>
-          {!state.notice
-            ? 'No messages yet.'
-            : state.notice === 'cancelled'
-              ? tag + ' reservation cancelled.'
-              : tag + ' reserved for ' + pickup(state.date) + ', ' + span(state.hour!) + '.'}
-        </p>
-      </section>
     </>
   )
 }
 
 export default function Workshop({
-  peer,
+  peer: initialPeer,
+  resetPrompt,
   bookings,
+  trainingPage,
+  requestsPage,
   requested,
 }: {
   peer: boolean
+  resetPrompt?: boolean
   bookings: boolean
+  trainingPage: boolean
+  requestsPage: boolean
   requested?: Selection
 }) {
+  const [peer, setPeer] = useState(initialPeer)
+  const promptOnce = useRef(resetPrompt)
+  const [resetMessage, setResetMessage] = useState('')
   const [list, showList] = useState(bookings)
   const [intent, setIntent] = useState(requested)
   const [managedUnit, manageUnit] = useState<DeskSelection>()
   const [planning, plan] = useState(peer)
+  const [directoryTerm, setDirectoryTerm] = useState('')
+  const [calendarDate, pickDate] = useState('')
+  const [focusRequest, focus] = useState<string>()
+  const [training, showTraining] = useState(trainingPage)
+  const [requests, showRequests] = useState(requestsPage)
+  const [move, setMove] = useState<Entry>()
   const [state, setState] = useState<DemoState | null>(null)
+  const choosingAccount = state?.view === 'choose' && !intent
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [members, showMembers] = useState(false)
@@ -216,6 +258,19 @@ export default function Workshop({
   const inFlight = useRef(false)
   const resync = useRef(false)
   const channel = useRef<BroadcastChannel | null>(null)
+  const clearSelection = useCallback(() => {
+    setIntent(undefined)
+    manageUnit(undefined)
+    showRequests(false)
+    setMove(undefined)
+    showList(false)
+    showTraining(false)
+    setPeer(false)
+    focus(undefined)
+    pickDate('')
+    window.history.replaceState(null, '', '/demo')
+    window.scrollTo({ top: 0 })
+  }, [])
   const refresh = useCallback(
     async (
       action?: DemoAction,
@@ -236,6 +291,7 @@ export default function Workshop({
       inFlight.current = true
       setBusy(true)
       setError('')
+      if (action) setResetMessage('')
       try {
         const read = () => readDemo((signal) => fetch('/api/demo', { cache: 'no-store', signal }))
         let res = action
@@ -245,6 +301,7 @@ export default function Workshop({
               body: JSON.stringify({ action, hour, ...roster }),
             })
           : await read()
+        const didReset = action === 'reset' && res.ok
         if (res.status === 409) {
           const { error } = await res.json()
           res = await read()
@@ -254,6 +311,16 @@ export default function Workshop({
         }
         if (!res.ok) throw new Error()
         let updated: DemoState = await res.json()
+        if (didReset) {
+          clearSelection()
+          const cleared = await clearDemoLists()
+          setResetMessage(
+            cleared
+              ? 'Demo reset. You can start fresh.'
+              : 'Workshop reset. This browser blocked clearing saved and recently viewed items.',
+          )
+          channel.current?.postMessage('reset')
+        }
         // A second tab can switch accounts while the directory is loading.
         // Discard the old answer before it can render, then check the shared session again.
         while (resync.current) {
@@ -272,14 +339,23 @@ export default function Workshop({
         }
         // A confirmation belongs to the view that opened it. Never apply it to a
         // reservation or account loaded by a later refresh from another tab.
-        ask(null)
+        if (promptOnce.current) {
+          // A link can open the question. Only the confirmation button can erase data.
+          promptOnce.current = false
+          window.history.replaceState(null, '', '/demo')
+          ask('reset')
+        } else ask(null)
+        if (action === 'leave') clearSelection()
         setState(updated)
         if (updated.view !== 'admin') manageUnit(undefined)
         if (updated.view === 'choose' || action === 'leave') plan(false)
         if (updated.view !== 'admin' || action === 'directory') showMembers(false)
         if (action && action !== 'preview') {
-          if (action !== 'directory') channel.current?.postMessage('refresh')
-          if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
+          if (action !== 'directory' && !didReset) channel.current?.postMessage('refresh')
+          if (action === 'admin') {
+            window.scrollTo({ top: 0, behavior: 'instant' })
+            heading.current?.focus({ preventScroll: true })
+          } else if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
             heading.current?.focus()
         }
       } catch {
@@ -291,14 +367,22 @@ export default function Workshop({
         inFlight.current = false
       }
     },
-    [],
+    [clearSelection],
   )
   useEffect(() => {
-    function sync() {
+    function sync(event?: Event) {
+      // The mount already requested the first snapshot.
+      if (event instanceof PageTransitionEvent && !event.persisted) return
       dialog.current?.close()
+      if (event instanceof MessageEvent && event.data === 'reset') {
+        promptOnce.current = false
+        clearSelection()
+        setResetMessage('Demo reset in another tab.')
+      }
       void refresh()
     }
-    const updates = 'BroadcastChannel' in window ? new BroadcastChannel('sharekit.reviewer') : null
+    const updates =
+      'BroadcastChannel' in window ? new BroadcastChannel('sharekit.reviewer') : null
     channel.current = updates
     if (updates) updates.onmessage = sync
     window.addEventListener('pageshow', sync)
@@ -308,7 +392,7 @@ export default function Workshop({
       channel.current = null
       updates?.close()
     }
-  }, [refresh])
+  }, [refresh, clearSelection])
   useEffect(() => {
     if (confirm) dialog.current?.showModal()
   }, [confirm])
@@ -323,7 +407,15 @@ export default function Workshop({
     )
   // The planner remounts when a second tab changes the workshop revision.
   // Keep this tab's screen and address together across that refresh.
+  function editBooking(entry: Entry) {
+    openMemberPage(true)
+    setMove(entry)
+    window.scrollTo({ top: 0 })
+  }
   function openMemberPage(nextList: boolean) {
+    showTraining(false)
+    showRequests(false)
+    setMove(undefined)
     setIntent(undefined)
     showList(nextList)
     plan(!nextList)
@@ -332,14 +424,27 @@ export default function Workshop({
     if (nextList) query.set('bookings', '1')
     window.history.replaceState(null, '', query.size ? '/demo?' + query : '/demo')
   }
+  function trainingScreen(admin: boolean, id?: string) {
+    focus(id)
+    setMove(undefined)
+    setIntent(undefined)
+    showList(false)
+    plan(false)
+    showTraining(!admin)
+    showRequests(admin)
+    const target = admin ? 'requests=1' : peer ? 'peer=1&training=1' : 'training=1'
+    window.history.replaceState(null, '', '/demo?' + target)
+    window.scrollTo({ top: 0 })
+  }
+  function leaveTraining() {
+    openMemberPage(peer)
+    plan(false)
+    window.scrollTo({ top: 0 })
+    void refresh()
+  }
   function switchAccount() {
     if (busy) return
-    setIntent(undefined)
-    manageUnit(undefined)
-    showList(false)
-    window.history.replaceState(null, '', '/demo')
     act('leave')
-    window.scrollTo({ top: 0 })
   }
   function navigate(importList: boolean) {
     setState((prev) =>
@@ -348,6 +453,28 @@ export default function Workshop({
     showMembers(importList)
     heading.current?.focus()
   }
+  if ((training && state?.view === 'member') || (requests && state?.view === 'admin'))
+    return (
+      <TrainingPage
+        back={leaveTraining}
+        focusRequest={focusRequest}
+        agenda={state.view === 'admin' ? state.agenda : undefined}
+        review={(query) => {
+          openMemberPage(false)
+          setIntent(selection(Object.fromEntries(query)))
+          window.history.replaceState(null, '', '/demo?' + query)
+          window.scrollTo({ top: 0 })
+        }}
+        desk={state.view === 'admin'}
+        move={editBooking}
+        key={state.revision}
+        initialDate={state.date}
+        revision={state.revision}
+        peer={peer}
+        switchAccount={switchAccount}
+        onChange={() => channel.current?.postMessage('refresh')}
+      />
+    )
   if (
     state &&
     state.view !== 'choose' &&
@@ -355,12 +482,14 @@ export default function Workshop({
   )
     return (
       <Planner
+        openTraining={() => trainingScreen(false)}
         onChange={() => channel.current?.postMessage('refresh')}
         key={state.revision}
         initialDate={state.date}
         managedUnit={state.view === 'admin' ? managedUnit : undefined}
         switchAccount={state.view === 'admin' ? switchAccount : undefined}
         bookings={list && state.view === 'member'}
+        initialEdit={state.view === 'member' ? move : undefined}
         showList={openMemberPage}
         switchMember={state.view === 'member' && !peer ? switchAccount : undefined}
         requested={intent}
@@ -368,6 +497,7 @@ export default function Workshop({
         peer={peer && state.view === 'member'}
         back={() => {
           manageUnit(undefined)
+          setMove(undefined)
           window.scrollTo({ top: 0 })
           setIntent(undefined)
           showList(false)
@@ -377,6 +507,17 @@ export default function Workshop({
         }}
       />
     )
+  if (!state && !error)
+    return (
+      <main className="wrap">
+        <Pending />
+      </main>
+    )
+  const resetButton = state && (
+    <button className="demoReset" disabled={busy} onClick={() => ask('reset')}>
+      <RefreshCw size={15} /> Reset demo
+    </button>
+  )
   return (
     <main className="demoPage">
       {state?.view === 'admin' ? (
@@ -384,6 +525,7 @@ export default function Workshop({
           <span>
             ShareKit <b>Admin</b>
           </span>
+          {resetButton}
           <div className="demoIdentity">
             <b className="avatar admin" aria-hidden="true">
               JR
@@ -406,6 +548,7 @@ export default function Workshop({
           <span>
             ShareKit <b>Demo</b>
           </span>
+          {resetButton}
         </header>
       )}
       <div
@@ -416,12 +559,14 @@ export default function Workshop({
               ? 'rosterWorkspace'
               : state?.view === 'admin'
                 ? 'staffWorkspace'
-                : 'demoWorkspace'
+                : choosingAccount
+                  ? 'accountPicker'
+                  : state?.view === 'member'
+                    ? 'memberHome'
+                    : 'demoWorkspace'
         }
       >
-        {state && state.view !== 'admin' && (
-          <Poster requested={intent} reserved={!!(state.view === 'member' && state.hour)} />
-        )}
+        {state?.view === 'choose' && intent && <Poster requested={intent} />}
         <div className="demoBody" ref={heading} tabIndex={-1}>
           <fieldset disabled={busy} aria-busy={busy}>
             {state?.view === 'member' && (
@@ -436,22 +581,29 @@ export default function Workshop({
                 </button>
               </div>
             )}
+            {choosingAccount && resetMessage && (
+              <p role="status" className="demoResetNotice">
+                <Check size={17} /> {resetMessage}
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
-            {!state &&
-              (error ? (
-                <button className="demoText" onClick={() => void refresh()}>
-                  Try again
-                </button>
-              ) : (
-                <p role="status">Opening your workshop…</p>
-              ))}
+            {!state && error && (
+              <button className="demoText" onClick={() => void refresh()}>
+                Try again
+              </button>
+            )}
             {state && (
-              <div className="demoView" key={state.view}>
+              <div
+                className="demoView"
+                key={people ? 'directory' : importing ? 'import' : state.view}
+              >
                 {state.view === 'choose' ? (
                   <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
                   <Member
+                    move={editBooking}
                     bookings={() => openMemberPage(true)}
+                    training={() => trainingScreen(false)}
                     state={state}
                     act={act}
                     plan={() => plan(true)}
@@ -459,6 +611,7 @@ export default function Workshop({
                   />
                 ) : people ? (
                   <Directory
+                    initialSearch={directoryTerm}
                     people={people}
                     back={() => navigate(false)}
                     openImport={() => navigate(true)}
@@ -468,12 +621,20 @@ export default function Workshop({
                   <MemberImport
                     state={state}
                     back={() => navigate(false)}
-                    directory={() => act('directory')}
+                    directory={() => {
+                      setDirectoryTerm('')
+                      act('directory')
+                    }}
                     run={(action, data) => void refresh(action, undefined, state.revision, data)}
                   />
                 ) : (
                   <AdminDesk
+                    revision={state.revision}
                     bookings={state.bookings}
+                    agenda={state.agenda}
+                    queue={(id) => trainingScreen(true, id)}
+                    date={calendarDate}
+                    pick={pickDate}
                     plan={() => {
                       plan(true)
                       window.scrollTo({ top: 0 })
@@ -484,15 +645,13 @@ export default function Workshop({
                       window.scrollTo({ top: 0 })
                     }}
                     open={() => navigate(true)}
-                    directory={() => act('directory')}
+                    directory={(term = '') => {
+                      setDirectoryTerm(term)
+                      act('directory')
+                    }}
                   />
                 )}
               </div>
-            )}
-            {state && (
-              <button className="demoReset" onClick={() => ask('reset')}>
-                <RefreshCw size={14} /> Reset demo
-              </button>
             )}
           </fieldset>
         </div>
@@ -501,16 +660,26 @@ export default function Workshop({
         <dialog
           ref={dialog}
           aria-labelledby="confirmTitle"
+          aria-describedby="confirmInfo"
           className="demoConfirm"
           onClose={() => ask(null)}
         >
           <h2 id="confirmTitle">
             {confirm === 'reset' ? 'Reset your demo?' : 'Cancel this reservation?'}
           </h2>
-          <p>
-            {confirm === 'reset'
-              ? 'This clears the booking, inbox and imported profiles for both demo accounts in this browser.'
-              : 'The camera will be available again in your demo.'}
+          <p id="confirmInfo">
+            {confirm === 'reset' ? (
+              <>
+                All demo accounts in this browser will lose their bookings, verified inductions,
+                training requests, licence checks, imported members and messages.
+                <span>
+                  Saved and recently viewed items will clear. Workshop settings will reset.
+                </span>
+                <strong>This can’t be undone.</strong>
+              </>
+            ) : (
+              'The camera will be available again in your demo.'
+            )}
           </p>
           <div>
             <button className="demoText" onClick={() => dialog.current?.close()}>

@@ -2,8 +2,13 @@ import { hour } from './catalogue'
 
 export type OpenDay = { date: string; first: number }
 export type Visit = { date: string; start: number; end: number }
-export type Busy = Visit & { until: string; id?: string; state: 'reserved' | 'maintenance' | 'out' }
+export type Busy = Visit & {
+  until: string
+  id?: string
+  state: 'reserved' | 'maintenance' | 'out'
+}
 export type Entry = Busy & {
+  afterTraining?: boolean
   van: boolean
   id: string
   version: number
@@ -23,6 +28,12 @@ export type Profile = {
   through: string | null
 }
 export type TrainingRequest = Visit & {
+  calendarVersion?: string
+  today?: string
+  daily?: boolean
+  openings?: Visit[]
+  blocks?: Pick<Busy, 'date' | 'until' | 'start' | 'end'>[]
+  suggestions?: Visit[]
   offers?: Visit[]
   lesson?: Visit
   tag: string
@@ -31,10 +42,20 @@ export type TrainingRequest = Visit & {
   member?: string
   model?: string
   revision: number
-  reason?: 'contact' | 'capacity' | 'prerequisite'
+  autoBook?: boolean
+  reason?: string | null
   status: 'waiting' | 'offered' | 'scheduled' | 'ready' | 'declined' | 'changed'
 }
 export type Schedule = {
+  qualifications?: {
+    tag: string
+    revision: number
+    state: TrainingState
+    expires?: string | null
+    soon: boolean
+  }[]
+  history?: { tag: string; revision: number; date: string; granted: boolean }[]
+  similar?: string | null
   requests?: TrainingRequest[]
   model?: string
   months?: number
@@ -56,6 +77,25 @@ export type Schedule = {
   busy: Busy[]
   entries: Entry[]
 }
+export function calendar(today: string) {
+  // Keep arithmetic in calendar dates even on the two clock-change weekends.
+  const base = new Date(today + 'T12:00:00Z')
+  const lead = (base.getUTCDay() + 6) % 7
+  return Array.from({ length: 21 }, (_, i) => {
+    const offset = i - lead
+    const date = new Date(base.getTime() + offset * 86400000).toISOString().slice(0, 10)
+    return { date, inRange: offset >= 0 && offset <= 14 }
+  })
+}
+
+export function matchesMember(name: string | undefined, query: string) {
+  const words = (name ?? '').toLowerCase()
+  return query
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .every((part) => words.includes(part))
+}
+
 export function shortDate(date: string) {
   return new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', {
     timeZone: 'UTC',
@@ -65,7 +105,7 @@ export function shortDate(date: string) {
   })
 }
 export const when = (v: Visit) => shortDate(v.date) + ' · ' + hour(v.start) + ' – ' + hour(v.end)
-export function conflict(v: Visit, blocks: Busy[]) {
+export function conflict<T extends Visit & { until: string }>(v: Visit, blocks: T[]) {
   return blocks.find(
     (s) =>
       (s.date < v.date || (s.date === v.date && s.start < v.end)) &&
@@ -102,10 +142,13 @@ export const message: Record<string, string> = {
   limit: 'You have three active bookings. Move or cancel an existing one first.',
   hold: 'Safety hold. Contact the desk before using this item.',
   inactive: 'Membership is no longer active.',
-  training: 'Training is required. No booking made.',
+  training: 'Training is required before pickup.',
+  lesson_changed: 'This request has changed. Check your latest induction time.',
+  lesson_order: 'Choose equipment use after the induction ends.',
   session_busy: 'That training time is taken. Choose another time.',
   pending: 'The desk already has your training request.',
-  licence: 'Staff must verify a driving licence valid through the return date.',
+  licence:
+    'Staff must verify the original driving licence at pickup. It must be valid through the return date.',
   identity: 'Check the original licence against the named driver.',
   key_reused: 'This request changed. Check your reservations before starting again.',
   started: 'Only future reservations can be changed.',

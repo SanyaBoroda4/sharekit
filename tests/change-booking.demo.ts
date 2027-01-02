@@ -7,6 +7,13 @@ async function open(page: Page) {
   await button(page, 'Book equipment').click()
   await expect(button(page, 'Confirm booking')).toBeEnabled()
 }
+test('member navigation arrows keep the action colour outside the planner', async ({ page }) => {
+  await page.goto('/demo')
+  await button(page, 'Sign in as Member').click()
+  const arrow = page.getByRole('navigation', { name: 'Member tools' }).locator('svg').first()
+  await expect(arrow).toHaveCSS('color', 'rgb(152, 55, 2)')
+})
+
 test('move a confirmed booking, back out of cancellation and finally release it', async ({
   page,
 }) => {
@@ -37,6 +44,7 @@ test('move a confirmed booking, back out of cancellation and finally release it'
   await button(page, 'Confirm cancellation').click()
   await expect(page.getByRole('article')).toHaveCount(0)
   await expect(page.getByText('3 of 3 bookings left')).toBeVisible()
+  await button(page, 'My equipment').click()
   await button(page, 'Book equipment').click()
   await expect(button(page, '11 am · Free')).toBeVisible()
   await page.reload()
@@ -67,12 +75,15 @@ test('a stale editor cannot replace a cancelled time and a second tab for the sa
   await expect(other.getByRole('article')).toHaveCount(0)
   await other.close()
 })
-test('three places across units, a move at the limit and one place released', async ({ page }) => {
+test('three places across units, a move at the limit and one place released', async ({
+  page,
+}) => {
   await open(page)
   for (const code of ['CAM-001', 'CAM-003', 'CAM-004']) {
     await field(page, 'Unit').selectOption(code)
     await button(page, 'Confirm booking').click()
     await expect(page.getByRole('article').filter({ hasText: code })).toHaveCount(1)
+    await button(page, 'My equipment').click()
     await button(page, 'Book equipment').click()
   }
   await field(page, 'Unit').selectOption('CAM-005')
@@ -120,13 +131,17 @@ test('the desk can grant, verify and withdraw a van check through the scheduled 
     .evaluateAll((options) => options.map((o) => o.getAttribute('value')!))
   await field(page, 'Workshop date').selectOption(days.at(-1)!)
   await expect(page.getByText(/Staff must verify/)).toBeVisible()
-  await expect(button(page, 'Confirm move')).toBeDisabled()
+  // The licence needs another check at handover. Save and reload the new date.
+  const later = days.at(-1)!
+  expect(later).not.toBe(date)
+  await expect(button(page, 'Confirm move')).toBeEnabled()
   await expect(page.getByText(/Still booked for/)).toBeVisible()
-  await button(page, 'My bookings').click()
+  await button(page, 'Confirm move').click()
+  await expect(page.getByRole('status')).toContainText('Booking moved')
   await expect(page.getByRole('article')).toContainText('VAN-001')
   await page.reload()
   await button(page, 'Move booking').click()
-  await expect(field(page, 'Workshop date')).toHaveValue(date)
+  await expect(field(page, 'Workshop date')).toHaveValue(later)
   await button(page, 'My bookings').click()
   await button(page, 'My equipment').click()
   await button(page, 'Switch account').click()
@@ -134,6 +149,16 @@ test('the desk can grant, verify and withdraw a van check through the scheduled 
   await button(page, 'Schedule & training').click()
   await field(page, 'Equipment').selectOption('VAN')
   await expect(button(page, 'Check pickup clearance')).toBeDisabled()
+  await page.getByRole('checkbox').check()
+  await button(page, 'Check pickup clearance').click()
+  await expect(page.locator('.planResult[role="alert"]')).toContainText(
+    'valid through the return date',
+  )
+  await page.getByLabel('Licence valid through').fill(later)
+  await button(page, 'Verify licence').click()
+  await expect(
+    page.getByText('Last licence verification through ' + later, { exact: false }),
+  ).toBeVisible()
   await page.getByRole('checkbox').check()
   await button(page, 'Check pickup clearance').click()
   await expect(page.getByRole('status')).toContainText('Clearance checked')
@@ -177,7 +202,7 @@ test('member shortcut opens the actual bookings from home and keeps the latest t
   await expect(row).toContainText('Ada Baker')
   await expect(row).toContainText('2 pm – 4 pm')
   await page.getByRole('link', { name: 'Browse equipment' }).click()
-  await expect(page.getByRole('searchbox')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Find by asset tag' })).toBeVisible()
   await expect(shortcut).toHaveCount(0)
 })
 

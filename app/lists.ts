@@ -3,6 +3,30 @@ import { keys, type Code } from '../lib/catalogue'
 
 const savedKey = 'sharekit.saved.v1'
 const savedPrefix = 'sharekit.saved.v2.'
+const recentKey = 'sharekit.recent.v1'
+
+// Use the same locks as list edits in other tabs. Clear only ShareKit's lists,
+// including legacy bookmarks that could otherwise reappear after a reset.
+export async function clearDemoLists() {
+  try {
+    await Promise.all(
+      [savedKey, recentKey].map((key) => {
+        function clear() {
+          localStorage.removeItem(key)
+          if (key === savedKey) {
+            for (const item of Object.keys(localStorage)) {
+              if (item.startsWith(savedPrefix)) localStorage.removeItem(item)
+            }
+          }
+        }
+        return navigator.locks ? navigator.locks.request(key, clear).catch(clear) : clear()
+      }),
+    )
+    return true
+  } catch {
+    return false
+  }
+}
 
 function readList(key: string, limit: number) {
   const raw = localStorage.getItem(key)
@@ -112,7 +136,7 @@ function useDeviceList(key: string, limit: number) {
 }
 
 export function useRecent() {
-  const { items: recent, change } = useDeviceList('sharekit.recent.v1', 6)
+  const { items: recent, change } = useDeviceList(recentKey, 6)
   const remember = (id?: Code) => change(id ? (ids) => [id, ...ids] : null)
   return { recent, remember }
 }

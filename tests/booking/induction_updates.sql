@@ -1,0 +1,32 @@
+begin;
+do $$
+declare w uuid; a uuid; b uuid; x uuid; p jsonb; c jsonb; d date; r jsonb;
+begin
+  insert into sharekit.spaces default values returning id into w;
+  insert into sharekit.members(space_id,display_name,membership) values(w,'Ada','active') returning id into a;
+  insert into sharekit.members(space_id,display_name,membership) values(w,'Sam','active') returning id into x;
+  insert into sharekit.members(space_id,display_name,membership,role) values(w,'Lee','active','staff') returning id into b;
+  insert into booking.units(space_id,tag,training) values(w,'LSR-001',true),(w,'JIG-001',true),(w,'JIG-002',true);
+  insert into booking.units(space_id,tag) values(w,'VIN-001');
+  d:=(booking.calendar(w,now())->'days'->1->>'date')::date;
+  p:=jsonb_build_object('op','view','tag','LSR-001','client',gen_random_uuid(),'date',d,'start',10,'end',17);
+  assert booking.service(w,a,p)->>'similar'='VIN-001';
+  c:=jsonb_build_object('op','train','key',gen_random_uuid(),'tag','JIG-002','member',a);
+  assert booking.write(w,b,c) ? 'ok';
+  assert booking.service(w,a,p||'{"tag":"JIG-001"}')->>'similar'='JIG-002';
+  assert booking.service(w,x,p)->'qualifications'='[]';
+  update booking.clearance set training_until=(now() at time zone 'America/New_York')::date+30 where space_id=w;
+  assert booking.service(w,a,p)->'qualifications'->0->>'soon'='true';
+  assert booking.write(w,a,(p-'client')||jsonb_build_object('tag','JIG-002','op','induct','key',gen_random_uuid(),'revision',1)) ? 'id';
+  assert booking.used(w,a,now())=0;
+  update booking.clearance set training_until=(now() at time zone 'America/New_York')::date+31 where space_id=w;
+  assert booking.service(w,a,p)->'qualifications'->0->>'soon'='false';
+  update booking.clearance set training_until=d-1 where space_id=w;
+  assert booking.service(w,a,p||'{"tag":"JIG-001"}')->>'similar' is null;
+  assert booking.write(w,b,c||jsonb_build_object('op','untrain','key',gen_random_uuid())) ? 'ok';
+  r:=booking.service(w,a,p);
+  assert r->'qualifications'->0->>'state'='revoked';
+  assert jsonb_array_length(r->'history')=2;
+  assert booking.service(w,x,p)->'history'='[]';
+end $$;
+rollback;
