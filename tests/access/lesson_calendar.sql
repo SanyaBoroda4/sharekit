@@ -51,7 +51,8 @@ begin
   answer:=booking.write(r.space_id,r.admin_id,jsonb_build_object('op','train','prior',true,
     'member',r.member_id,'tag','LSR-001','key',gen_random_uuid(),'request',v->>'id','revision',1));
   assert answer ? 'booking',answer;
-  assert booking.entries(r.space_id,r.member_id,false,now())->0->>'start'='11';
+  v:=booking.entries(r.space_id,r.member_id,false,now())->0;
+  assert v @> '{"start":11,"end":13,"tag":"LSR-001","afterTraining":true}' and v->>'date'=early::text;
   assert (select count(*)=2 from review.lesson_changes where space_id=r.space_id);
 end $$;
 rollback;

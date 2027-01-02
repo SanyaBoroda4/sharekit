@@ -143,7 +143,7 @@ function LessonCalendar({ row, days, submit, close }: Props & { close: () => voi
             </button>
             <p>
               {lesson
-                ? 'Keep your induction on ' + when(lesson) + '. Choose a later pickup.'
+                ? 'Choose pickup after your induction on ' + when(lesson) + '.'
                 : 'Choose a later pickup to unlock more induction hours.'}{' '}
               {row.autoBook
                 ? 'We’ll try to book this time after training.'

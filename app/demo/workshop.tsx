@@ -626,6 +626,7 @@ export default function Workshop({
                   />
                 ) : (
                   <AdminDesk
+                    revision={state.revision}
                     bookings={state.bookings}
                     agenda={state.agenda}
                     queue={(id) => trainingScreen(true, id)}

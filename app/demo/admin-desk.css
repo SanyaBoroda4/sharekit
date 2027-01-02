@@ -374,7 +374,7 @@
 .deskSearches svg {
   flex-shrink: 0;
 }
-.deskSearches button[type='submit'] {
+.deskSearches .lookupDirectory {
   color: var(--pine, #165d41);
   background: white;
   border-radius: 50%;
@@ -388,5 +388,74 @@
   }
   .deskSearches .staffSearch {
     padding-inline: 14px 9px;
+  }
+}
+
+.deskLookup {
+  position: relative;
+  min-width: 0;
+}
+.deskPopup:not([hidden]) {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 8px) 0 auto;
+  max-height: min(310px, 39dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 5px;
+  box-shadow: 0 14px 36px #312c2220;
+}
+.deskPopup [role='option'] {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 15px;
+  padding: 7px 10px;
+  min-height: 48px;
+  line-height: 1.25;
+}
+.deskPopup :is([aria-selected='true'], [role='option']:hover) {
+  background: #eaf6ee;
+  color: #125638;
+}
+.deskPopup b,
+.deskPopup small {
+  display: block;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.deskPopup small {
+  font-size: 13px;
+  color: var(--soft);
+  margin-top: 2px;
+}
+.deskPopup .staffPhoto {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+}
+.deskPopup p[role='status'] {
+  font-size: 14px;
+  margin: 8px 10px;
+}
+@media (max-width: 740px) {
+  .deskSearches {
+    position: relative;
+  }
+  .deskLookup {
+    position: static;
+  }
+  .deskLookup input {
+    scroll-margin-top: 80px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deskPopup:not([hidden]) {
+    animation: revealDemo 0.16s var(--ease-out);
   }
 }

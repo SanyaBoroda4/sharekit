@@ -37,9 +37,11 @@ test('directory lists the workshop and can search all imported members by name a
   await button(page, 'Clear search').click()
   await search.fill('Eli Rivera')
   await expect(rows).toHaveCount(1)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBeTruthy()
   await button(page, 'Pickup desk').click()
-  await expect(page.getByRole('searchbox', { name: 'Find by asset tag' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Find by asset tag' })).toBeVisible()
 })
 test('only the current borrower shows a booking and a role change clears the directory', async ({
   page,
@@ -125,6 +127,13 @@ test('directory responses are private, read-only, scoped and unavailable after s
   expect((await call(admin.revision, 'directory', { space_id: 'another' })).status()).toBe(400)
   const response = await call(admin.revision, 'directory')
   expect(response.headers()['cache-control']).toContain('no-store')
+  const names = await call(admin.revision, 'memberNames', { term: 'bak' })
+  expect(names.headers()['cache-control']).toContain('no-store')
+  expect(await names.json()).toEqual({ names: ['Ada Baker'] })
+  expect(
+    (await call(admin.revision, 'memberNames', { term: 'bak', space_id: 'other' })).status(),
+  ).toBe(400)
+  expect((await call(admin.revision, 'memberNames', { term: ' ' })).status()).toBe(400)
   const list = await response.json()
   expect(list.revision).toBe(admin.revision)
   expect(list.people).toHaveLength(2)
@@ -141,4 +150,6 @@ test('directory responses are private, read-only, scoped and unavailable after s
   const member = await (await call(choose.revision, 'member')).json()
   expect((await call(admin.revision, 'directory')).status()).toBe(409)
   expect((await call(member.revision, 'directory')).status()).toBe(403)
+  expect((await call(member.revision, 'memberNames', { term: 'bak' })).status()).toBe(403)
+  expect((await call(admin.revision, 'memberNames', { term: 'bak' })).ok()).toBe(false)
 })

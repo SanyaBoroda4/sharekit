@@ -182,7 +182,7 @@ test('member shortcut opens the actual bookings from home and keeps the latest t
   await expect(row).toContainText('Ada Baker')
   await expect(row).toContainText('2 pm – 4 pm')
   await page.getByRole('link', { name: 'Browse equipment' }).click()
-  await expect(page.getByRole('searchbox', { name: 'Find by asset tag' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Find by asset tag' })).toBeVisible()
   await expect(shortcut).toHaveCount(0)
 })
 

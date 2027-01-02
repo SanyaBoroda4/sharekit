@@ -25,7 +25,7 @@ test('the same demo booking reaches the desk by tag and creates no loan', async 
   await button(page, 'Switch account').click()
   await choose(page, 'Admin')
   await expect(page.getByText('Jordan Reyes', { exact: true })).toBeVisible()
-  const search = page.getByRole('searchbox', { name: 'Find by asset tag' })
+  const search = page.getByRole('combobox', { name: 'Find by asset tag' })
   await search.fill('CAM-002')
   await expect(page.getByText('No matching reservations')).toBeVisible()
   await search.fill('cam-001')

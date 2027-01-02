@@ -92,8 +92,8 @@ test('independent equipment and member searches combine, clear separately and op
   await expect(p.getByText('Reserved', { exact: true })).toBeVisible()
   await btn(p, 'Switch account').click()
   await btn(p, 'Sign in as Admin').click()
-  const member = p.getByRole('searchbox', { name: 'Find member by name' })
-  const gear = p.getByRole('searchbox', {
+  const member = p.getByRole('combobox', { name: 'Find member by name' })
+  const gear = p.getByRole('combobox', {
     name: 'Find by asset tag or equipment name',
     exact: true,
   })

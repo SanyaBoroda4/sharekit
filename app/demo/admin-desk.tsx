@@ -6,12 +6,11 @@ import {
   FileSpreadsheet,
   GraduationCap,
   MapPin,
-  Search,
   UsersRound,
-  X,
 } from 'lucide-react'
 import { findGear, gear, matchCodes, type Code } from '../../lib/catalogue'
 import type { Entry } from '../../lib/schedule'
+import { DeskLookup } from './desk-lookup'
 import { DeskCalendar } from './desk-calendar'
 import type { Agenda } from '../../lib/demo'
 import { EquipmentPhoto } from '../equipment-photo'
@@ -20,6 +19,7 @@ import './admin-desk.css'
 export type DeskSelection = { tag: string; visit?: Entry }
 
 type Props = {
+  revision: string
   bookings: Entry[]
   agenda: Agenda
   queue: (id?: string) => void
@@ -32,6 +32,7 @@ type Props = {
 }
 
 export function AdminDesk({
+  revision,
   bookings,
   agenda,
   queue,
@@ -92,61 +93,17 @@ export function AdminDesk({
         </button>
       </nav>
       <div className="deskSearches">
-        <form
-          className="deskSearch staffSearch"
-          onSubmit={(e) => {
-            e.preventDefault()
-            directory(member.trim())
+        <DeskLookup
+          kind="member"
+          value={member}
+          revision={revision}
+          directory={directory}
+          update={(term) => {
+            pick('')
+            findMember(term)
           }}
-        >
-          <UsersRound size={20} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Find member by name"
-            placeholder="Member first or last name"
-            autoComplete="off"
-            value={member}
-            onChange={(e) => {
-              pick('')
-              findMember(e.target.value)
-            }}
-          />
-          {member && (
-            <button
-              type="button"
-              onClick={() => {
-                pick('')
-                findMember('')
-              }}
-              aria-label="Clear member search"
-            >
-              <X size={18} />
-            </button>
-          )}
-          <button
-            type="submit"
-            aria-label="Search member directory"
-            title="Search member directory"
-          >
-            <ArrowUpRight size={19} />
-          </button>
-        </form>
-        <div className="deskSearch staffSearch">
-          <Search size={19} />
-          <input
-            type="search"
-            aria-label="Find by asset tag or equipment name"
-            placeholder="Equipment name or tag"
-            value={query}
-            onChange={(e) => filter(e.target.value)}
-            autoComplete="off"
-          />
-          {query && (
-            <button onClick={() => filter('')} aria-label="Clear equipment search">
-              <X size={18} />
-            </button>
-          )}
-        </div>
+        />
+        <DeskLookup kind="equipment" value={query} update={filter} units={units} />
       </div>
       <DeskCalendar
         member={member}

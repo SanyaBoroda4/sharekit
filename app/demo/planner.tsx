@@ -254,7 +254,18 @@ export function Planner({
   const blocked = conflict(visit, blocks)
   const own = !!blocked?.id && !desk
   const licenceAtPickup = synced && schedule.van && schedule.warning === 'licence'
-  const warning = synced && !licenceAtPickup ? schedule.warning : null
+  const lesson =
+    editing && synced && !desk
+      ? schedule.requests?.find((r) => r.tag === editing.tag && r.status === 'scheduled')?.lesson
+      : undefined
+  const beforeTraining =
+    lesson &&
+    (visit.date < lesson.date || (visit.date === lesson.date && visit.start < lesson.end))
+  const warning = beforeTraining
+    ? 'lesson_order'
+    : synced && !licenceAtPickup
+      ? schedule.warning
+      : null
   const next =
     !schedule?.held &&
     !warning &&
@@ -584,8 +595,14 @@ export function Planner({
                     </div>
                     {!fromCatalogue && !desk && !editing && synced && warning === 'training' && (
                       <p className="trainingHint">
-                        Choose when you want to use the equipment. After requesting training,
-                        pick a separate 1-hour induction before pickup.
+                        Choose when you want to use the equipment. After requesting training, pick
+                        a separate 1-hour induction before pickup.
+                      </p>
+                    )}
+                    {lesson && (
+                      <p className="trainingHint">
+                        Choose pickup after your induction on {when(lesson)}. Staff verification
+                        removes this time limit.
                       </p>
                     )}
                     {editing && !moved && !outdated && (
@@ -612,7 +629,14 @@ export function Planner({
                         {first === 19 && <option value={visit.date}>Choose an open date</option>}
                         {days.map((day) => (
                           <option
-                            disabled={item.daily && day.first > 9}
+                            disabled={
+                              (item.daily && day.first > 9) ||
+                              !!(
+                                lesson &&
+                                (day.date < lesson.date ||
+                                  (day.date === lesson.date && (item.daily || lesson.end === 18)))
+                              )
+                            }
                             key={day.date}
                             value={day.date}
                           >
