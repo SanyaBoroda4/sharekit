@@ -55,9 +55,7 @@ export function Directory({
           Import members
         </button>
       </div>
-      <h1>
-        Members<span aria-hidden="true">.</span>
-      </h1>
+      <h1>Members</h1>
       <div className="deskSearch personSearch">
         <Search size={21} aria-hidden="true" />
         <input

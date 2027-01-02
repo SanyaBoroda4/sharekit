@@ -21,7 +21,15 @@ export function BookingNotices({
             {gear[e.tag.split('-')[0] as Code]?.name} · {e.tag}
           </strong>
           <span>{when(e)} Eastern time</span>
-          {e.warning && <span>Check your pickup requirements in My bookings.</span>}
+          {e.van && (
+            <span>
+              Bring your original driving licence to pickup. Staff must check it before handing
+              over the keys.
+            </span>
+          )}
+          {e.warning && e.warning !== 'licence' && (
+            <span>Check your pickup requirements in My bookings.</span>
+          )}
         </div>
         {e.future && (
           <button className="planSecondary" onClick={() => move(e)}>

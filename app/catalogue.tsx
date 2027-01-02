@@ -1,6 +1,13 @@
 'use client'
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import Image from 'next/image'
 import { EquipmentPhoto } from './equipment-photo'
 import Link from 'next/link'
@@ -49,6 +56,8 @@ import {
   unitStatus,
 } from '../lib/catalogue'
 import Adviser from './adviser'
+import { Pending } from './pending'
+import { useRouter } from 'next/navigation'
 import { SwitchAccount } from './demo/switch-account'
 import { captureTiles, panelMotion, pulse } from './motion'
 import { nextOpening } from '../lib/window'
@@ -153,7 +162,8 @@ function TimePicker({
   const [draft, edit] = useState(() => ({ iso: days[value.day].iso, slot: value }))
   const retained = onDate(days, draft.iso, draft.slot)
   const current = retained ?? value
-  const s = daily && days[current.day].earliest > 9 ? { ...current, day: current.day + 1 } : current
+  const s =
+    daily && days[current.day].earliest > 9 ? { ...current, day: current.day + 1 } : current
   function set(slot: Slot) {
     edit({ iso: days[slot.day].iso, slot })
   }
@@ -325,10 +335,11 @@ function UnitPicker({
 
 export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; demo: boolean }) {
   const availability = useAvailability(demo)
+  const router = useRouter()
   const admin = availability.role === 'admin'
   useEffect(() => {
-    if (admin) window.location.replace('/demo')
-  }, [admin])
+    if (admin) router.replace('/demo')
+  }, [admin, router])
   if (demo && availability.failed && !availability.role) {
     return (
       <main className="wrap">
@@ -343,7 +354,7 @@ export default function Catalogue({ initialDays, demo }: { initialDays: Day[]; d
   if (admin || (demo && !availability.role)) {
     return (
       <main className="wrap">
-        <p role="status">Opening Northfield Workshop…</p>
+        <Pending />
       </main>
     )
   }
@@ -1039,7 +1050,9 @@ function MemberCatalogue({
           {!matches.length && (
             <div className="empty">
               <h3>
-                {savedOnly && !saved.length ? 'Your saved list is empty' : 'No matching equipment'}
+                {savedOnly && !saved.length
+                  ? 'Your saved list is empty'
+                  : 'No matching equipment'}
               </h3>
               <p>
                 {recovery ??
@@ -1210,8 +1223,8 @@ function MemberCatalogue({
               />
               {!stockFirst && stock}
               <p className="note">
-                {demo ? 'Fictional bookings only. ' : 'Sample times only. '}Saving an item does not
-                reserve it. Check any fees at the desk.
+                {demo ? 'Fictional bookings only. ' : 'Sample times only. '}Saving an item does
+                not reserve it. Check any fees at the desk.
               </p>
               <div className="row">
                 {fave(item, true)}

@@ -394,3 +394,40 @@
     gap: 10px;
   }
 }
+
+.autoLesson {
+  margin: 8px 0;
+  display: grid;
+  gap: 6px;
+}
+.autoLesson .planSecondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  gap: 6px;
+  padding: 7px;
+  font-size: 14px;
+  background: white;
+  color: var(--pine);
+}
+.autoLesson .planSecondary:first-of-type {
+  color: white;
+  background: var(--pine);
+}
+.autoLesson .planSecondary:hover {
+  outline: 2px solid var(--pine);
+}
+.indActions label.verifyPrior {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 44px;
+}
+.verifyPrior input[type='checkbox'] {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  accent-color: var(--pine);
+}

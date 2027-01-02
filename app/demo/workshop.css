@@ -621,16 +621,14 @@
   .accountChoices button:hover svg {
     transform: translateX(4px);
   }
-  .demoView,
   .demoConfirmed,
-  .deskReservation,
   .demoConfirm[open] {
     animation: revealDemo 0.22s var(--ease-out) both;
   }
   @keyframes revealDemo {
     from {
-      opacity: 0;
-      transform: translateY(7px);
+      opacity: 0.86;
+      transform: translateY(3px);
     }
     to {
       opacity: 1;

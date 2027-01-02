@@ -1,4 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Check, MapPin, UsersRound } from 'lucide-react'
+import { Pending } from '../pending'
+import type { Agenda } from '../../lib/demo'
 import Link from 'next/link'
 import { gear, keys } from '../../lib/catalogue'
 import type { Entry, Visit } from '../../lib/schedule'
@@ -8,6 +10,10 @@ import { Requests } from './training-requests'
 import { useSchedule } from './use-schedule'
 
 type Props = {
+  back: () => void
+  agenda?: Agenda
+  focusRequest?: string
+  review: (query: URLSearchParams) => void
   revision: string
   peer: boolean
   desk: boolean
@@ -18,6 +24,10 @@ type Props = {
 }
 
 export function TrainingPage({
+  focusRequest,
+  back,
+  review,
+  agenda,
   desk,
   move,
   revision,
@@ -46,15 +56,12 @@ export function TrainingPage({
       until: String(daily ? 18 : (visit?.end ?? 12)),
     })
     if (peer) query.set('peer', '1')
-    window.location.assign('/demo?' + query)
+    review(query)
   }
   return (
     <main className="planner trainingPage">
       <header className="planTop">
-        <button
-          disabled={busy}
-          onClick={() => window.location.assign(peer ? '/demo?peer=1&bookings=1' : '/demo')}
-        >
+        <button disabled={busy} onClick={back}>
           <ArrowLeft size={18} />
           {desk ? 'Pickup desk' : peer ? 'My bookings' : 'My equipment'}
         </button>
@@ -70,10 +77,7 @@ export function TrainingPage({
             <MapPin size={17} />
             Northfield Workshop
           </div>
-          <h1>
-            {desk ? 'Training requests' : 'My training'}
-            <span>.</span>
-          </h1>
+          <h1>{desk ? 'Training requests' : 'My training'}</h1>
         </div>
         {schedule && !expired && schedule.desk === desk && (
           <div className="planWho">
@@ -119,6 +123,7 @@ export function TrainingPage({
             <fieldset disabled={!ready || !!retry}>
               {!desk && <BookingNotices entries={schedule.entries} move={move} />}
               <Requests
+                focusRequest={focusRequest}
                 schedule={schedule}
                 submit={submit}
                 resume={(row) => open(row.tag, row)}
@@ -138,7 +143,29 @@ export function TrainingPage({
               )}
             </fieldset>
           ) : (
-            !offline && <p role="status">Checking training requests…</p>
+            !offline &&
+            (desk && agenda ? (
+              agenda.training.length ? (
+                <fieldset disabled>
+                  <Requests
+                    focusRequest={focusRequest}
+                    schedule={{
+                      desk: true,
+                      requests: agenda.training,
+                      calendar: { days: agenda.days },
+                    }}
+                    submit={submit}
+                    resume={() => {}}
+                  />
+                </fieldset>
+              ) : (
+                <p className="trainingEmpty" aria-busy="true">
+                  No training requests to review.
+                </p>
+              )
+            ) : (
+              <Pending />
+            ))
           )}
         </>
       )}

@@ -1,5 +1,6 @@
 import { samples, type RosterResult, type RosterSample } from './roster'
-import type { Entry } from './schedule'
+import type { Entry, OpenDay, TrainingRequest } from './schedule'
+export type Agenda = { today: string; days: OpenDay[]; training: TrainingRequest[] }
 
 export type DemoAction =
   | 'member'
@@ -31,6 +32,7 @@ export type DemoState = { revision: string; requests?: number; renewals?: number
         }
       | {
           view: 'admin'
+          agenda: Agenda
           borrower?: string
           pending: number
           people?: DemoPerson[]

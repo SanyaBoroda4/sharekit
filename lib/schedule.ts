@@ -2,7 +2,11 @@ import { hour } from './catalogue'
 
 export type OpenDay = { date: string; first: number }
 export type Visit = { date: string; start: number; end: number }
-export type Busy = Visit & { until: string; id?: string; state: 'reserved' | 'maintenance' | 'out' }
+export type Busy = Visit & {
+  until: string
+  id?: string
+  state: 'reserved' | 'maintenance' | 'out'
+}
 export type Entry = Busy & {
   afterTraining?: boolean
   van: boolean
@@ -24,6 +28,7 @@ export type Profile = {
   through: string | null
 }
 export type TrainingRequest = Visit & {
+  suggestions?: Visit[]
   offers?: Visit[]
   lesson?: Visit
   tag: string
@@ -116,7 +121,8 @@ export const message: Record<string, string> = {
   training: 'Training is required before pickup.',
   session_busy: 'That training time is taken. Choose another time.',
   pending: 'The desk already has your training request.',
-  licence: 'Staff must verify a driving licence valid through the return date.',
+  licence:
+    'Staff must verify the original driving licence at pickup. It must be valid through the return date.',
   identity: 'Check the original licence against the named driver.',
   key_reused: 'This request changed. Check your reservations before starting again.',
   started: 'Only future reservations can be changed.',

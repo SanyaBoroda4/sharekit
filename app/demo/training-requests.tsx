@@ -67,7 +67,7 @@ export function AskDesk({
           ? 'Renew your training'
           : 'Training required'}
       </h2>
-      <p>Staff will offer times for a separate 1-hour induction.</p>
+      <p>Choose a separate 1-hour induction after you request training.</p>
       <p>
         {autoBook
           ? 'Once staff record your training, we’ll automatically book this time if it’s still available and you’re eligible. Nothing is held until then.'
@@ -106,7 +106,8 @@ type Props = {
 }
 function RequestCard({ row: r, desk, submit, days, resume }: Props) {
   const [reason, choose] = useState<keyof typeof reasons>('contact')
-  const [action, set] = useState<'grant' | 'decline' | null>(null)
+  const [verified, verify] = useState(false)
+  const [action, set] = useState<'grant' | 'prior' | 'decline' | null>(null)
   const tag = r.tag
   const name = gear[tag.split('-')[0] as Code]?.name || tag
   const problem = r.status === 'ready' && r.autoBook
@@ -126,9 +127,7 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
         <b>Preferred equipment use</b>
         <span>{when(r)} Eastern time</span>
       </div>
-      {!desk && r.status === 'waiting' && (
-        <p>Staff will offer times for a separate 1-hour induction here.</p>
-      )}
+      <LessonTimes row={r} desk={desk} days={days} submit={submit} />
       {!desk && (
         <p>
           {r.status === 'declined' && r.reason ? reasons[r.reason] + '. ' : ''}
@@ -156,7 +155,6 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
           <ArrowRight size={18} />
         </button>
       )}
-      <LessonTimes row={r} desk={desk} days={days} submit={submit} />
       {desk ? (
         <div className="indActions">
           {!action && (
@@ -164,29 +162,63 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
               <button className="planSecondary" onClick={() => set('grant')}>
                 Record completed induction
               </button>
+              <button
+                className="planSecondary"
+                onClick={() => {
+                  verify(false)
+                  set('prior')
+                }}
+              >
+                Verify prior training
+              </button>
               <button className="deskLink" onClick={() => set('decline')}>
                 Decline
               </button>
             </>
           )}
-          {action === 'grant' && (
+          {(action === 'grant' || action === 'prior') && (
             <>
+              {action === 'prior' && (
+                <label className="verifyPrior">
+                  <input
+                    type="checkbox"
+                    checked={verified}
+                    onChange={(e) => verify(e.target.checked)}
+                  />
+                  I verified equivalent training for {r.name} on this model of {tag}.
+                </label>
+              )}
               <p>
-                Confirm that {r.name} completed training for {tag} on this model.{' '}
+                {action === 'grant'
+                  ? 'Confirm that ' +
+                    r.name +
+                    ' completed training for ' +
+                    tag +
+                    ' on this model. '
+                  : 'This clears the training requirement without another session. '}
                 {r.autoBook
                   ? 'We’ll try to book their chosen time and notify them in ShareKit.'
                   : 'They will still need to book.'}
               </p>
               <button
                 className="planSecondary"
+                disabled={action === 'prior' && !verified}
                 onClick={() =>
                   submit(
-                    { op: 'train', tag, member: r.member, revision: r.revision, request: r.id },
+                    {
+                      op: 'train',
+                      tag,
+                      member: r.member,
+                      revision: r.revision,
+                      request: r.id,
+                      ...(action === 'prior' ? { prior: true } : {}),
+                    },
                     'Training recorded. The member can review their preferred time.',
                   )
                 }
               >
-                <Check size={16} /> Confirm training
+                <Check size={16} />{' '}
+                {action === 'prior' ? 'Confirm verification' : 'Confirm training'}
               </button>
             </>
           )}
@@ -246,12 +278,16 @@ export function Requests({
   schedule,
   submit,
   resume,
+  focusRequest,
 }: {
-  schedule: Schedule
+  focusRequest?: string
+  schedule: Pick<Schedule, 'desk' | 'requests'> & { calendar: Pick<Schedule['calendar'], 'days'> }
   submit: Submit
   resume: Props['resume']
 }) {
-  const rows = schedule.requests ?? []
+  const rows = [...(schedule.requests ?? [])]
+  if (focusRequest)
+    rows.sort((a, b) => Number(b.id === focusRequest) - Number(a.id === focusRequest))
   if (!rows.length) return null
   return (
     <section className="indTray" aria-label="Induction updates">

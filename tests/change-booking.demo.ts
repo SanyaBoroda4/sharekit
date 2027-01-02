@@ -68,7 +68,9 @@ test('a stale editor cannot replace a cancelled time and a second tab for the sa
   await expect(other.getByRole('article')).toHaveCount(0)
   await other.close()
 })
-test('three places across units, a move at the limit and one place released', async ({ page }) => {
+test('three places across units, a move at the limit and one place released', async ({
+  page,
+}) => {
   await open(page)
   for (const code of ['CAM-001', 'CAM-003', 'CAM-004']) {
     await field(page, 'Unit').selectOption(code)
@@ -122,7 +124,8 @@ test('the desk can grant, verify and withdraw a van check through the scheduled 
     .evaluateAll((options) => options.map((o) => o.getAttribute('value')!))
   await field(page, 'Workshop date').selectOption(days.at(-1)!)
   await expect(page.getByText(/Staff must verify/)).toBeVisible()
-  await expect(button(page, 'Confirm move')).toBeDisabled()
+  // A licence due for renewal blocks key handover, not a change of date.
+  await expect(button(page, 'Confirm move')).toBeEnabled()
   await expect(page.getByText(/Still booked for/)).toBeVisible()
   await button(page, 'My bookings').click()
   await expect(page.getByRole('article')).toContainText('VAN-001')

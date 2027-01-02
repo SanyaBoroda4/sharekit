@@ -1,5 +1,6 @@
 'use client'
 
+import { Pending } from '../pending'
 import Image from 'next/image'
 import { clearDemoLists } from '../lists'
 import { readDemo } from './read-demo'
@@ -24,7 +25,7 @@ import { Planner } from './planner'
 import { TrainingPage } from './member-training'
 import { BookingNotices } from './booking-notices'
 import { when, message, type Entry } from '../../lib/schedule'
-import type { Selection } from '../../lib/booking-link'
+import { selection, type Selection } from '../../lib/booking-link'
 
 const camera = gear.CAM
 const tag = camera.codes[0]
@@ -71,9 +72,7 @@ type Act = (action: DemoAction, hour?: number) => void
 function Accounts({ act, requested }: { act: Act; requested?: Selection }) {
   return (
     <>
-      <h1>
-        Choose an account<span>.</span>
-      </h1>
+      <h1>Choose an account</h1>
       {requested ? (
         <>
           <strong>{gear[requested.item].name}</strong>
@@ -240,6 +239,8 @@ export default function Workshop({
   const [intent, setIntent] = useState(requested)
   const [managedUnit, manageUnit] = useState<DeskSelection>()
   const [planning, plan] = useState(peer)
+  const [calendarDate, pickDate] = useState('')
+  const [focusRequest, focus] = useState<string>()
   const [training, showTraining] = useState(trainingPage)
   const [requests, showRequests] = useState(requestsPage)
   const [move, setMove] = useState<Entry>()
@@ -264,6 +265,8 @@ export default function Workshop({
     showList(false)
     showTraining(false)
     setPeer(false)
+    focus(undefined)
+    pickDate('')
     window.history.replaceState(null, '', '/demo')
     window.scrollTo({ top: 0 })
   }, [])
@@ -341,6 +344,7 @@ export default function Workshop({
           window.history.replaceState(null, '', '/demo')
           ask('reset')
         } else ask(null)
+        if (action === 'leave') clearSelection()
         setState(updated)
         if (updated.view !== 'admin') manageUnit(undefined)
         if (updated.view === 'choose' || action === 'leave') plan(false)
@@ -363,6 +367,8 @@ export default function Workshop({
   )
   useEffect(() => {
     function sync(event?: Event) {
+      // The mount already requested the first snapshot.
+      if (event instanceof PageTransitionEvent && !event.persisted) return
       dialog.current?.close()
       if (event instanceof MessageEvent && event.data === 'reset') {
         promptOnce.current = false
@@ -414,9 +420,26 @@ export default function Workshop({
     if (nextList) query.set('bookings', '1')
     window.history.replaceState(null, '', query.size ? '/demo?' + query : '/demo')
   }
+  function trainingScreen(admin: boolean, id?: string) {
+    focus(id)
+    setMove(undefined)
+    setIntent(undefined)
+    showList(false)
+    plan(false)
+    showTraining(!admin)
+    showRequests(admin)
+    const target = admin ? 'requests=1' : peer ? 'peer=1&training=1' : 'training=1'
+    window.history.replaceState(null, '', '/demo?' + target)
+    window.scrollTo({ top: 0 })
+  }
+  function leaveTraining() {
+    openMemberPage(peer)
+    plan(false)
+    window.scrollTo({ top: 0 })
+    void refresh()
+  }
   function switchAccount() {
     if (busy) return
-    clearSelection()
     act('leave')
   }
   function navigate(importList: boolean) {
@@ -429,6 +452,15 @@ export default function Workshop({
   if ((training && state?.view === 'member') || (requests && state?.view === 'admin'))
     return (
       <TrainingPage
+        back={leaveTraining}
+        focusRequest={focusRequest}
+        agenda={state.view === 'admin' ? state.agenda : undefined}
+        review={(query) => {
+          openMemberPage(false)
+          setIntent(selection(Object.fromEntries(query)))
+          window.history.replaceState(null, '', '/demo?' + query)
+          window.scrollTo({ top: 0 })
+        }}
         desk={state.view === 'admin'}
         move={editBooking}
         key={state.revision}
@@ -446,6 +478,7 @@ export default function Workshop({
   )
     return (
       <Planner
+        openTraining={() => trainingScreen(false)}
         onChange={() => channel.current?.postMessage('refresh')}
         key={state.revision}
         initialDate={state.date}
@@ -469,6 +502,12 @@ export default function Workshop({
           void refresh()
         }}
       />
+    )
+  if (!state && !error)
+    return (
+      <main className="wrap">
+        <Pending />
+      </main>
     )
   const resetButton = state && (
     <button className="demoReset" disabled={busy} onClick={() => ask('reset')}>
@@ -544,14 +583,11 @@ export default function Workshop({
               </p>
             )}
             {error && <p role="alert">{error}</p>}
-            {!state &&
-              (error ? (
-                <button className="demoText" onClick={() => void refresh()}>
-                  Try again
-                </button>
-              ) : (
-                <p role="status">Opening your workshop…</p>
-              ))}
+            {!state && error && (
+              <button className="demoText" onClick={() => void refresh()}>
+                Try again
+              </button>
+            )}
             {state && (
               <div className="demoView" key={state.view}>
                 {state.view === 'choose' ? (
@@ -560,7 +596,7 @@ export default function Workshop({
                   <Member
                     move={editBooking}
                     bookings={() => openMemberPage(true)}
-                    training={() => window.location.assign('/demo?training=1')}
+                    training={() => trainingScreen(false)}
                     state={state}
                     act={act}
                     plan={() => plan(true)}
@@ -583,7 +619,10 @@ export default function Workshop({
                 ) : (
                   <AdminDesk
                     bookings={state.bookings}
-                    requests={state.requests}
+                    agenda={state.agenda}
+                    queue={(id) => trainingScreen(true, id)}
+                    date={calendarDate}
+                    pick={pickDate}
                     plan={() => {
                       plan(true)
                       window.scrollTo({ top: 0 })

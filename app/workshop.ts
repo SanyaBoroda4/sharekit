@@ -54,12 +54,16 @@ export function useAvailability(enabled: boolean) {
         if (!stopped && !controller.signal.aborted) timer = setTimeout(load, 15000)
       }
     }
-    const changes = 'BroadcastChannel' in window ? new BroadcastChannel('sharekit.reviewer') : null
+    const changes =
+      'BroadcastChannel' in window ? new BroadcastChannel('sharekit.reviewer') : null
     if (changes) changes.onmessage = load
     void load()
     document.addEventListener('visibilitychange', load)
     window.addEventListener('online', load)
-    window.addEventListener('pageshow', load)
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) void load()
+    }
+    window.addEventListener('pageshow', restored)
     return () => {
       stopped = true
       changes?.close()
@@ -67,7 +71,7 @@ export function useAvailability(enabled: boolean) {
       request?.abort()
       document.removeEventListener('visibilitychange', load)
       window.removeEventListener('online', load)
-      window.removeEventListener('pageshow', load)
+      window.removeEventListener('pageshow', restored)
     }
   }, [enabled])
   return status

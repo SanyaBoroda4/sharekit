@@ -1,3 +1,4 @@
+import { Pending } from '../pending'
 import { AskDesk } from './training-requests'
 import { TrainingPolicy, states } from './training-policy'
 import './induction.css'
@@ -36,6 +37,7 @@ const hours = Array.from({ length: 9 }, (_, i) => i + 9)
 const options = [...keys].sort((a, b) => gear[a].name.localeCompare(gear[b].name))
 const typeFor = (tag: string) => keys.find((id) => gear[id].codes.includes(tag))!
 type Config = {
+  openTraining: () => void
   revision: string
   peer: boolean
   initialDate: string
@@ -174,6 +176,7 @@ function DeskCheck({ entry, submit }: { entry: Entry; submit: Submit }) {
 }
 
 export function Planner({
+  openTraining,
   managedUnit,
   switchAccount,
   switchMember,
@@ -250,7 +253,8 @@ export function Planner({
   const moved = editing && result?.success && !outdated
   const blocked = conflict(visit, blocks)
   const own = !!blocked?.id && !desk
-  const warning = synced ? schedule.warning : null
+  const licenceAtPickup = synced && schedule.van && schedule.warning === 'licence'
+  const warning = synced && !licenceAtPickup ? schedule.warning : null
   const next =
     !schedule?.held &&
     !warning &&
@@ -405,9 +409,11 @@ export function Planner({
       {expired ? (
         <p role="alert">This session has changed. Go back to sign in again.</p>
       ) : !schedule ? (
-        <p role="status">
-          {offline ? 'Couldn’t load the schedule. Reconnecting…' : 'Checking the workshop…'}
-        </p>
+        offline ? (
+          <p role="status">Couldn’t load the schedule. Reconnecting…</p>
+        ) : (
+          <Pending />
+        )
       ) : (
         <>
           <div className="planHeading">
@@ -416,10 +422,7 @@ export function Planner({
                 <MapPin size={17} />
                 Northfield Workshop
               </div>
-              <h1>
-                {heading}
-                <span>.</span>
-              </h1>
+              <h1>{heading}</h1>
             </div>
             <div className="planWho">
               <b>{schedule.name}</b>
@@ -581,8 +584,8 @@ export function Planner({
                     </div>
                     {!fromCatalogue && !desk && !editing && synced && warning === 'training' && (
                       <p className="trainingHint">
-                        Choose when you want to use the equipment. Staff offer a separate 1-hour
-                        induction.
+                        Choose when you want to use the equipment. Your 1-hour induction is
+                        scheduled separately.
                       </p>
                     )}
                     {editing && !moved && !outdated && (
@@ -797,9 +800,11 @@ export function Planner({
                 {reviewing && id === 'LSR' && (
                   <p className="visitRule">Staff must approve your material before use.</p>
                 )}
-                {reviewing && id === 'VAN' && (
+                {!desk && synced && schedule.van && (
                   <p className="visitRule">
-                    Bring your driving licence for verification at pickup.
+                    {licenceAtPickup
+                      ? message.licence
+                      : 'Bring your original driving licence for verification at pickup.'}
                   </p>
                 )}
                 {!desk &&
@@ -812,11 +817,7 @@ export function Planner({
                     <AskDesk
                       schedule={schedule}
                       visit={visit}
-                      openTraining={() =>
-                        window.location.assign(
-                          peer ? '/demo?peer=1&training=1' : '/demo?training=1',
-                        )
-                      }
+                      openTraining={openTraining}
                       submit={submit}
                       disabled={!ready || !valid}
                     />

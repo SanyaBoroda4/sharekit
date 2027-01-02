@@ -39,6 +39,7 @@ export function useSchedule(
   const writing = useRef(false)
   const current = useRef(0)
   const [client] = useState(() => crypto.randomUUID())
+  const watching = !!visit
   const query = JSON.stringify({ op: 'view', client, tag, ...visit })
   const request = useCallback(
     async (command: Command, keepalive = false) => {
@@ -69,34 +70,43 @@ export function useSchedule(
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       const sequence = ++current.current
+      let delay = 1750
       try {
         const data = await request(JSON.parse(query))
         if (closed || sequence !== current.current) return
         if (data.error) throw new Error(data.error)
+        // A visible reservation can start or be checked out while the
+        // cancellation prompt is open. Only slow down idle account screens.
+        if (!watching && !data.entries?.length && !data.requests?.length) delay = 10000
         setSnapshot({ query, data, tick })
         setOffline(false)
       } catch {
         if (!closed && sequence === current.current) setOffline(true)
       } finally {
-        if (!closed && sequence === current.current) timer = setTimeout(poll, 1750)
+        if (!closed && !document.hidden && sequence === current.current)
+          timer = setTimeout(poll, delay)
       }
     }
-    function resume() {
+    function resume(event: Event) {
+      if (event instanceof PageTransitionEvent && !event.persisted) return
       clearTimeout(timer)
-      void poll()
+      if (!document.hidden) void poll()
     }
     void poll()
+    document.addEventListener('visibilitychange', resume)
     window.addEventListener('online', resume)
     window.addEventListener('pageshow', resume)
     return () => {
       closed = true
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
       window.removeEventListener('online', resume)
       window.removeEventListener('pageshow', resume)
     }
-  }, [request, query, expired, busy, tick])
+  }, [request, query, expired, busy, tick, watching])
 
   useEffect(() => {
+    if (!watching) return
     function leave() {
       void request({ op: 'view', client, tag }, true).catch(() => {})
     }
@@ -105,7 +115,7 @@ export function useSchedule(
       window.removeEventListener('pagehide', leave)
       // A late cleanup on tag change can erase the next selection. Unmounted clients expire within six seconds.
     }
-  }, [request, client, tag])
+  }, [request, client, tag, watching])
 
   const submit: Submit = async (command, success, onSaved) => {
     if (writing.current) return false
@@ -143,7 +153,15 @@ export function useSchedule(
           if (!snapshot) return snapshot
           const entries = snapshot.data.entries.map((entry) =>
             entry.id === command.id && entry.version === command.version
-              ? { ...entry, date, until: date, start, end, version, warning: null }
+              ? {
+                  ...entry,
+                  date,
+                  until: date,
+                  start,
+                  end,
+                  version,
+                  warning: entry.van ? snapshot.data.warning : null,
+                }
               : entry,
           )
           return { ...snapshot, data: { ...snapshot.data, entries } }
@@ -154,7 +172,10 @@ export function useSchedule(
       notify({
         success: true,
         text: saved.booking
-          ? 'Training recorded. Equipment booked and the member notified in ShareKit.'
+          ? 'Training recorded. Equipment booked and the member notified in ShareKit.' +
+            (command.tag.startsWith('VAN-')
+              ? ' Check the original driving licence before releasing the keys.'
+              : '')
           : saved.bookingError
             ? 'Training recorded. No booking made. The member can review the issue in ShareKit.'
             : command.op === 'hold'

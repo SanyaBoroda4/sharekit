@@ -58,6 +58,7 @@ declare
   quick booking.slots;
   start_hour int;
   bookings jsonb;
+  training jsonb;
 begin
   if action = 'new' then
     -- Serialize cleanup, the capacity check and creation across first visits.
@@ -168,8 +169,8 @@ begin
 
   result := jsonb_build_object('revision',room.revision,'view',coalesce(actor.role,'choose'));
   if room.actor_id is null then return result; end if;
-  result:=result||jsonb_build_object('requests',jsonb_array_length(
-    booking.request_list(room.space_id,actor.id,actor.role='admin')));
+  training:=booking.request_list(room.space_id,actor.id,actor.role='admin');
+  result:=result||jsonb_build_object('requests',jsonb_array_length(training));
   if actor.role='member' then
     result:=result||jsonb_build_object('renewals',(select count(*) from
       jsonb_array_elements(booking.qualifications(room.space_id,actor.id)) q
@@ -193,7 +194,10 @@ begin
     result := result || jsonb_build_object('borrower',borrower.display_name);
   end if;
   if actor.role='admin' then
-    result := result || jsonb_build_object('pending',(select count(*) from sharekit.members
+    result := result || jsonb_build_object('agenda',jsonb_build_object(
+      'today',(now() at time zone 'America/New_York')::date,
+      'days',booking.calendar(room.space_id,now())->'days','training',training),
+      'pending',(select count(*) from sharekit.members
       where space_id=room.space_id and membership='pending'));
     if report is not null then result := result || jsonb_build_object('roster',report); end if;
     -- Only an explicit directory request returns the fictional profiles. Never return auth
