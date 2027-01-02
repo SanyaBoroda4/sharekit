@@ -55,6 +55,7 @@ test('a private request leaves the laser free until a verified grant books the o
   await button(p, 'Confirm training').click()
   await expect(tray).toHaveCount(0)
   await switchTo(p, false, true)
+  await expect(p.locator('.indQualifications')).toHaveJSProperty('open', false)
   await p.locator('.indQualifications > summary').click()
   await expect(p.locator('.indQualifications').getByText(/Valid through/)).toBeVisible()
   const notice = p.getByRole('status').filter({ hasText: 'Booking confirmed' })
@@ -133,6 +134,8 @@ test('reset at the desk removes completed inductions, automatic bookings and pen
   await expect(other.getByText('No reservations yet')).toBeVisible()
   await other.close()
   await p.reload()
+  // The other tab just signed the shared workshop in as Admin.
+  await expect(p.getByRole('heading', { name: 'Pickup desk' })).toBeVisible()
   await button(p, 'Switch account').click()
   await button(p, 'Sign in as Member').click()
   await expect(button(p, 'My bookings (0)')).toBeVisible()

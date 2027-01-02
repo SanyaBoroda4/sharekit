@@ -51,11 +51,11 @@ export type Schedule = {
     tag: string
     revision: number
     state: TrainingState
-    expires?: string
+    expires?: string | null
     soon: boolean
   }[]
   history?: { tag: string; revision: number; date: string; granted: boolean }[]
-  similar?: string
+  similar?: string | null
   requests?: TrainingRequest[]
   model?: string
   months?: number

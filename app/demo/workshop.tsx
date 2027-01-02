@@ -352,7 +352,10 @@ export default function Workshop({
         if (updated.view !== 'admin' || action === 'directory') showMembers(false)
         if (action && action !== 'preview') {
           if (action !== 'directory' && !didReset) channel.current?.postMessage('refresh')
-          if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
+          if (action === 'admin') {
+            window.scrollTo({ top: 0, behavior: 'instant' })
+            heading.current?.focus({ preventScroll: true })
+          } else if (action !== 'reserve' && action !== 'cancel' && action !== 'import')
             heading.current?.focus()
         }
       } catch {

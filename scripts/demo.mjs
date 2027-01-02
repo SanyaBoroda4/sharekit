@@ -55,6 +55,8 @@ try {
     'tests/booking/induction_updates.sql',
     'supabase/migrations/20261229001100_automatic_booking.sql',
     'tests/booking/automatic_booking.sql',
+    'supabase/migrations/20261231000100_keep_ready_request.sql',
+    'tests/booking/resume_training.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
     'supabase/demo/desk.sql',

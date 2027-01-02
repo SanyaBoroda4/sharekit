@@ -37,6 +37,9 @@
   width: min(994px, 91%);
   margin: 0 auto;
   padding-bottom: 56px;
+}
+.demoPage,
+.planner {
   --mint: #d9f2e5;
   --pine: #165d41;
   --rust: #983702;

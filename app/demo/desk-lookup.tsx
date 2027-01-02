@@ -61,13 +61,21 @@ export function DeskLookup(props: Props) {
       const height = viewport?.height ?? window.innerHeight
       const header = document.querySelector('.staffBar')?.getBoundingClientRect().bottom ?? 0
       const safeTop = Math.max(top, header) + 10
-      const fields = input.current.closest('.deskSearches')?.getBoundingClientRect()
+      const fields = input.current.closest('.deskSearches')
       if (!fields) return
+      const fieldTop = fields.getBoundingClientRect().top
+      const controls = fields.querySelectorAll('.deskSearch')
+      const first = controls[0].getBoundingClientRect()
+      const second = controls[1].getBoundingClientRect()
+      const stacked = second.top >= first.bottom
+      const fieldHeight = stacked
+        ? first.height + second.height + 8
+        : Math.max(first.height, second.height)
       const heightBelow = top + height - 12 - safeTop
-      const room = Math.max(72, Math.min(310, heightBelow - fields.height - 8))
+      const room = Math.max(72, Math.min(310, heightBelow - fieldHeight - 8))
       popup.current.style.maxHeight = room + 'px'
-      const overflow = fields.bottom + 8 + room + 12 - (top + height)
-      const shift = Math.min(Math.max(0, overflow), fields.top - safeTop)
+      const overflow = fieldTop + fieldHeight + 8 + room + 12 - (top + height)
+      const shift = Math.min(Math.max(0, overflow), fieldTop - safeTop)
       if (Math.abs(shift) > 1) window.scrollBy({ top: shift, behavior: 'instant' })
     }
     makeRoom()
@@ -95,7 +103,9 @@ export function DeskLookup(props: Props) {
         <input
           ref={input}
           role="combobox"
-          type="search"
+          type="text"
+          inputMode="search"
+          enterKeyHint="search"
           aria-controls={id}
           aria-expanded={open}
           aria-autocomplete="list"

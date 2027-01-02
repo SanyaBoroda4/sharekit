@@ -6,6 +6,16 @@
   background: white;
   border-bottom: 1px solid var(--edge);
 }
+/* Leave the sticky identity bar and its second row clear when a browser
+   scrolls to a control, including after a keyboard or account change. */
+.staffBar + :is(.staffWorkspace, .rosterWorkspace) :is(button, a, input, summary, select) {
+  scroll-margin-top: 90px;
+}
+@media (max-width: 820px) {
+  .staffBar + :is(.staffWorkspace, .rosterWorkspace) :is(button, a, input, summary, select) {
+    scroll-margin-top: 132px;
+  }
+}
 .staffBar .demoIdentity {
   margin: 0;
 }
@@ -444,11 +454,10 @@
   margin: 8px 10px;
 }
 @media (max-width: 740px) {
-  .deskSearches {
-    position: relative;
-  }
-  .deskLookup {
+  /* Keep name matches with their field and the equipment field reachable. */
+  .deskLookup:has(.lookupDirectory) .deskPopup:not([hidden]) {
     position: static;
+    margin-top: 8px;
   }
   .deskLookup input {
     scroll-margin-top: 80px;
