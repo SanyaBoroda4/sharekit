@@ -4,6 +4,7 @@ export type OpenDay = { date: string; first: number }
 export type Visit = { date: string; start: number; end: number }
 export type Busy = Visit & { until: string; id?: string; state: 'reserved' | 'maintenance' | 'out' }
 export type Entry = Busy & {
+  afterTraining?: boolean
   van: boolean
   id: string
   version: number
@@ -31,7 +32,8 @@ export type TrainingRequest = Visit & {
   member?: string
   model?: string
   revision: number
-  reason?: 'contact' | 'capacity' | 'prerequisite'
+  autoBook?: boolean
+  reason?: string | null
   status: 'waiting' | 'offered' | 'scheduled' | 'ready' | 'declined' | 'changed'
 }
 export type Schedule = {

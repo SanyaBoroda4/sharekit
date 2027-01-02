@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { message, type Schedule, type Visit } from '../../lib/schedule'
 
 type Command = { op: string; tag: string; [key: string]: unknown }
-type Result = { error?: string; affected?: number; conflicts?: unknown[]; version?: number }
+type Result = {
+  booking?: string
+  bookingError?: string
+  error?: string
+  affected?: number
+  conflicts?: unknown[]
+  version?: number
+}
 type Saved = (receipt: Result) => void
 export type Submit = (action: Command, success: string, saved?: Saved) => Promise<boolean>
 
@@ -14,9 +21,11 @@ export function useSchedule(
   visit: Visit | null,
   onChange: () => void,
 ) {
-  const [snapshot, setSnapshot] = useState<{ query: string; data: Schedule; tick: number } | null>(
-    null,
-  )
+  const [snapshot, setSnapshot] = useState<{
+    query: string
+    data: Schedule
+    tick: number
+  } | null>(null)
   const [offline, setOffline] = useState(false)
   const [expired, expire] = useState(false)
   const [result, notify] = useState<{ success: boolean; text: string } | null>(null)
@@ -144,7 +153,13 @@ export function useSchedule(
         saved.affected === 1 ? '1 booking affected.' : saved.affected + ' bookings affected.'
       notify({
         success: true,
-        text: command.op === 'hold' ? success + ' ' + affected : success,
+        text: saved.booking
+          ? 'Training recorded. Equipment booked and the member notified in ShareKit.'
+          : saved.bookingError
+            ? 'Training recorded. No booking made. The member can review the issue in ShareKit.'
+            : command.op === 'hold'
+              ? success + ' ' + affected
+              : success,
       })
       // Other tabs can still be showing the quick booking or the desk inbox.
       // Only signal a change. Each tab reloads its own authorised state.

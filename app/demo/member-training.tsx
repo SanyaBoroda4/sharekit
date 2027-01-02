@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowUpRight, Check, MapPin, UsersRound } from 'lucide-react'
 import Link from 'next/link'
 import { gear, keys } from '../../lib/catalogue'
-import type { Visit } from '../../lib/schedule'
+import type { Entry, Visit } from '../../lib/schedule'
+import { BookingNotices } from './booking-notices'
 import { Qualifications } from './qualifications'
 import { Requests } from './training-requests'
 import { useSchedule } from './use-schedule'
@@ -9,12 +10,22 @@ import { useSchedule } from './use-schedule'
 type Props = {
   revision: string
   peer: boolean
+  desk: boolean
+  move: (entry: Entry) => void
   initialDate: string
   switchAccount: () => void
   onChange: () => void
 }
 
-export function MemberTraining({ revision, peer, initialDate, switchAccount, onChange }: Props) {
+export function TrainingPage({
+  desk,
+  move,
+  revision,
+  peer,
+  initialDate,
+  switchAccount,
+  onChange,
+}: Props) {
   // Account-wide updates use a read with no chosen visit, just like My bookings.
   const { schedule, ready, result, submit, retry, busy, expired, offline, refresh } = useSchedule(
     revision,
@@ -45,11 +56,13 @@ export function MemberTraining({ revision, peer, initialDate, switchAccount, onC
           onClick={() => window.location.assign(peer ? '/demo?peer=1&bookings=1' : '/demo')}
         >
           <ArrowLeft size={18} />
-          {peer ? 'My bookings' : 'My equipment'}
+          {desk ? 'Pickup desk' : peer ? 'My bookings' : 'My equipment'}
         </button>
-        <Link className="deskLink" href="/" prefetch={false}>
-          {peer ? 'Exit second member' : 'Browse equipment'} <ArrowUpRight size={15} />
-        </Link>
+        {!desk && (
+          <Link className="deskLink" href="/" prefetch={false}>
+            {peer ? 'Exit second member' : 'Browse equipment'} <ArrowUpRight size={15} />
+          </Link>
+        )}
       </header>
       <div className="planHeading">
         <div>
@@ -58,10 +71,11 @@ export function MemberTraining({ revision, peer, initialDate, switchAccount, onC
             Northfield Workshop
           </div>
           <h1>
-            My training<span>.</span>
+            {desk ? 'Training requests' : 'My training'}
+            <span>.</span>
           </h1>
         </div>
-        {schedule && !expired && !schedule.desk && (
+        {schedule && !expired && schedule.desk === desk && (
           <div className="planWho">
             <b>{schedule.name}</b>
           </div>
@@ -77,13 +91,14 @@ export function MemberTraining({ revision, peer, initialDate, switchAccount, onC
           </button>
         )}
       </div>
-      {expired || schedule?.desk ? (
+      {expired || (schedule && schedule.desk !== desk) ? (
         <p role="alert">This session has changed. Go back to sign in again.</p>
       ) : (
         <>
           {offline && (
             <p className="planResult error" role="alert">
-              Connection interrupted. Checking again… <button onClick={refresh}>Refresh now</button>
+              Connection interrupted. Checking again…{' '}
+              <button onClick={refresh}>Refresh now</button>
             </p>
           )}
           {result && (
@@ -102,18 +117,28 @@ export function MemberTraining({ revision, peer, initialDate, switchAccount, onC
           )}
           {schedule ? (
             <fieldset disabled={!ready || !!retry}>
-              <Requests schedule={schedule} submit={submit} resume={(row) => open(row.tag, row)} />
-              {!schedule.requests?.length && (
-                <p className="trainingEmpty">No training requests to review.</p>
-              )}
-              <Qualifications
+              {!desk && <BookingNotices entries={schedule.entries} move={move} />}
+              <Requests
                 schedule={schedule}
-                expanded={!schedule.requests?.length}
-                open={open}
+                submit={submit}
+                resume={(row) => open(row.tag, row)}
               />
+              {!schedule.requests?.length &&
+                (desk || !schedule.entries.some((e) => e.afterTraining)) && (
+                  <p className="trainingEmpty">No training requests to review.</p>
+                )}
+              {!desk && (
+                <Qualifications
+                  schedule={schedule}
+                  expanded={
+                    !schedule.requests?.length && !schedule.entries.some((e) => e.afterTraining)
+                  }
+                  open={open}
+                />
+              )}
             </fieldset>
           ) : (
-            !offline && <p role="status">Checking your training…</p>
+            !offline && <p role="status">Checking training requests…</p>
           )}
         </>
       )}

@@ -37,6 +37,7 @@ test('move a confirmed booking, back out of cancellation and finally release it'
   await button(page, 'Confirm cancellation').click()
   await expect(page.getByRole('article')).toHaveCount(0)
   await expect(page.getByText('3 of 3 bookings left')).toBeVisible()
+  await button(page, 'My equipment').click()
   await button(page, 'Book equipment').click()
   await expect(button(page, '11 am · Free')).toBeVisible()
   await page.reload()
@@ -73,6 +74,7 @@ test('three places across units, a move at the limit and one place released', as
     await field(page, 'Unit').selectOption(code)
     await button(page, 'Confirm booking').click()
     await expect(page.getByRole('article').filter({ hasText: code })).toHaveCount(1)
+    await button(page, 'My equipment').click()
     await button(page, 'Book equipment').click()
   }
   await field(page, 'Unit').selectOption('CAM-005')

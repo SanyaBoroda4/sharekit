@@ -575,9 +575,6 @@
   .accountChoices svg {
     transition: transform 0.28s var(--ease-out);
   }
-  .isReserved img {
-    transform: scale(0.94);
-  }
   .accountChoices button:hover svg {
     transform: translateX(4px);
   }
@@ -597,4 +594,38 @@
       transform: translateY(0);
     }
   }
+}
+
+.memberHome {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.memberHome nav {
+  display: grid;
+  gap: 8px;
+}
+.memberHome nav button {
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  min-height: 52px;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  text-align: left;
+  font-size: 16px;
+}
+.memberHome nav button svg {
+  margin-left: auto;
+  color: var(--rust);
+  flex: none;
+}
+.memberHome .demoReset {
+  margin-top: 20px;
+}
+.demoQuick {
+  border-top: 1px solid var(--edge);
+  margin-top: 24px;
 }

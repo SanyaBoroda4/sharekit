@@ -44,8 +44,9 @@ export async function checkBookings(db) {
     console.log(
       'Independent connections · one winner for member vs member and member vs maintenance',
     )
-    const date = (await db.query("select booking.calendar($1,now())->'days'->1->>'date' as d", [w]))
-      .rows[0].d
+    const date = (
+      await db.query("select booking.calendar($1,now())->'days'->1->>'date' as d", [w])
+    ).rows[0].d
     const request = (tag, op = 'reserve') => ({
       op,
       tag,
@@ -82,6 +83,35 @@ export async function checkBookings(db) {
     assert.equal(outcomes.filter((r) => r.ok).length, 1)
     assert.equal(outcomes.filter((r) => r.error === 'session_busy').length, 1)
     console.log('One trainer, two concurrent learners, one confirmed induction')
+    // The grant and a second member compete for the exact same equipment time.
+    const laser = 'LSR-002'
+    await db.query('insert into booking.units(space_id,tag,training) values($1,$2,true)', [
+      w,
+      laser,
+    ])
+    const intent = await run(0, { ...request(laser, 'induct'), revision: 1, autoBook: true })
+    assert.ok(intent.id)
+    const grant = (i) => ({
+      op: 'train',
+      member: users[i],
+      revision: 1,
+      tag: laser,
+      key: randomUUID(),
+    })
+    assert.ok((await run(2, grant(1))).ok)
+    const completed = { ...grant(0), request: intent.id }
+    const [training, competitor] = await Promise.all([run(2, completed), run(1, request(laser))])
+    assert.ok(training.ok)
+    assert.deepEqual(await run(2, completed), training)
+    assert.equal([training.booking, competitor.id].filter(Boolean).length, 1)
+    assert.equal(training.booking ? competitor.error : training.bookingError, 'conflict')
+    const winner = await db.query(
+      'select owner_id from booking.slots where space_id=$1 and tag=$2',
+      [w, laser],
+    )
+    assert.deepEqual(winner.rows, [{ owner_id: users[training.booking ? 0 : 1] }])
+    await db.query('delete from booking.slots where space_id=$1 and tag=$2', [w, laser])
+    console.log('Training completion vs another reservation · one winner and a stable retry')
     const first = request('CAM-1')
     // A forged actor is rejected. Now use two genuine sessions for the same member.
     assert.equal((await run(1, first, users[0])).error, 'denied')
@@ -114,7 +144,9 @@ export async function checkBookings(db) {
     const saved = (await db.query('select state,version from booking.slots where id=$1', [a.id]))
       .rows[0]
     assert.equal(saved.version, 2)
-    const notices = await db.query('select version from booking.reminders where slot_id=$1', [a.id])
+    const notices = await db.query('select version from booking.reminders where slot_id=$1', [
+      a.id,
+    ])
     assert.deepEqual(notices.rows, saved.state === 'reserved' ? [{ version: 2 }] : [])
     console.log('Concurrent move and cancellation preserve exactly one decision and its reminder')
   } finally {

@@ -2,10 +2,16 @@ import { LessonTimes } from './lesson-times'
 import { useState } from 'react'
 import { Check, GraduationCap, ArrowRight } from 'lucide-react'
 import { gear, type Code } from '../../lib/catalogue'
-import { when, type TrainingRequest, type Schedule, type Visit } from '../../lib/schedule'
+import {
+  message,
+  when,
+  type TrainingRequest,
+  type Schedule,
+  type Visit,
+} from '../../lib/schedule'
 import type { Submit } from './use-schedule'
 
-const reasons = {
+const reasons: Record<string, string> = {
   contact: 'Speak to the workshop desk',
   capacity: 'No training places available',
   prerequisite: 'Complete the introductory workshop first',
@@ -31,6 +37,7 @@ export function AskDesk({
   disabled: boolean
   openTraining: () => void
 }) {
+  const autoBook = s.warning === 'training'
   const existing = s.requests?.find(
     (r) => r.tag === s.tag && ['waiting', 'offered', 'scheduled'].includes(r.status),
   )
@@ -54,13 +61,30 @@ export function AskDesk({
     )
   return (
     <div className="indAsk">
-      <p>Send your preferred equipment time to staff. This won’t reserve the equipment.</p>
+      <h2>
+        <GraduationCap size={21} />{' '}
+        {s.state === 'expired' || s.state === 'valid'
+          ? 'Renew your training'
+          : 'Training required'}
+      </h2>
+      <p>Staff will offer times for a separate 1-hour induction.</p>
+      <p>
+        {autoBook
+          ? 'Once staff record your training, we’ll automatically book this time if it’s still available and you’re eligible. Nothing is held until then.'
+          : 'This renewal request won’t reserve equipment.'}
+      </p>
       <button
         className="planPrimary"
         disabled={disabled}
         onClick={() =>
           submit(
-            { op: 'induct', tag: s.tag, revision: s.revision, ...visit },
+            {
+              op: 'induct',
+              tag: s.tag,
+              revision: s.revision,
+              ...visit,
+              ...(autoBook ? { autoBook: true } : {}),
+            },
             'Request sent. No equipment has been booked.',
             openTraining,
           )
@@ -85,6 +109,7 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
   const [action, set] = useState<'grant' | 'decline' | null>(null)
   const tag = r.tag
   const name = gear[tag.split('-')[0] as Code]?.name || tag
+  const problem = r.status === 'ready' && r.autoBook
   const pending = ['waiting', 'scheduled', 'offered'].includes(r.status)
   return (
     <div className="indCard">
@@ -97,21 +122,37 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
         {tag}
         {r.model ? ' · ' + r.model : ''}
       </p>
-      <p>Preferred equipment use · {when(r)} Eastern</p>
+      <div className="indPreference">
+        <b>Preferred equipment use</b>
+        <span>{when(r)} Eastern time</span>
+      </div>
       {!desk && r.status === 'waiting' && (
         <p>Staff will offer times for a separate 1-hour induction here.</p>
       )}
       {!desk && (
         <p>
-          {r.reason ? reasons[r.reason] + '. ' : ''}
-          {r.status === 'ready'
-            ? 'Check your preferred time and confirm to book.'
-            : 'No equipment has been booked.'}
+          {r.status === 'declined' && r.reason ? reasons[r.reason] + '. ' : ''}
+          {problem
+            ? 'Training recorded. We couldn’t book your original time. ' +
+              (r.reason === 'conflict'
+                ? 'That time was taken.'
+                : r.reason === 'invalid'
+                  ? 'That time is no longer available.'
+                  : (r.reason && message[r.reason]) || 'Check the schedule for another opening.')
+            : r.status === 'ready'
+              ? 'Check your preferred time and confirm to book.'
+              : pending && r.autoBook
+                ? 'No equipment has been booked yet. We’ll book automatically after training if your time is still free and you’re eligible.'
+                : 'No equipment has been booked.'}
         </p>
       )}
       {!desk && (r.status === 'ready' || r.status === 'changed') && (
         <button className="planPrimary" onClick={() => resume(r)}>
-          {r.status === 'ready' ? 'Continue booking' : 'Review new model'}
+          {problem
+            ? 'Review other times'
+            : r.status === 'ready'
+              ? 'Continue booking'
+              : 'Review new model'}
           <ArrowRight size={18} />
         </button>
       )}
@@ -131,15 +172,17 @@ function RequestCard({ row: r, desk, submit, days, resume }: Props) {
           {action === 'grant' && (
             <>
               <p>
-                Confirm that {r.name} completed training for {tag} on this model. They will still
-                need to book.
+                Confirm that {r.name} completed training for {tag} on this model.{' '}
+                {r.autoBook
+                  ? 'We’ll try to book their chosen time and notify them in ShareKit.'
+                  : 'They will still need to book.'}
               </p>
               <button
                 className="planSecondary"
                 onClick={() =>
                   submit(
                     { op: 'train', tag, member: r.member, revision: r.revision, request: r.id },
-                    'Training recorded. The member can now finish booking.',
+                    'Training recorded. The member can review their preferred time.',
                   )
                 }
               >
@@ -214,7 +257,7 @@ export function Requests({
     <section className="indTray" aria-label="Induction updates">
       <h2>
         <GraduationCap size={22} />
-        {schedule.desk ? 'Training requests' : 'Induction requests'} <small>{rows.length}</small>
+        {schedule.desk ? 'Awaiting review' : 'Induction requests'} <small>{rows.length}</small>
       </h2>
       {rows.map((row) => (
         <RequestCard

@@ -20,3 +20,5 @@
 \ir induction_sessions.sql
 \ir ../../supabase/migrations/20261229001000_qualification_updates.sql
 \ir induction_updates.sql
+\ir ../../supabase/migrations/20261229001100_automatic_booking.sql
+\ir automatic_booking.sql

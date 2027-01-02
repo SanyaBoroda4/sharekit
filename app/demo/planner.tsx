@@ -1,4 +1,4 @@
-import { AskDesk, Requests } from './training-requests'
+import { AskDesk } from './training-requests'
 import { TrainingPolicy, states } from './training-policy'
 import './induction.css'
 import { useState } from 'react'
@@ -13,6 +13,7 @@ import {
   Check,
   Clock3,
   MapPin,
+  Pencil,
   ShieldCheck,
   UsersRound,
   Wrench,
@@ -40,6 +41,7 @@ type Config = {
   initialDate: string
   bookings: boolean
   showList: (next: boolean) => void
+  initialEdit?: Entry
   requested?: Selection
   managedUnit?: DeskSelection
   switchAccount?: () => void
@@ -181,17 +183,21 @@ export function Planner({
   showList,
   initialDate,
   requested,
+  initialEdit,
   onChange,
   back,
 }: Config) {
-  const initialVisit = managedUnit?.visit ?? requested
-  const [tag, setTag] = useState(managedUnit?.tag ?? requested?.tag ?? 'CAM-001')
+  const initialVisit = initialEdit ?? managedUnit?.visit ?? requested
+  const [tag, setTag] = useState(
+    initialEdit?.tag ?? managedUnit?.tag ?? requested?.tag ?? 'CAM-001',
+  )
   const [choice, select] = useState<Visit>({
     date: initialVisit?.date ?? initialDate,
     start: initialVisit?.start ?? 10,
     end: initialVisit?.end ?? 12,
   })
-  const [editing, edit] = useState<Entry | null>(null)
+  const [editing, edit] = useState<Entry | null>(initialEdit ?? null)
+  const [changingTime, changeTime] = useState(false)
   const [pickingEnd, pickEnd] = useState(false)
   const [previous, remember] = useState<Visit | null>(null)
   const viewingList = bookings && !editing
@@ -202,6 +208,18 @@ export function Planner({
   const { schedule, ready, busy, offline, expired, result, submit, clear, refresh, retry } =
     useSchedule(revision, peer, tag, viewingList ? null : visit, onChange)
   const desk = schedule?.desk
+  const fromCatalogue = !!requested && !desk && !editing && !viewingList
+  const reviewing = fromCatalogue && !changingTime
+  function toggleTime() {
+    pickEnd(false)
+    changeTime(!changingTime)
+    window.scrollTo({ top: 0 })
+    requestAnimationFrame(() =>
+      document
+        .getElementById(changingTime ? 'editTime' : 'visitDate')
+        ?.focus({ preventScroll: true }),
+    )
+  }
   // A desk shortcut identifies a visit. Only the current schedule can authorize its actions.
   const pickup =
     desk && managedUnit?.visit && tag === managedUnit.tag
@@ -225,7 +243,9 @@ export function Planner({
   const outdated =
     editing &&
     ready &&
-    !schedule?.entries.some((e) => e.id === editing.id && e.version === editing.version && e.future)
+    !schedule?.entries.some(
+      (e) => e.id === editing.id && e.version === editing.version && e.future,
+    )
   const editLocked = !!editing && (offline || !!outdated || !synced)
   const moved = editing && result?.success && !outdated
   const blocked = conflict(visit, blocks)
@@ -246,7 +266,7 @@ export function Planner({
     !unchanged &&
     !outdated &&
     !schedule?.held &&
-    (desk || editing || (schedule?.used !== undefined && schedule.used < 3))
+    (desk || !!editing || (schedule?.used !== undefined && schedule.used < 3))
   // The second member shares a browser with the first. Keep their identity in
   // this tab's address and stay out of the primary member's account screen.
   const showMemberList = !!editing || (peer && !viewingList)
@@ -337,16 +357,22 @@ export function Planner({
       desk ? undefined : viewBookings,
     )
   }
-  const listHeading = schedule?.entries.some((entry) => !entry.future) ? 'Reservations' : 'Upcoming'
+  const listHeading = schedule?.entries.some((entry) => !entry.future)
+    ? 'Reservations'
+    : 'Upcoming'
   const heading = desk
     ? 'Workshop schedule'
     : editing
       ? 'Move booking'
       : viewingList
         ? 'My bookings'
-        : 'Book equipment'
+        : fromCatalogue
+          ? changingTime
+            ? 'Edit time'
+            : 'Your selection'
+          : 'Book equipment'
   return (
-    <main className="planner">
+    <main className={fromCatalogue ? 'planner visitReview' : 'planner'}>
       <header className={switchAccount ? 'planTop staffPlan' : 'planTop'}>
         <button
           onClick={() => {
@@ -397,7 +423,9 @@ export function Planner({
             </div>
             <div className="planWho">
               <b>{schedule.name}</b>
-              <span>{desk ? 'Admin' : Math.max(0, 3 - schedule.used) + ' of 3 bookings left'}</span>
+              <span>
+                {desk ? 'Admin' : Math.max(0, 3 - schedule.used) + ' of 3 bookings left'}
+              </span>
             </div>
             {viewingList && switchMember && (
               <button
@@ -420,77 +448,112 @@ export function Planner({
                 {pickup.warning && <strong>{message[pickup.warning]}</strong>}
               </div>
               <fieldset disabled={!ready || !!retry}>
-                <DeskCheck key={pickup.id + '-' + pickup.version} entry={pickup} submit={submit} />
+                <DeskCheck
+                  key={pickup.id + '-' + pickup.version}
+                  entry={pickup}
+                  submit={submit}
+                />
               </fieldset>
             </section>
           )}
           <fieldset hidden={viewingList} disabled={viewingList || busy || !!retry}>
-            {desk && !editing && (
-              <Requests
-                schedule={schedule}
-                submit={submit}
-                resume={(row) => restore(row.tag, row)}
-              />
+            {reviewing && (
+              <section className="visitChoice" aria-label="Selected equipment">
+                <div className="visitIdentity">
+                  <div className="eventPhoto">
+                    <EquipmentPhoto id={id} small />
+                  </div>
+                  <div>
+                    <b>{tag}</b>
+                    <h2>{item.name}</h2>
+                    <p>
+                      {item.area} · {item.storage}
+                    </p>
+                  </div>
+                </div>
+                <div className="visitHours">
+                  <div>
+                    <b>
+                      <CalendarDays size={16} /> Equipment time
+                    </b>
+                    <strong>{when(visit)}</strong>
+                    <span>
+                      Eastern time ·{' '}
+                      {item.daily
+                        ? 'Full day'
+                        : visit.end - visit.start === 1
+                          ? '1 hour'
+                          : visit.end - visit.start + ' hours'}
+                    </span>
+                  </div>
+                  <button id="editTime" className="planSecondary" onClick={toggleTime}>
+                    <Pencil size={15} /> Edit time
+                  </button>
+                </div>
+              </section>
             )}
-
             <div className={editing ? 'planGrid moving' : 'planGrid'}>
-              <div className="planItem">
-                <div className="planPhoto">
-                  <span>{tag}</span>
-                  <EquipmentPhoto id={id} />
-                </div>
-                <div className="planSelectors">
-                  <label>
-                    Equipment
-                    <select
-                      disabled={!!editing}
-                      value={id}
-                      onChange={(e) => chooseTag(gear[e.target.value as Code].codes[0])}
-                    >
-                      {options.map((code) => (
-                        <option key={code} value={code}>
-                          {gear[code].name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Unit
-                    <select
-                      disabled={!!editing}
-                      value={tag}
-                      onChange={(e) => chooseTag(e.target.value)}
-                    >
-                      {item.codes.map((code) => (
-                        <option key={code}>{code}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <p>
-                  {item.area} · {item.storage} · {item.daily ? 'Full day' : 'Hourly'}
-                </p>
-                {item.training && (desk || schedule.state !== 'valid') && (
-                  <p className="planRule">{item.training}</p>
-                )}
-                {synced && !desk && schedule.state && (
-                  <p className={'indStatus' + (schedule.state === 'valid' ? '' : ' needs')}>
-                    {schedule.model && schedule.model + ' · '}
-                    {states[schedule.state]}
-                    {schedule.state === 'valid' &&
-                      (schedule.expires ? ' through ' + schedule.expires : ' · no fixed expiry')}
-                    {id === 'LSR' &&
-                      schedule.state === 'valid' &&
-                      '. Staff must approve your material.'}
+              {!fromCatalogue && (
+                <div className="planItem">
+                  <div className="planPhoto">
+                    <span>{tag}</span>
+                    <EquipmentPhoto id={id} />
+                  </div>
+                  <div className="planSelectors">
+                    <label>
+                      Equipment
+                      <select
+                        disabled={!!editing}
+                        value={id}
+                        onChange={(e) => chooseTag(gear[e.target.value as Code].codes[0])}
+                      >
+                        {options.map((code) => (
+                          <option key={code} value={code}>
+                            {gear[code].name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Unit
+                      <select
+                        disabled={!!editing}
+                        value={tag}
+                        onChange={(e) => chooseTag(e.target.value)}
+                      >
+                        {item.codes.map((code) => (
+                          <option key={code}>{code}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <p>
+                    {item.area} · {item.storage} · {item.daily ? 'Full day' : 'Hourly'}
                   </p>
-                )}
-                {desk && (
-                  <Link href="/" className="deskLink">
-                    Browse equipment <ArrowUpRight size={15} />
-                  </Link>
-                )}
-                {desk && synced && <Clearances key={tag} schedule={schedule} submit={submit} />}
-              </div>
+                  {item.training && (desk || schedule.state !== 'valid') && (
+                    <p className="planRule">{item.training}</p>
+                  )}
+                  {synced && !desk && schedule.state && (
+                    <p className={'indStatus' + (schedule.state === 'valid' ? '' : ' needs')}>
+                      {schedule.model && schedule.model + ' · '}
+                      {states[schedule.state]}
+                      {schedule.state === 'valid' &&
+                        (schedule.expires
+                          ? ' through ' + schedule.expires
+                          : ' · no fixed expiry')}
+                      {id === 'LSR' &&
+                        schedule.state === 'valid' &&
+                        '. Staff must approve your material.'}
+                    </p>
+                  )}
+                  {desk && (
+                    <Link href="/" className="deskLink">
+                      Browse equipment <ArrowUpRight size={15} />
+                    </Link>
+                  )}
+                  {desk && synced && <Clearances key={tag} schedule={schedule} submit={submit} />}
+                </div>
+              )}
               <section className="planWhen">
                 {editing && (
                   <div className="editOriginal">
@@ -504,150 +567,174 @@ export function Planner({
                     </div>
                   </div>
                 )}
-                <div className="planLine">
-                  <h2>{desk ? 'Maintenance' : 'Equipment time'}</h2>
-                  <span>Eastern time</span>
-                </div>
-                {!desk && !editing && synced && warning === 'training' && (
-                  <p className="trainingHint">
-                    Choose when you want to use the equipment. Staff offer a separate 1-hour induction.
-                  </p>
-                )}
-                {editing && !moved && !outdated && (
-                  <p className="moveHint">Your current booking stays in place until you confirm.</p>
-                )}
-                <label>
-                  Workshop date
-                  <select
-                    disabled={editLocked}
-                    id="visitDate"
-                    value={visit.date}
-                    onChange={(e) => {
-                      const day = days.find((d) => d.date === e.target.value)!
-                      const start = Math.max(day.first, choice.start)
-                      choose({
-                        date: day.date,
-                        start,
-                        end: Math.min(18, start + choice.end - choice.start),
-                      })
-                    }}
-                  >
-                    {first === 19 && <option value={visit.date}>Choose an open date</option>}
-                    {days.map((day) => (
-                      <option
-                        disabled={item.daily && day.first > 9}
-                        key={day.date}
-                        value={day.date}
+                {!reviewing && (
+                  <div className="visitFields">
+                    <div className="planLine">
+                      <h2>
+                        {desk
+                          ? 'Maintenance'
+                          : fromCatalogue
+                            ? tag + ' · ' + item.name
+                            : 'Equipment time'}
+                      </h2>
+                      <span>Eastern time</span>
+                    </div>
+                    {!fromCatalogue && !desk && !editing && synced && warning === 'training' && (
+                      <p className="trainingHint">
+                        Choose when you want to use the equipment. Staff offer a separate 1-hour
+                        induction.
+                      </p>
+                    )}
+                    {editing && !moved && !outdated && (
+                      <p className="moveHint">
+                        Your current booking stays in place until you confirm.
+                      </p>
+                    )}
+                    <label>
+                      Workshop date
+                      <select
+                        disabled={editLocked}
+                        id="visitDate"
+                        value={visit.date}
+                        onChange={(e) => {
+                          const day = days.find((d) => d.date === e.target.value)!
+                          const start = Math.max(day.first, choice.start)
+                          choose({
+                            date: day.date,
+                            start,
+                            end: Math.min(18, start + choice.end - choice.start),
+                          })
+                        }}
                       >
-                        {shortDate(day.date)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="planLast">
-                  Book through{' '}
-                  {shortDate(
-                    [...days].reverse().find((day) => !item.daily || day.first === 9)?.date ??
-                      visit.date,
-                  )}{' '}
-                  · Closed Sundays
-                </p>
-                <div className="planHours">
-                  <label>
-                    From
-                    <select
-                      value={visit.start}
-                      disabled={item.daily || editLocked}
-                      onChange={(e) => {
-                        const start = Number(e.target.value)
-                        choose({
-                          ...visit,
-                          start,
-                          end: Math.min(18, start + visit.end - visit.start),
-                        })
-                      }}
+                        {first === 19 && <option value={visit.date}>Choose an open date</option>}
+                        {days.map((day) => (
+                          <option
+                            disabled={item.daily && day.first > 9}
+                            key={day.date}
+                            value={day.date}
+                          >
+                            {shortDate(day.date)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="planLast">
+                      Book through{' '}
+                      {shortDate(
+                        [...days].reverse().find((day) => !item.daily || day.first === 9)?.date ??
+                          visit.date,
+                      )}{' '}
+                      · Closed Sundays
+                    </p>
+                    <div className="planHours">
+                      <label>
+                        From
+                        <select
+                          value={visit.start}
+                          disabled={item.daily || editLocked}
+                          onChange={(e) => {
+                            const start = Number(e.target.value)
+                            choose({
+                              ...visit,
+                              start,
+                              end: Math.min(18, start + visit.end - visit.start),
+                            })
+                          }}
+                        >
+                          {hours.map((h) => (
+                            <option key={h} value={h} disabled={h < first}>
+                              {hour(h)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <ArrowRight size={18} />
+                      <label>
+                        Until
+                        <select
+                          value={visit.end}
+                          disabled={item.daily || editLocked}
+                          onChange={(e) => choose({ ...visit, end: Number(e.target.value) })}
+                        >
+                          {hours.map((h) => (
+                            <option key={h} value={h + 1} disabled={h < visit.start}>
+                              {hour(h + 1)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    {!desk && !item.daily && (
+                      <p className="rangeHint" aria-live="polite">
+                        {pickingEnd
+                          ? 'From ' + hour(visit.start) + ' · Tap your end time'
+                          : 'Tap a start time, then an end time.'}
+                      </p>
+                    )}
+                    <div
+                      className={'planTimeline' + (!desk && !item.daily ? ' range' : '')}
+                      role="group"
+                      aria-label="Schedule by hour"
                     >
-                      {hours.map((h) => (
-                        <option key={h} value={h} disabled={h < first}>
-                          {hour(h)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <ArrowRight size={18} />
-                  <label>
-                    Until
-                    <select
-                      value={visit.end}
-                      disabled={item.daily || editLocked}
-                      onChange={(e) => choose({ ...visit, end: Number(e.target.value) })}
-                    >
-                      {hours.map((h) => (
-                        <option key={h} value={h + 1} disabled={h < visit.start}>
-                          {hour(h + 1)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                {!desk && !item.daily && (
-                  <p className="rangeHint" aria-live="polite">
-                    {pickingEnd
-                      ? 'From ' + hour(visit.start) + ' · Tap your end time'
-                      : 'Tap a start time, then an end time.'}
-                  </p>
+                      {hours.map((h) => {
+                        const taken = conflict({ ...visit, start: h, end: h + 1 }, blocks)
+                        const status =
+                          h < first
+                            ? 'Closed'
+                            : schedule.held || warning === 'awaiting_return'
+                              ? 'Hold'
+                              : !taken
+                                ? 'Free'
+                                : taken.state === 'maintenance'
+                                  ? 'Maintenance'
+                                  : 'Booked'
+                        return (
+                          <button
+                            key={h}
+                            aria-label={hour(h) + ' · ' + status}
+                            title={hour(h) + ' · ' + status}
+                            data-cell={status}
+                            aria-pressed={h >= visit.start && h < visit.end}
+                            disabled={item.daily || h < first || editLocked}
+                            onClick={() => tapHour(h)}
+                          >
+                            <span />
+                            {h % 12 || 12}
+                            {h === 12 ? 'p' : ''}
+                          </button>
+                        )
+                      })}
+                      {!desk && !item.daily && (
+                        <button
+                          className="closingHour"
+                          aria-label="6 pm · Closing time"
+                          disabled={!pickingEnd || editLocked}
+                          onClick={() => tapHour(18)}
+                        >
+                          <span />6
+                        </button>
+                      )}
+                    </div>
+                    <div className="planLegend">
+                      <span>Free</span>
+                      <span>Booked</span>
+                      <span>Maintenance</span>
+                    </div>
+                  </div>
                 )}
                 <div
-                  className={'planTimeline' + (!desk && !item.daily ? ' range' : '')}
-                  role="group"
-                  aria-label="Schedule by hour"
-                >
-                  {hours.map((h) => {
-                    const taken = conflict({ ...visit, start: h, end: h + 1 }, blocks)
-                    const status =
-                      h < first
-                        ? 'Closed'
-                        : schedule.held || warning === 'awaiting_return'
-                          ? 'Hold'
-                          : !taken
-                            ? 'Free'
-                            : taken.state === 'maintenance'
-                              ? 'Maintenance'
-                              : 'Booked'
-                    return (
-                      <button
-                        key={h}
-                        aria-label={hour(h) + ' · ' + status}
-                        title={hour(h) + ' · ' + status}
-                        data-cell={status}
-                        aria-pressed={h >= visit.start && h < visit.end}
-                        disabled={item.daily || h < first || editLocked}
-                        onClick={() => tapHour(h)}
-                      >
-                        <span />
-                        {h % 12 || 12}
-                        {h === 12 ? 'p' : ''}
-                      </button>
-                    )
-                  })}
-                  {!desk && !item.daily && (
-                    <button
-                      className="closingHour"
-                      aria-label="6 pm · Closing time"
-                      disabled={!pickingEnd || editLocked}
-                      onClick={() => tapHour(18)}
-                    >
-                      <span />6
-                    </button>
-                  )}
-                </div>
-                <div className="planLegend">
-                  <span>Free</span>
-                  <span>Booked</span>
-                  <span>Maintenance</span>
-                </div>
-                <div
-                  hidden={!!moved || !!outdated || (!!editing && busy)}
+                  hidden={
+                    !!moved ||
+                    !!outdated ||
+                    (!!editing && busy) ||
+                    (fromCatalogue &&
+                      !offline &&
+                      synced &&
+                      !blocked &&
+                      !schedule.held &&
+                      valid &&
+                      (canSave || warning === 'training'))
+                  }
                   className={'planSummary ' + (!canSave && !own && !unchanged ? 'warn' : '')}
                   aria-live="polite"
                 >
@@ -678,9 +765,11 @@ export function Planner({
                                         ? 'Full day available'
                                         : visit.end - visit.start + ' hr available'}
                   </strong>
-                  <span>
-                    {tag} · {when(visit)}
-                  </span>
+                  {!reviewing && (
+                    <span>
+                      {tag} · {when(visit)}
+                    </span>
+                  )}
                   {editing && !unchanged && !busy && !outdated && !retry && !offline && ready && (
                     <span>Still booked for {when(editing)}.</span>
                   )}
@@ -705,7 +794,16 @@ export function Planner({
                     Another member is considering this time. It’s still available.
                   </p>
                 )}
+                {reviewing && id === 'LSR' && (
+                  <p className="visitRule">Staff must approve your material before use.</p>
+                )}
+                {reviewing && id === 'VAN' && (
+                  <p className="visitRule">
+                    Bring your driving licence for verification at pickup.
+                  </p>
+                )}
                 {!desk &&
+                  (!fromCatalogue || reviewing) &&
                   synced &&
                   (warning === 'training' ||
                     (schedule.state === 'valid' &&
@@ -723,7 +821,7 @@ export function Planner({
                       disabled={!ready || !valid}
                     />
                   )}
-                {synced && schedule.similar && !desk && !editing && (
+                {!fromCatalogue && synced && schedule.similar && !desk && !editing && (
                   <div className="indOther">
                     <b>
                       {schedule.similar.startsWith('VIN-')
@@ -735,7 +833,15 @@ export function Planner({
                     </button>
                   </div>
                 )}
-                {editing ? (
+                {fromCatalogue && changingTime ? (
+                  <button
+                    className="planPrimary"
+                    onClick={toggleTime}
+                    disabled={!ready || !valid}
+                  >
+                    <Check size={18} /> Done <ArrowRight size={18} />
+                  </button>
+                ) : editing ? (
                   <>
                     {!moved && (
                       <button
@@ -760,7 +866,7 @@ export function Planner({
                       </button>
                     )}
                   </>
-                ) : (
+                ) : reviewing && warning === 'training' ? null : (
                   <button className="planPrimary" disabled={!canSave} onClick={save}>
                     {desk ? <Wrench size={19} /> : <CalendarDays size={19} />}
                     {desk ? 'Schedule maintenance' : own ? 'Reserved' : 'Confirm booking'}
@@ -786,7 +892,8 @@ export function Planner({
           </fieldset>
           {offline && (
             <p className="planResult error" role="alert">
-              Connection interrupted. Checking again… <button onClick={refresh}>Refresh now</button>
+              Connection interrupted. Checking again…{' '}
+              <button onClick={refresh}>Refresh now</button>
             </p>
           )}
           {result &&
@@ -821,7 +928,11 @@ export function Planner({
                 )}
               </div>
             )}
-          <section className="planEntries" aria-label={desk ? 'Schedule' : 'My bookings'}>
+          <section
+            className="planEntries"
+            hidden={fromCatalogue}
+            aria-label={desk ? 'Schedule' : 'My bookings'}
+          >
             <div className="planLine">
               <h2>{desk ? 'Visits & maintenance' : viewingList ? listHeading : 'My bookings'}</h2>
               <span>{schedule.entries.length}</span>
@@ -848,13 +959,19 @@ export function Planner({
                       <Clock3 size={14} />
                       {when(entry)} Eastern time
                     </span>
+                    {!desk && entry.future && entry.state === 'reserved' && (
+                      <span className="eventConfirmed">
+                        <Check size={14} />
+                        {entry.afterTraining ? 'Confirmed after training' : 'Confirmed'}
+                      </span>
+                    )}
                     {entry.warning && <strong>{message[entry.warning]}</strong>}
                     {!desk && entry.state === 'out' && (
                       <div className="eventStarted">
                         <b>Checked out</b>
                         <p>
-                          You can’t move or cancel after pickup. Ask the workshop desk for help with
-                          your return.
+                          You can’t move or cancel after pickup. Ask the workshop desk for help
+                          with your return.
                         </p>
                       </div>
                     )}
@@ -931,7 +1048,7 @@ export function Planner({
               ))}
             </fieldset>
           </section>
-          {viewingList && (
+          {viewingList && peer && (
             <button
               className="planSecondary bookMore"
               disabled={busy || !!retry}
@@ -940,7 +1057,7 @@ export function Planner({
               <CalendarDays size={17} /> Book equipment
             </button>
           )}
-          {!desk && !peer && (
+          {!desk && !peer && !viewingList && !editing && !fromCatalogue && (
             <a className="tryPeer" href="/demo?peer=1" target="_blank" rel="noopener">
               Try a second member in another tab <ArrowUpRight size={16} />
             </a>

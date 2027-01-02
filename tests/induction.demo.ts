@@ -3,9 +3,19 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 const box = (p: Page, name: string) => p.getByRole('combobox', { name, exact: true })
 async function switchTo(p: Page, desk: boolean, training = false) {
   for (const name of desk
-    ? ['My equipment', 'Switch account', 'Sign in as Admin', 'Schedule & training']
+    ? [
+        'My equipment',
+        'Switch account',
+        'Sign in as Admin',
+        training ? 'Training requests (1)' : 'Schedule & training',
+      ]
     : ['Pickup desk', 'Switch account', 'Sign in as Member'])
     await button(p, name).click()
+  if (training && desk) {
+    await expect(p.getByRole('heading', { level: 1, name: /Training requests/ })).toBeVisible()
+    await expect(box(p, 'Equipment')).toHaveCount(0)
+    return
+  }
   if (training) {
     await p.getByRole('button', { name: /^My training/ }).click()
     await expect(p.getByRole('heading', { name: /^My training/ })).toBeVisible()
@@ -29,11 +39,11 @@ async function ask(p: Page) {
   await expect(button(p, 'Request induction')).toHaveCount(0)
   await expect(p.getByRole('article')).toHaveCount(0)
 }
-test('a request is private, leaves the laser free and only a verified grant enables booking', async ({
+test('a private request leaves the laser free until a verified grant books the original hours once', async ({
   page: p,
 }) => {
   await ask(p)
-  await switchTo(p, true)
+  await switchTo(p, true, true)
   const tray = p.getByRole('region', { name: 'Induction updates' })
   await expect(tray).toContainText('Ada Baker')
   await expect(tray).toContainText('LSR-001')
@@ -44,15 +54,24 @@ test('a request is private, leaves the laser free and only a verified grant enab
   await expect(tray).toHaveCount(0)
   await switchTo(p, false, true)
   await p.locator('.indQualifications > summary').click()
-  await expect(p.locator('.indQualifications')).toContainText('Valid through')
-  await button(p, 'Continue booking').click()
-  await expect(box(p, 'Unit')).toHaveValue('LSR-001')
+  await expect(p.locator('.indQualifications').getByText(/Valid through/)).toBeVisible()
+  const notice = p.getByRole('status').filter({ hasText: 'Booking confirmed' })
+  await expect(notice).toContainText('LSR-001')
+  await expect(notice).toContainText('10 am – 5 pm')
+  await expect(button(p, 'Continue booking')).toHaveCount(0)
+  await expect(button(p, 'Confirm booking')).toHaveCount(0)
+  await button(p, 'Edit booking').click()
+  await expect(p.locator('.editOriginal')).toContainText('LSR-001')
+  await expect(p.locator('.editOriginal')).toContainText('10 am – 5 pm')
+  await expect(p.locator('.planSelectors select').last()).toHaveValue('LSR-001')
   await expect(box(p, 'From')).toHaveValue('10')
   await expect(box(p, 'Until')).toHaveValue('17')
-  await expect(button(p, 'Confirm booking')).toBeEnabled()
-  await expect(p.getByRole('article')).toHaveCount(0)
-  await button(p, 'Confirm booking').click()
+  await expect(button(p, 'Confirm move')).toBeDisabled()
+  await button(p, 'My bookings').click()
+  await p.reload()
+  await expect(p.getByRole('article')).toHaveCount(1)
   await expect(p.getByRole('article')).toContainText('LSR-001')
+  await expect(p.getByRole('article')).toContainText('10 am – 5 pm')
   await switchTo(p, true)
   await box(p, 'Equipment').selectOption('LSR')
   await p.getByText('Model & renewal settings').click()
@@ -73,7 +92,7 @@ test('a request is private, leaves the laser free and only a verified grant enab
 })
 test('a staff decline explains the reason and the member can ask again', async ({ page: p }) => {
   await ask(p)
-  await switchTo(p, true)
+  await switchTo(p, true, true)
   await button(p, 'Decline').click()
   await box(p, 'Reason for the member').selectOption('capacity')
   await button(p, 'Confirm decline').click()
@@ -97,7 +116,7 @@ test('a member picks a desk appointment without taking a booking or getting auto
   page: p,
 }) => {
   await ask(p)
-  await switchTo(p, true)
+  await switchTo(p, true, true)
   await p.getByText('Offer induction times').click()
   await box(p, 'Induction date').selectOption({ index: 1 })
   const tray = p.getByRole('region', { name: 'Induction updates' })
@@ -113,12 +132,12 @@ test('a member picks a desk appointment without taking a booking or getting auto
   await box(p, 'Equipment').selectOption('LSR')
   await expect(button(p, 'Confirm booking')).toBeDisabled()
   await expect(p.getByRole('article')).toHaveCount(0)
-  await switchTo(p, true)
+  await switchTo(p, true, true)
   await expect(tray).toContainText('9 am – 10 am')
   await expect(tray).toContainText('Induction scheduled')
 })
 
-test('a saved preference rechecks availability after training and requires a separate confirmation', async ({
+test('a conflict keeps the original time and requires confirmation of a different opening', async ({
   page: p,
 }) => {
   await ask(p)
@@ -129,11 +148,16 @@ test('a saved preference rechecks availability after training and requires a sep
   await box(p, 'Until').selectOption('12')
   await button(p, 'Schedule maintenance').click()
   await expect(p.getByRole('article').filter({ hasText: 'LSR-001' })).toContainText('Maintenance')
+  await expect(button(p, 'Record completed induction')).toHaveCount(0)
+  await button(p, 'Pickup desk').click()
+  await button(p, 'Training requests (1)').click()
   await button(p, 'Record completed induction').click()
   await button(p, 'Confirm training').click()
   await expect(p.getByRole('region', { name: 'Induction updates' })).toHaveCount(0)
   await switchTo(p, false, true)
-  await button(p, 'Continue booking').click()
+  await expect(p.getByText(/couldn’t book/i)).toBeVisible()
+  await expect(p.getByText(/10 am – 5 pm/)).toBeVisible()
+  await button(p, 'Review other times').click()
   await expect(p.getByText('Under maintenance', { exact: true })).toBeVisible()
   await expect(button(p, 'Confirm booking')).toBeDisabled()
   await p.getByRole('button', { name: /Next opening/ }).click()
@@ -177,4 +201,40 @@ test('a laser request has its own page and stays out of a van booking', async ({
   await expect(updates).toHaveCount(0)
   await button(p, 'Training requests (1)').click()
   await expect(updates).toContainText('Ada Baker')
+  await expect(p.getByRole('main')).not.toContainText('CAM-001')
+  await expect(box(p, 'Equipment')).toHaveCount(0)
+  await expect(button(p, 'Schedule maintenance')).toHaveCount(0)
+  await expect(p.getByRole('region', { name: 'Schedule' })).toHaveCount(0)
+  await p.reload()
+  await expect(updates).toContainText('Ada Baker')
+  await button(p, 'Record completed induction').click()
+  await button(p, 'Confirm training').click()
+  await expect(p.getByText('No training requests to review.')).toBeVisible()
+  await expect(button(p, 'Schedule maintenance')).toHaveCount(0)
+  await button(p, 'Switch account').click()
+  await button(p, 'Sign in as Member').click()
+  await expect(p.getByRole('status').filter({ hasText: 'Booking confirmed' })).toContainText(
+    'LSR-001',
+  )
+  await expect(button(p, 'Edit booking')).toBeInViewport({ ratio: 1 })
+  await expect(button(p, 'Reserve demo camera')).toHaveCount(0)
+  await expect(p.getByText('No messages yet.')).toHaveCount(0)
+  await button(p, 'Edit booking').click()
+  await box(p, 'Until').selectOption('16')
+  await button(p, 'Confirm move').click()
+  await button(p, 'Done').click()
+  await button(p, 'My equipment').click()
+  await expect(p.getByRole('status').filter({ hasText: 'Booking confirmed' })).toContainText(
+    '10 am – 4 pm',
+  )
+  await button(p, 'My bookings (1)').click()
+  await button(p, 'Cancel booking').click()
+  await button(p, 'Confirm cancellation').click()
+  await expect(p.getByText('No upcoming reservations.')).toBeVisible()
+  await button(p, 'My equipment').click()
+  await expect(button(p, 'My bookings (0)')).toBeVisible()
+  await expect(button(p, 'Edit booking')).toHaveCount(0)
+  await p.goto('/demo?requests=1')
+  await expect(button(p, 'Book equipment')).toBeVisible()
+  await expect(button(p, 'Record completed induction')).toHaveCount(0)
 })

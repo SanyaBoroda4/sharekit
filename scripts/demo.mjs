@@ -53,6 +53,8 @@ try {
     'tests/booking/induction_sessions.sql',
     'supabase/migrations/20261229001000_qualification_updates.sql',
     'tests/booking/induction_updates.sql',
+    'supabase/migrations/20261229001100_automatic_booking.sql',
+    'tests/booking/automatic_booking.sql',
     'supabase/demo/workshop.sql',
     'tests/access/reviewer.sql',
   ]) {

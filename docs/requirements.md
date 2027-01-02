@@ -432,7 +432,7 @@ Planned work SK-059.
 
 As a member, I want to see my qualifications and finish booking after training without starting over.
 
-**Accept when** Show in-app status updates, renewal reminders within 30 days and training history. Restore the preferred visit after a grant. Recheck available times and offer an alternative if the original has gone. Suggest eligible similar equipment where possible. Require explicit confirmation. Keep messaging in the demo and use fictional accounts.
+**Accept when** Show in-app status updates, renewal reminders within 30 days and training history. Explain automatic booking when the member requests induction for a visit. On completion, recheck eligibility and availability, book the exact requested time once and notify the member with an edit option. If blocked, keep the original preference and offer another opening where possible. Require explicit confirmation for any alternative. Leave training-only requests unbooked. Suggest eligible similar equipment where possible. Keep messaging in the demo and use fictional accounts.
 
 Planned work SK-060.
 

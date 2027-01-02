@@ -63,10 +63,14 @@ test('a camera selection survives sign-in and the confirmed visit reaches the ca
   await book.click()
   await expect(page.getByText(/CAM-003.*11 am.*2 pm/)).toBeVisible()
   await button(page, 'Sign in as Member').click()
-  await expect(field(page, 'Unit')).toHaveValue('CAM-003')
+  await expect(page.getByRole('region', { name: 'Selected equipment' })).toBeVisible()
+  await expect(field(page, 'Unit')).toHaveCount(0)
+  await button(page, 'Edit time').click()
+  await expect(page.getByRole('heading', { name: /CAM-003/ })).toBeVisible()
   await expect(field(page, 'Workshop date')).toHaveValue(date)
   await expect(field(page, 'From')).toHaveValue('11')
   await expect(field(page, 'Until')).toHaveValue('14')
+  await button(page, 'Done').click()
   await expect(page.getByRole('article')).toHaveCount(0)
   await button(page, 'Confirm booking').click()
   await expect(page.getByRole('article')).toContainText('CAM-003')
@@ -91,7 +95,9 @@ test('a camera selection survives sign-in and the confirmed visit reaches the ca
   await button(page, 'Switch account').click()
   await button(page, 'Sign in as Admin').click()
   await button(page, 'Schedule & training').click()
-  await expect(page.getByRole('article').filter({ hasText: 'CAM-003' })).toContainText('Ada Baker')
+  await expect(page.getByRole('article').filter({ hasText: 'CAM-003' })).toContainText(
+    'Ada Baker',
+  )
 })
 
 test('a conflict at sign-in keeps the exact request until the member chooses another opening', async ({
@@ -116,12 +122,21 @@ test('a conflict at sign-in keeps the exact request until the member chooses ano
   await expect(dialog.getByText('Maintenance', { exact: true }).first()).toBeVisible()
   await dialog.getByRole('link', { name: /CAM-002/ }).click()
   await button(page, 'Sign in as Member').click()
-  await expect(field(page, 'Unit')).toHaveValue('CAM-002')
+  await expect(page.getByRole('region', { name: 'Selected equipment' })).toBeVisible()
+  await expect(field(page, 'Unit')).toHaveCount(0)
+  await button(page, 'Edit time').click()
+  await expect(page.getByRole('heading', { name: /CAM-002/ })).toBeVisible()
   await expect(field(page, 'From')).toHaveValue('10')
   await expect(field(page, 'Until')).toHaveValue('12')
+  await button(page, 'Done').click()
   await expect(button(page, 'Confirm booking')).toBeDisabled()
   await page.getByRole('button', { name: /Next opening/ }).click()
+  await expect(page.getByRole('region', { name: 'Selected equipment' })).toContainText(
+    '12 pm – 2 pm',
+  )
+  await button(page, 'Edit time').click()
   await expect(field(page, 'From')).toHaveValue('12')
+  await button(page, 'Done').click()
   await expect(page.getByRole('article')).toHaveCount(0)
   await expect(button(page, 'Confirm booking')).toBeEnabled()
 })
@@ -156,6 +171,10 @@ test('a second member can take the selected time before the planner opens', asyn
   await expect(other.getByRole('article')).toContainText('CAM-001')
   await original.getByRole('link', { name: /CAM-001/ }).click()
   await expect(page.getByText('Already booked')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Selected equipment' })).toContainText(
+    '10 am – 12 pm',
+  )
+  await button(page, 'Edit time').click()
   await expect(field(page, 'From')).toHaveValue('10')
   await expect(field(page, 'Until')).toHaveValue('12')
   await expect(page.getByRole('button', { name: /Next opening/ })).toContainText('12 pm')
@@ -191,12 +210,17 @@ test('camera search offers five selectable units and carries the chosen camera t
   await dialog.getByRole('link', { name: 'Book CAM-003' }).click()
   await expect(page.getByText(/CAM-003.*11 am.*2 pm/)).toBeVisible()
   await button(page, 'Sign in as Member').click()
-  await expect(field(page, 'Unit')).toHaveValue('CAM-003')
+  await expect(page.getByRole('region', { name: 'Selected equipment' })).toBeVisible()
+  await expect(field(page, 'Unit')).toHaveCount(0)
+  await button(page, 'Edit time').click()
+  await expect(page.getByRole('heading', { name: /CAM-003/ })).toBeVisible()
   await expect(field(page, 'From')).toHaveValue('11')
   await expect(field(page, 'Until')).toHaveValue('14')
 })
 
-test('the camera details keep a busy selection and offer its own next opening', async ({ page }) => {
+test('the camera details keep a busy selection and offer its own next opening', async ({
+  page,
+}) => {
   await page.goto('/')
   const search = page.getByRole('searchbox')
   await search.fill('camera')
@@ -211,10 +235,12 @@ test('the camera details keep a busy selection and offer its own next opening', 
   await dialog.getByRole('button', { name: /·/ }).click()
   const dates = dialog.getByLabel('Pickup date')
   await dates.selectOption(
-    await dates.locator('option').evaluateAll(
-      (options, iso) => String(options.findIndex((o) => o.getAttribute('data-date') === iso)),
-      date,
-    ),
+    await dates
+      .locator('option')
+      .evaluateAll(
+        (options, iso) => String(options.findIndex((o) => o.getAttribute('data-date') === iso)),
+        date,
+      ),
   )
   await dialog.getByLabel('From').selectOption('10')
   await dialog.getByLabel('Until').selectOption('12')
@@ -231,4 +257,48 @@ test('the camera details keep a busy selection and offer its own next opening', 
     'href',
     /unit=CAM-005&date=.*&from=12&until=14/,
   )
+})
+
+test('the catalogue hands off one equipment time and a separate induction, without a second picker', async ({
+  page,
+}) => {
+  await page.goto('/demo')
+  await button(page, 'Sign in as Member').click()
+  await expect(button(page, 'Book equipment')).toBeVisible()
+  const dialog = await details(page, 'LSR-001')
+  await dialog.getByRole('button', { name: /·/ }).click()
+  await dialog.getByLabel('Pickup date').selectOption('1')
+  await dialog.getByLabel('From').selectOption('10')
+  await dialog.getByLabel('Until').selectOption('14')
+  await button(page, 'Check availability').click()
+  await dialog.getByRole('link', { name: 'Book LSR-001' }).click()
+  await expect(button(page, 'Request induction')).toBeVisible()
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Schedule by hour' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'My bookings' })).toHaveCount(0)
+  await expect(button(page, 'Confirm booking')).toHaveCount(0)
+  await expect(page.getByText(/10 am – 2 pm/)).toHaveCount(1)
+  await expect(page.getByText(/1-hour induction/)).toBeVisible()
+  await expect(page.getByText(/automatically/)).toBeVisible()
+  await expect(button(page, 'Request induction')).toBeInViewport({ ratio: 0.95 })
+  await button(page, 'Edit time').click()
+  await expect(field(page, 'From')).toHaveValue('10')
+  await expect(field(page, 'Until')).toHaveValue('14')
+  const date = await field(page, 'Workshop date').boundingBox()
+  const from = await field(page, 'From').boundingBox()
+  const until = await field(page, 'Until').boundingBox()
+  expect(date!.width).toBeGreaterThanOrEqual(270)
+  expect(from!.width).toBeGreaterThanOrEqual(120)
+  expect(until!.width).toBeGreaterThanOrEqual(120)
+  expect(from!.y).toBeGreaterThanOrEqual(date!.y + date!.height)
+  expect(until!.y).toBe(from!.y)
+  await field(page, 'Until').selectOption('15')
+  await button(page, 'Done').click()
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await expect(page.getByText(/10 am – 3 pm/)).toHaveCount(1)
+  await button(page, 'Request induction').click()
+  const request = page.getByRole('region', { name: 'Induction updates' })
+  await expect(request).toContainText('10 am – 3 pm')
+  await expect(request).toContainText('automatically')
+  await expect(request).not.toContainText('10 am – 2 pm')
 })

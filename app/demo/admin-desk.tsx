@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Check,
   FileSpreadsheet,
+  GraduationCap,
   MapPin,
   Search,
   UsersRound,
@@ -73,11 +74,13 @@ export function AdminDesk({ bookings, requests, plan, directory, open, manage }:
           <FileSpreadsheet /> Import members <ArrowUpRight />
         </button>
       </nav>
-      {!!requests && (
-        <button className="demoText" onClick={plan}>
-          Training requests ({requests}) <ArrowRight size={16} />
-        </button>
-      )}
+      <button
+        className="requestShortcut"
+        onClick={() => window.location.assign('/demo?requests=1')}
+      >
+        <GraduationCap size={21} />
+        Training requests ({requests ?? 0}) <ArrowRight size={18} />
+      </button>
       <div className="deskSearch staffSearch">
         <Search size={19} />
         <input

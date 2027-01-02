@@ -145,7 +145,7 @@
 }
 .planner .indAsk button {
   background: #165d41;
-  margin: 10px 0;
+  margin: 14px 0 0;
 }
 .indAsk button svg:first-child {
   color: white;
@@ -213,7 +213,7 @@
 }
 .trainingPage .trainingEmpty {
   color: var(--soft);
-  margin: 0 0 20px;
+  margin: 16px 0 20px;
 }
 .trainingPage .indTop b {
   font-size: 18px;
@@ -225,4 +225,172 @@
 }
 .trainingPage .indActions > .deskLink {
   color: var(--rust);
+}
+
+.requestShortcut,
+.indNotice,
+.indNotice b,
+.indNotice button,
+.visitIdentity,
+.visitHours,
+.visitHours b,
+.visitHours button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.requestShortcut {
+  gap: 12px;
+  padding: 14px 18px;
+  margin: 8px 0 16px;
+  width: 100%;
+  border-radius: 16px;
+  color: #165d41;
+  background: #edf8f1;
+  font-weight: 700;
+}
+.requestShortcut svg:last-child {
+  margin-left: auto;
+}
+.requestShortcut:hover {
+  background: #d9f2e5;
+}
+.indPreference {
+  background: white;
+  padding: 12px 14px;
+  border-radius: 14px;
+  display: grid;
+  gap: 4px;
+  margin: 7px 0;
+  font-size: 15px;
+}
+.indPreference b {
+  color: var(--soft);
+  font-size: 13px;
+}
+.indNotice {
+  padding: 16px;
+  background: #edf8f1;
+  margin: 0 0 18px;
+  border-radius: 18px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.indNotice [role='status'] {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+.indNotice b {
+  font-size: 14px;
+  color: #165d41;
+}
+.indNotice strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+.indNotice button {
+  background: white;
+}
+.planner.visitReview {
+  max-width: 680px;
+}
+.visitReview .planGrid {
+  display: block;
+}
+.visitChoice {
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  padding: 0 clamp(14px, 3vw, 24px);
+  margin-bottom: 14px;
+}
+.visitIdentity {
+  gap: 14px;
+  padding: 16px 0;
+}
+.visitIdentity .eventPhoto {
+  flex: none;
+  width: clamp(60px, 18vw, 96px);
+  height: clamp(60px, 18vw, 96px);
+  background: var(--peach);
+  border-radius: 16px;
+}
+.visitIdentity .eventPhoto img {
+  width: 94%;
+  height: 94%;
+}
+.visitIdentity b,
+.visitHours b,
+.visitHours span,
+.planner .visitIdentity p,
+.planner .visitRule {
+  color: var(--soft);
+  font-size: 14px;
+  margin: 0;
+  line-height: 1.45;
+}
+.visitIdentity b {
+  font:
+    bold 13px ui-monospace,
+    monospace;
+  color: var(--rust);
+}
+.planner .visitIdentity h2 {
+  font-size: clamp(18px, 4.8vw, 23px);
+  margin: 3px 0;
+}
+.visitHours {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  padding: 15px 0;
+}
+.visitHours strong {
+  display: block;
+  font-size: clamp(16px, 4.5vw, 20px);
+  letter-spacing: -0.035em;
+  margin: 3px 0;
+}
+.visitHours b svg {
+  color: var(--accent);
+}
+.visitHours button {
+  padding-inline: 12px;
+  font-weight: 700;
+  gap: 5px;
+}
+.planner .visitRule {
+  margin: 0 0 14px;
+}
+.planner .indAsk {
+  background: #f0f8f3;
+  padding: 16px;
+  border-radius: 20px;
+}
+.planner .indAsk h2 {
+  font-size: 18px;
+  color: var(--pine);
+  margin-bottom: 6px;
+}
+.planner .indAsk p + p {
+  margin-top: 6px;
+}
+.eventInfo .eventConfirmed {
+  color: var(--pine);
+  width: fit-content;
+  background: #edf8f1;
+  border-radius: 16px;
+  margin-top: 8px;
+  padding: 4px 9px;
+  font-weight: 700;
+  font-size: 13px;
+}
+@media (max-width: 380px) {
+  .visitHours button {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .visitIdentity {
+    gap: 10px;
+  }
 }
