@@ -415,7 +415,7 @@ export function Planner({
           <Pending />
         )
       ) : (
-        <>
+        <div key={fromCatalogue ? 'selection' : heading} className="planScreen">
           <div className="planHeading">
             <div>
               <div className="planPlace">
@@ -584,8 +584,8 @@ export function Planner({
                     </div>
                     {!fromCatalogue && !desk && !editing && synced && warning === 'training' && (
                       <p className="trainingHint">
-                        Choose when you want to use the equipment. Your 1-hour induction is
-                        scheduled separately.
+                        Choose when you want to use the equipment. After requesting training,
+                        pick a separate 1-hour induction before pickup.
                       </p>
                     )}
                     {editing && !moved && !outdated && (
@@ -1064,7 +1064,7 @@ export function Planner({
             </a>
           )}
           <p className="planFine">Fictional workshop · Changes stay in this browser’s demo.</p>
-        </>
+        </div>
       )}
     </main>
   )

@@ -28,6 +28,11 @@ export type Profile = {
   through: string | null
 }
 export type TrainingRequest = Visit & {
+  calendarVersion?: string
+  today?: string
+  daily?: boolean
+  openings?: Visit[]
+  blocks?: Pick<Busy, 'date' | 'until' | 'start' | 'end'>[]
   suggestions?: Visit[]
   offers?: Visit[]
   lesson?: Visit
@@ -72,6 +77,25 @@ export type Schedule = {
   busy: Busy[]
   entries: Entry[]
 }
+export function calendar(today: string) {
+  // Keep arithmetic in calendar dates even on the two clock-change weekends.
+  const base = new Date(today + 'T12:00:00Z')
+  const lead = (base.getUTCDay() + 6) % 7
+  return Array.from({ length: 21 }, (_, i) => {
+    const offset = i - lead
+    const date = new Date(base.getTime() + offset * 86400000).toISOString().slice(0, 10)
+    return { date, inRange: offset >= 0 && offset <= 14 }
+  })
+}
+
+export function matchesMember(name: string | undefined, query: string) {
+  const words = (name ?? '').toLowerCase()
+  return query
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .every((part) => words.includes(part))
+}
+
 export function shortDate(date: string) {
   return new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', {
     timeZone: 'UTC',
@@ -81,7 +105,7 @@ export function shortDate(date: string) {
   })
 }
 export const when = (v: Visit) => shortDate(v.date) + ' · ' + hour(v.start) + ' – ' + hour(v.end)
-export function conflict(v: Visit, blocks: Busy[]) {
+export function conflict<T extends Visit & { until: string }>(v: Visit, blocks: T[]) {
   return blocks.find(
     (s) =>
       (s.date < v.date || (s.date === v.date && s.start < v.end)) &&
@@ -119,6 +143,8 @@ export const message: Record<string, string> = {
   hold: 'Safety hold. Contact the desk before using this item.',
   inactive: 'Membership is no longer active.',
   training: 'Training is required before pickup.',
+  lesson_changed: 'This request has changed. Check your latest induction time.',
+  lesson_order: 'Choose equipment use after the induction ends.',
   session_busy: 'That training time is taken. Choose another time.',
   pending: 'The desk already has your training request.',
   licence:

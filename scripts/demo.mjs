@@ -59,6 +59,8 @@ try {
     'tests/access/reviewer.sql',
     'supabase/demo/desk.sql',
     'tests/access/desk.sql',
+    'supabase/demo/lesson_calendar.sql',
+    'tests/access/lesson_calendar.sql',
   ]) {
     await db.query(await readFile(file, 'utf8'))
     if (file === 'supabase/demo/workshop.sql') {

@@ -10,17 +10,26 @@ import {
 } from '../../lib/schedule'
 import type { Submit } from './use-schedule'
 
-export function LessonTimes({
-  row,
-  desk,
-  days,
-  submit,
-}: {
+import { LessonPicker } from './lesson-calendar'
+type Props = {
   row: TrainingRequest
   desk: boolean
   days: OpenDay[]
   submit: Submit
-}) {
+}
+export function LessonTimes(props: Props) {
+  const { row, desk } = props
+  const picker = !desk && <LessonPicker {...props} />
+  return (
+    <>
+      {!row.lesson && picker}
+      <CurrentLesson {...props} />
+      {row.lesson && picker}
+    </>
+  )
+}
+
+function CurrentLesson({ row, desk, days, submit }: Props) {
   const [date, pick] = useState('')
   const [choices, set] = useState<Visit[]>([])
   const day = days.find((d) => d.date === date) ?? days[0]
@@ -36,7 +45,7 @@ export function LessonTimes({
       <section className="autoLesson" aria-label="Suggested induction times">
         <b>Choose a 1-hour induction</b>
         {row.suggestions.length ? (
-          <p>Training desk · Eastern time</p>
+          <p>Quick picks · Training desk · Eastern time</p>
         ) : (
           <p>No opening before your preferred time. The desk has been alerted.</p>
         )}
@@ -48,7 +57,9 @@ export function LessonTimes({
               submit(
                 {
                   op: 'pick_session',
-                  suggested: true,
+                  ...(row.calendarVersion
+                    ? { calendarVersion: row.calendarVersion }
+                    : { suggested: true }),
                   id: row.id,
                   tag: row.tag,
                   date: v.date,
@@ -65,15 +76,18 @@ export function LessonTimes({
         ))}
       </section>
     )
-  if (!desk && row.offers)
+  const offers = row.offers?.filter(
+    (v) => !row.openings || row.openings.some((o) => o.date === v.date && o.start === v.start),
+  )
+  if (!desk && offers)
     return (
       <div className="indActions">
         <p>
-          {row.offers.length
+          {offers.length
             ? 'Choose one hour at the training desk. All times Eastern.'
-            : 'These times are no longer available. The desk can send new times.'}
+            : 'No offered hour fits before pickup. Open the calendar to choose a time.'}
         </p>
-        {row.offers.map((v) => (
+        {offers.map((v) => (
           <button
             className="planSecondary"
             key={when(v)}
@@ -81,6 +95,7 @@ export function LessonTimes({
               submit(
                 {
                   op: 'pick_session',
+                  ...(row.calendarVersion ? { calendarVersion: row.calendarVersion } : {}),
                   id: row.id,
                   tag: row.tag,
                   date: v.date,

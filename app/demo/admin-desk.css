@@ -359,3 +359,34 @@
     justify-content: center;
   }
 }
+
+.deskSearches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 24px 0;
+  gap: 12px;
+}
+.staffWorkspace .deskSearches .staffSearch {
+  margin: 0;
+  gap: 8px;
+  min-width: 0;
+}
+.deskSearches svg {
+  flex-shrink: 0;
+}
+.deskSearches button[type='submit'] {
+  color: var(--pine, #165d41);
+  background: white;
+  border-radius: 50%;
+  margin-right: -6px;
+}
+@media (max-width: 740px) {
+  .deskSearches {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 16px 0;
+    gap: 8px;
+  }
+  .deskSearches .staffSearch {
+    padding-inline: 14px 9px;
+  }
+}

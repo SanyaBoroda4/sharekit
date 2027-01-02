@@ -281,9 +281,12 @@ test('the catalogue hands off one equipment time and a separate induction, witho
   await expect(page.getByText(/1-hour induction/)).toBeVisible()
   await expect(page.getByText(/automatically/)).toBeVisible()
   await expect(button(page, 'Request induction')).toBeInViewport({ ratio: 0.95 })
+  // Editing in place must keep the same screen and its controls steady.
+  const screen = await page.locator('.planScreen').elementHandle()
   await button(page, 'Edit time').click()
   await expect(field(page, 'From')).toHaveValue('10')
   await expect(field(page, 'Until')).toHaveValue('14')
+  expect(await screen?.evaluate(el => el.isConnected)).toBe(true)
   const date = await field(page, 'Workshop date').boundingBox()
   const from = await field(page, 'From').boundingBox()
   const until = await field(page, 'Until').boundingBox()

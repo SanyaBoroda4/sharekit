@@ -1429,3 +1429,49 @@ dialog::backdrop {
   height: 56px;
   background: white;
 }
+
+/* Only a new screen moves. A refreshed schedule keeps its scroll and focus. */
+@media (prefers-reduced-motion: no-preference) {
+  .demoView,
+  .planScreen,
+  .trainingPage:not(:has(.pendingWorkshop)) {
+    animation: screenArrive 0.32s var(--ease-out);
+  }
+  @keyframes screenArrive {
+    from {
+      opacity: 0.5;
+      transform: translate3d(0, 21px, 0);
+    }
+  }
+  .demoPage > header,
+  .planner .planTop,
+  .pendingWorkshop {
+    animation: screenHeader 0.26s var(--ease-out);
+  }
+  @keyframes screenHeader {
+    from {
+      opacity: 0.62;
+      transform: translateY(-9px);
+    }
+  }
+  .demoPage button,
+  .planner :is(.planPrimary, .planSecondary, .deskLink),
+  .bookingsLink,
+  .demoLink {
+    transition: background-color 0.16s, color 0.16s, scale 0.16s var(--ease-out);
+  }
+  .demoPage button:enabled:active,
+  .planner :is(.planPrimary:enabled, .planSecondary:enabled, .deskLink):active,
+  .bookingsLink:active,
+  .demoLink:active {
+    scale: 0.975;
+  }
+  .pendingWorkshop i {
+    animation: screenPulse 1s ease-in-out infinite alternate;
+  }
+  @keyframes screenPulse {
+    to {
+      opacity: 0.42;
+    }
+  }
+}

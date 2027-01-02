@@ -239,6 +239,7 @@ export default function Workshop({
   const [intent, setIntent] = useState(requested)
   const [managedUnit, manageUnit] = useState<DeskSelection>()
   const [planning, plan] = useState(peer)
+  const [directoryTerm, setDirectoryTerm] = useState('')
   const [calendarDate, pickDate] = useState('')
   const [focusRequest, focus] = useState<string>()
   const [training, showTraining] = useState(trainingPage)
@@ -589,7 +590,10 @@ export default function Workshop({
               </button>
             )}
             {state && (
-              <div className="demoView" key={state.view}>
+              <div
+                className="demoView"
+                key={people ? 'directory' : importing ? 'import' : state.view}
+              >
                 {state.view === 'choose' ? (
                   <Accounts act={act} requested={intent} />
                 ) : state.view === 'member' ? (
@@ -604,6 +608,7 @@ export default function Workshop({
                   />
                 ) : people ? (
                   <Directory
+                    initialSearch={directoryTerm}
                     people={people}
                     back={() => navigate(false)}
                     openImport={() => navigate(true)}
@@ -613,7 +618,10 @@ export default function Workshop({
                   <MemberImport
                     state={state}
                     back={() => navigate(false)}
-                    directory={() => act('directory')}
+                    directory={() => {
+                      setDirectoryTerm('')
+                      act('directory')
+                    }}
                     run={(action, data) => void refresh(action, undefined, state.revision, data)}
                   />
                 ) : (
@@ -633,7 +641,10 @@ export default function Workshop({
                       window.scrollTo({ top: 0 })
                     }}
                     open={() => navigate(true)}
-                    directory={() => act('directory')}
+                    directory={(term = '') => {
+                      setDirectoryTerm(term)
+                      act('directory')
+                    }}
                   />
                 )}
               </div>

@@ -26,7 +26,7 @@ type Props = {
   date: string
   pick: (day: string) => void
   plan: () => void
-  directory: () => void
+  directory: (term?: string) => void
   open: () => void
   manage: (selection: DeskSelection) => void
 }
@@ -42,6 +42,7 @@ export function AdminDesk({
   open,
   manage,
 }: Props) {
+  const [member, findMember] = useState('')
   const [query, search] = useState('')
   const [limit, show] = useState(12)
   const units = findGear(query).flatMap((item: Code) =>
@@ -83,30 +84,72 @@ export function AdminDesk({
           <GraduationCap size={21} />
           Training requests ({agenda.training.length}) <ArrowRight size={18} />
         </button>
-        <button onClick={directory}>
+        <button onClick={() => directory()}>
           <UsersRound /> Members <ArrowUpRight />
         </button>
         <button onClick={open}>
           <FileSpreadsheet /> Import members <ArrowUpRight />
         </button>
       </nav>
-      <div className="deskSearch staffSearch">
-        <Search size={19} />
-        <input
-          type="search"
-          aria-label="Find by asset tag"
-          placeholder="Equipment, tag or member"
-          value={query}
-          onChange={(e) => filter(e.target.value)}
-          autoComplete="off"
-        />
-        {query && (
-          <button onClick={() => filter('')} aria-label="Clear search">
-            <X size={18} />
+      <div className="deskSearches">
+        <form
+          className="deskSearch staffSearch"
+          onSubmit={(e) => {
+            e.preventDefault()
+            directory(member.trim())
+          }}
+        >
+          <UsersRound size={20} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Find member by name"
+            placeholder="Member first or last name"
+            autoComplete="off"
+            value={member}
+            onChange={(e) => {
+              pick('')
+              findMember(e.target.value)
+            }}
+          />
+          {member && (
+            <button
+              type="button"
+              onClick={() => {
+                pick('')
+                findMember('')
+              }}
+              aria-label="Clear member search"
+            >
+              <X size={18} />
+            </button>
+          )}
+          <button
+            type="submit"
+            aria-label="Search member directory"
+            title="Search member directory"
+          >
+            <ArrowUpRight size={19} />
           </button>
-        )}
+        </form>
+        <div className="deskSearch staffSearch">
+          <Search size={19} />
+          <input
+            type="search"
+            aria-label="Find by asset tag or equipment name"
+            placeholder="Equipment name or tag"
+            value={query}
+            onChange={(e) => filter(e.target.value)}
+            autoComplete="off"
+          />
+          {query && (
+            <button onClick={() => filter('')} aria-label="Clear equipment search">
+              <X size={18} />
+            </button>
+          )}
+        </div>
       </div>
       <DeskCalendar
+        member={member}
         agenda={agenda}
         bookings={bookings}
         date={date}

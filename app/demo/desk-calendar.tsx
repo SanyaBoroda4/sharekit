@@ -8,6 +8,8 @@ import {
 } from 'lucide-react'
 import { gear, type Code } from '../../lib/catalogue'
 import {
+  calendar,
+  matchesMember,
   message,
   shortDate,
   when,
@@ -70,17 +72,6 @@ function events(agenda: Agenda, bookings: Entry[]) {
   return all.sort((a, b) => a.time.date.localeCompare(b.time.date) || a.time.start - b.time.start)
 }
 
-function calendar(today: string) {
-  // Keep arithmetic in calendar dates even on the two clock-change weekends.
-  const base = new Date(today + 'T12:00:00Z')
-  const lead = (base.getUTCDay() + 6) % 7
-  return Array.from({ length: 21 }, (_, i) => {
-    const offset = i - lead
-    const date = new Date(base.getTime() + offset * 86400000).toISOString().slice(0, 10)
-    return { date, inRange: offset >= 0 && offset <= 14 }
-  })
-}
-
 type Props = {
   agenda: Agenda
   bookings: Entry[]
@@ -90,6 +81,7 @@ type Props = {
   queue: (id?: string) => void
   tags: Set<string>
   query: string
+  member: string
 }
 export function DeskCalendar({
   agenda,
@@ -100,6 +92,7 @@ export function DeskCalendar({
   queue,
   tags,
   query,
+  member,
 }: Props) {
   const [filter, setFilter] = useState<Filter>()
   const q = query.trim().toLowerCase()
@@ -108,7 +101,7 @@ export function DeskCalendar({
   const open = new Set(agenda.days.map((d) => d.date))
   const all = events(agenda, bookings).filter((e) => {
     const item = e.entry ?? e.request
-    return !q || tags.has(item.tag) || item.name?.toLowerCase().includes(q)
+    return (!q || tags.has(item.tag)) && matchesMember(item.name, member)
   })
   const visible = filter ? all.filter((e) => matches(e, filter)) : all
   const active =
@@ -217,14 +210,14 @@ export function DeskCalendar({
             </button>
           )}
         </div>
-        <div aria-live="polite">
+        <div key={active} className="deskEvents" aria-live="polite">
           {!selected.length && (
             <div className="staffEmpty">
               <CalendarDays size={23} />
               <strong>
                 {filter
                   ? 'No matching events'
-                  : q
+                  : q || member.trim()
                     ? 'No matching reservations'
                     : bookings.length || all.length
                       ? 'No events this day'
@@ -233,7 +226,7 @@ export function DeskCalendar({
               <p>
                 {filter
                   ? 'Clear the filter to see all events.'
-                  : q
+                  : q || member.trim()
                     ? 'Try another name or tag.'
                     : !open.has(active) && active !== today
                       ? 'The workshop is closed.'

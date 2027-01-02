@@ -152,6 +152,7 @@ test('equipment hours and the one-hour induction stay separate for new and pendi
   await field(page, 'Until').selectOption('17')
   await expect(page.getByRole('heading', { name: 'Equipment time' })).toBeVisible()
   await expect(page.locator('.planWhen')).toContainText('1-hour induction')
+  await expect(page.locator('.planWhen')).toContainText('before pickup')
   await expect(button(page, 'Confirm booking')).toBeDisabled()
   await button(page, 'Request induction').click()
   const request = page.getByRole('region', { name: 'Induction updates' })

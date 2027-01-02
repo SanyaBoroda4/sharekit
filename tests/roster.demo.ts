@@ -57,7 +57,7 @@ test('sample issues show the right row, with no uploads and no writes', async ({
     ).toBeTruthy()
   }
   await button(page, 'Pickup desk').click()
-  await expect(page.getByRole('searchbox')).toBeVisible()
+  await expect(page.getByRole('searchbox', { name: 'Find by asset tag' })).toBeVisible()
   await button(page, 'Switch account').click()
   await button(page, 'Sign in as Member').click()
   await expect(button(page, 'Import members')).toHaveCount(0)

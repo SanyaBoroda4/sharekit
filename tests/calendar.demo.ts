@@ -102,7 +102,7 @@ test('day selection filters reservations, keeps an exact drill-down and works on
   await expect(field(p, 'Workshop date')).toHaveValue(selected)
   await button(p, 'Pickup desk').click()
   await expect(button(p, 'Open CAM-003')).toBeVisible()
-  await p.getByRole('searchbox').fill('CAM-001')
+  await p.getByRole('searchbox', { name: 'Find by asset tag' }).fill('CAM-001')
   await expect(button(p, 'Open CAM-001')).toBeVisible()
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })

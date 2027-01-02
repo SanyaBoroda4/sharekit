@@ -1,0 +1,224 @@
+html:has(.lessonCalendar[open]) {
+  overflow: hidden;
+}
+.planner .lessonOpen {
+  justify-content: center;
+  background: var(--pine);
+  margin: 8px 0;
+}
+.planner .lessonOpen svg:first-child {
+  color: white;
+  margin: 0;
+}
+.lessonCalendar {
+  --pad: clamp(14px, 4vw, 24px);
+  width: min(458px, calc(100% - 20px));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  color: inherit;
+  box-shadow: 0 22px 80px #18211933;
+  background: white;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lessonCalendar[open] {
+  display: block;
+  height: fit-content;
+  scroll-padding-bottom: 148px;
+}
+.lessonCalendar::backdrop {
+  background: #101f19a6;
+}
+.lessonBody {
+  padding: var(--pad) var(--pad) 0;
+  display: grid;
+  gap: 12px;
+}
+.lessonHead,
+.lessonCutoff,
+.lessonRange,
+.lessonHours b,
+.lessonLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lessonHead h3 {
+  font: 800 clamp(21px, 6vw, 26px) / 1.2 var(--display);
+  letter-spacing: -0.045em;
+  margin: 4px 0 0;
+}
+.lessonHead b,
+.lessonRange span {
+  color: var(--pine);
+  font-size: 13px;
+}
+.lessonHead button {
+  background: #f4f4f1;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.lessonCutoff {
+  padding: 6px 10px 6px 14px;
+  border-radius: 14px;
+  background: #fff3e6;
+  font-size: 13px;
+}
+.lessonCutoff span {
+  display: block;
+  margin-top: 2px;
+}
+.lessonCutoff button,
+.lessonLink {
+  color: var(--rust);
+  font-size: 14px;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 700;
+  justify-content: center;
+}
+.lessonRange {
+  font-size: 14px;
+}
+.lessonDates,
+.lessonSlots,
+.lessonSelect {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+.lessonDates span {
+  color: #676861;
+  font-size: 12px;
+  font-weight: 600;
+}
+.lessonDates button,
+.lessonSlots button {
+  border-radius: 12px;
+  font-size: 15px;
+  min-height: 44px;
+  font-weight: 700;
+  background: #e1f4e9;
+  color: var(--pine);
+}
+.lessonDates button:disabled,
+.lessonSlots button:disabled {
+  background: #f7f7f5;
+  color: #878781;
+  opacity: 1;
+}
+.lessonDates button[aria-current='date'] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.lessonCalendar button[aria-pressed='true']:enabled {
+  color: white;
+  background: var(--pine);
+}
+.lessonHours b {
+  justify-content: flex-start;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.lessonSlots {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.lessonSlots button {
+  background: white;
+  border: 1px solid #ccded4;
+}
+.lessonSlots button:disabled {
+  border-color: transparent;
+  text-decoration: line-through;
+}
+.lessonSelect {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  text-align: left;
+}
+.lessonFoot {
+  text-align: center;
+  position: sticky;
+  bottom: 0;
+  padding: 12px var(--pad) 2px;
+  background: white;
+}
+.lessonFoot span,
+.lessonFoot [role='alert'] {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  padding-bottom: 8px;
+}
+.lessonCalendar .lessonFoot [role='alert'] {
+  color: var(--rust);
+}
+.lessonCalendar .lessonFoot .planPrimary {
+  width: 100%;
+  justify-content: center;
+  background: var(--pine);
+  min-height: 48px;
+}
+.lessonFoot .planPrimary:disabled {
+  color: #636660;
+  background: #eeefeb;
+  opacity: 1;
+}
+.lessonFoot .lessonLink {
+  margin: auto;
+}
+@media (max-height: 610px) {
+  .lessonFoot {
+    position: static;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lessonCalendar[open] {
+    animation: lessonEnter 0.28s var(--ease-out);
+  }
+  .lessonCalendar::backdrop {
+    animation: lessonShade 0.18s ease-out;
+  }
+  .lessonHours,
+  .deskEvents {
+    animation: lessonSwap 0.22s var(--ease-out);
+  }
+  .lessonCalendar button {
+    transition:
+      color 0.14s,
+      background-color 0.14s,
+      transform 0.16s var(--ease-out);
+  }
+  .lessonCalendar button:active:enabled {
+    transform: scale(0.965);
+  }
+  @keyframes lessonEnter {
+    from {
+      opacity: 0.55;
+      transform: translateY(28px) scale(0.985);
+    }
+  }
+  @keyframes lessonShade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes lessonSwap {
+    from {
+      opacity: 0.55;
+      transform: translateY(8px);
+    }
+  }
+}
